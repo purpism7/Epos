@@ -17,7 +17,7 @@ namespace Managers
         private readonly BattleManager _battleManager = new BattleManager();
         private readonly SurvivalMode _survivalMode = new SurvivalMode();
 
-        [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기. 플레이를 시작할 때 한 번 읽는다.")]
+        [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
 
         [Tooltip("타격 · 전투 불능 이벤트를 콘솔에 찍는다(HP UI 가 생기기 전 확인용). 이벤트마다 문자열을 만들므로 성능을 잴 때는 끈다.")]
@@ -47,7 +47,8 @@ namespace Managers
             _inputManager?.Initialize(_characterManager);
             _cameraManager?.Initialize(_characterManager);
             
-            _battleManager?.Initialize(_characterManager, (battleRules ?? new BattleRulesSettings()).ToBattleRules(), logBattleEvents);
+            var rulesSettings = battleRules ?? new BattleRulesSettings();
+            _battleManager?.Initialize(_characterManager, rulesSettings.ToBattleRules(), rulesSettings.ToTargetScoreRules(), logBattleEvents);
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont));
 
             Activate();

@@ -20,12 +20,14 @@ namespace Battles.Tests
         // 한 판이 이보다 길면 끝나지 않은 것으로 본다(60틱/초 × 2분).
         private const int MaxTicks = 60 * 120;
 
-        // ── 기준 값(2026-11-29 · #5 커밋 563da6f5a 의 시뮬 · 유니티 6000.3.7f1 에디터에서 잰 값) ──
+        // ── 기준 값(유니티 6000.3.7f1 에디터에서 잰 값) ──
+        // 2026-11-29 처음 적음(#5 커밋 563da6f5a — 가장 가까운 적).
+        // 2026-11-29 기준 다시 적음: 표적 고르기를 «표적 점수»(판단 명세 3단계 기본꼴)로 바꿈 — Survival · Crowded3v3 이 바뀌고 Mirror3v3 은 그대로.
         // 실수 계산은 실행 환경마다 비트가 다를 수 있다: 같은 코드를 유니티 밖(.NET)에서 돌리면 Survival 은 기록만, Crowded3v3 은 승패까지 달랐다.
         // 그래서 기준은 늘 이 시험을 돌리는 곳(유니티 에디터)에서 잰다. 빌드(IL2CPP 등)에서도 같은지는 아직 재지 않았다.
-        private const ulong SurvivalTraceHash = 0x23AC1077FB4C8E5FUL;
+        private const ulong SurvivalTraceHash = 0x9E0326E41A21A8B7UL;
         private const ulong Mirror3v3TraceHash = 0xC57935EFAC9BDFE8UL;
-        private const ulong Crowded3v3TraceHash = 0x83F3F4156F9548F3UL;
+        private const ulong Crowded3v3TraceHash = 0x7F1D560A75FAFE31UL;
 
         private static readonly BattleRules Rules = new BattleRules(60, 0.4f);
 
@@ -70,11 +72,12 @@ namespace Battles.Tests
         {
             var result = BattleRegressionRunner.Run(Survival(), MaxTicks);
 
-            // 플레이로 본 값과 같다(Mon_01_B 6.45초 · Mon_01_A 9.45초 · Mon_02 18.45초 · 기사 HP 134/338 로 승리).
+            // 표적 점수: 기사가 먼저 붙은 Mon_01_A 를 끝까지 쳐서 4.95초에 쓰러뜨리고(가장 가까운 적이던 때는 Mon_01_B 로 바꿔 6.45초)
+            // Mon_01_B 9.45초 · Mon_02 18.45초 · 기사 HP 146/338 로 승리(가장 가까운 적이던 때는 134).
             Assert.AreEqual(BattleOutcome.Victory, result.Outcome, Describe("Survival", result));
             Assert.AreEqual(1107, result.OutcomeTick, Describe("Survival", result));
-            CollectionAssert.AreEqual(new[] { (387, 2), (567, 1), (1107, 3) }, result.Downs, Describe("Survival", result));
-            Assert.AreEqual(134, result.FinalHp[0], Describe("Survival", result));
+            CollectionAssert.AreEqual(new[] { (297, 1), (567, 2), (1107, 3) }, result.Downs, Describe("Survival", result));
+            Assert.AreEqual(146, result.FinalHp[0], Describe("Survival", result));
             AssertTraceHash(SurvivalTraceHash, result, "Survival");
         }
 
@@ -98,8 +101,8 @@ namespace Battles.Tests
             var result = BattleRegressionRunner.Run(Crowded3v3(), MaxTicks);
 
             Assert.AreEqual(BattleOutcome.Defeat, result.Outcome, Describe("Crowded3v3", result));
-            Assert.AreEqual(1005, result.OutcomeTick, Describe("Crowded3v3", result));
-            CollectionAssert.AreEqual(new[] { (395, 4), (495, 0), (825, 1), (1005, 2) }, result.Downs, Describe("Crowded3v3", result));
+            Assert.AreEqual(1257, result.OutcomeTick, Describe("Crowded3v3", result));
+            CollectionAssert.AreEqual(new[] { (313, 1), (515, 4), (665, 3), (717, 0), (1257, 2) }, result.Downs, Describe("Crowded3v3", result));
             AssertTraceHash(Crowded3v3TraceHash, result, "Crowded3v3");
         }
 

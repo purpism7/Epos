@@ -72,7 +72,8 @@ namespace Battles.Tests
         /// <summary>판을 끝(승패)까지 돌린다. maxTicks 안에 끝나지 않으면 그때까지의 기록을 돌려준다(Outcome = Ongoing).</summary>
         public static BattleRunResult Run(BattleScenario scenario, int maxTicks)
         {
-            var simulation = new BattleSimulation(scenario.Rules, new NearestEnemySelector());
+            // BattleManager 와 같은 표적 고르기 · 같은 값(인스펙터 기본값 = 판단 명세 ⑥).
+            var simulation = new BattleSimulation(scenario.Rules, new TargetScoreSelector(TargetScoreRules.Default));
             for (int i = 0; i < scenario.Units.Count; i++)
             {
                 var unit = scenario.Units[i];

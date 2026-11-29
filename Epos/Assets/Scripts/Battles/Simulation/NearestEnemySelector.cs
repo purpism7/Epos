@@ -4,7 +4,7 @@ namespace Battles.Simulation
 {
     /// <summary>
     /// 임시 표적 고르기(⚑): 겨눌 수 있는 상대(다른 편 · 전투 불능 아님) 가운데 가장 가까운 유닛. 거리가 같으면 번호가 작은 쪽.
-    /// 판단 6단계가 들어오면 이 클래스를 바꿔 끼운다(BattleManager 에서 만드는 한 줄).
+    /// 전투는 TargetScoreSelector(표적 점수)를 쓴다 — 이것은 BattleSimulation 에 고르기를 넘기지 않았을 때의 기본값으로만 남는다.
     /// </summary>
     public sealed class NearestEnemySelector : ITargetSelector
     {
