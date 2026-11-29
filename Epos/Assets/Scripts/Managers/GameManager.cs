@@ -16,14 +16,15 @@ namespace Managers
 
         private readonly BattleManager _battleManager = new BattleManager();
         private readonly SurvivalMode _survivalMode = new SurvivalMode();
+        private readonly BattleDamageNumbers _damageNumbers = new BattleDamageNumbers();
 
-        [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기. 플레이를 시작할 때 한 번 읽는다.")]
+        [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
 
         [Tooltip("타격 · 전투 불능 이벤트를 콘솔에 찍는다(HP UI 가 생기기 전 확인용). 이벤트마다 문자열을 만들므로 성능을 잴 때는 끈다.")]
         [SerializeField] private bool logBattleEvents = true;
 
-        [Tooltip("판이 끝났을 때 띄우는 결과(승리 · 패배 · 무승부 · R 다시 하기)의 글꼴. 한글 글리프가 있어야 한다. 비우면 TMP 기본 글꼴(한글이 네모로 보일 수 있음).")]
+        [Tooltip("판이 끝났을 때 띄우는 결과(승리 · 패배 · 무승부 · R 다시 하기)와 피해 숫자의 글꼴. 한글 글리프가 있어야 한다. 비우면 TMP 기본 글꼴(한글이 네모로 보일 수 있음).")]
         [SerializeField] private TMP_FontAsset battleResultFont = null;
 
         private GameState _gameState = null;
@@ -47,8 +48,10 @@ namespace Managers
             _inputManager?.Initialize(_characterManager);
             _cameraManager?.Initialize(_characterManager);
             
-            _battleManager?.Initialize(_characterManager, (battleRules ?? new BattleRulesSettings()).ToBattleRules(), logBattleEvents);
+            var rulesSettings = battleRules ?? new BattleRulesSettings();
+            _battleManager?.Initialize(_characterManager, rulesSettings.ToBattleRules(), rulesSettings.ToTargetScoreRules(), logBattleEvents);
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont));
+            _damageNumbers?.Initialize(_battleManager, battleResultFont);
 
             Activate();
         }
@@ -60,6 +63,7 @@ namespace Managers
             _characterManager?.Activate();
             _battleManager?.Activate();
             _survivalMode?.Activate();
+            _damageNumbers?.Activate();
 
             base.Activate();
         }
@@ -71,6 +75,7 @@ namespace Managers
             _characterManager?.Deactivate();
             _battleManager?.Deactivate();
             _survivalMode?.Deactivate();
+            _damageNumbers?.Deactivate();
 
             base.Deactivate();
         }
@@ -84,6 +89,8 @@ namespace Managers
             _battleManager?.ChainUpdate();
             // 판 흐름(끝났으면 결과 · R 다시 하기). 다시 하면 다음 프레임부터 새 판의 틱이 돈다.
             _survivalMode?.ChainUpdate();
+            // 피해 숫자(표현): 떠 있는 숫자를 올리고 흐리게 한다.
+            _damageNumbers?.ChainUpdate();
         }
 
         private void LateUpdate()

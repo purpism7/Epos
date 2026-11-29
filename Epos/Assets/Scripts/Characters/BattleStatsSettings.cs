@@ -33,9 +33,16 @@ namespace Characters
         [Tooltip("휘두르기 시작 → 다음 휘두르기 시작(초). 동작 길이보다 짧으면 동작 길이를 쓴다. 남는 시간은 표적을 보고 서서 기다린다. ⚑ 0.5")]
         [Min(0f)] [SerializeField] private float attackIntervalSec = 0.5f;
 
+        [Tooltip("몸 반경(유니티 단위). 서 있는 두 캐릭터는 두 반경의 합보다 가까워지면 서로 밀려난다(전투 불능은 밀지도 밀리지도 않는다). 공격 사거리보다 작게 둔다. 0 이면 겹쳐도 그대로. ⚑ 0.8")]
+        [Min(0f)] [SerializeField] private float bodyRadius = 0.8f;
+
+        [Tooltip("무게. 겹침을 풀 때 무거운 쪽이 덜 밀린다(두 무게의 비로 나눈다). ⚑ 4 = 기사")]
+        [Min(0.01f)] [SerializeField] private float mass = 4f;
+
         public BattleUnitStats ToBattleUnitStats()
         {
-            return new BattleUnitStats(maxHp, attackDamage, attackRange, moveSpeed, attackHitSec, attackDurationSec, attackIntervalSec);
+            return new BattleUnitStats(maxHp, attackDamage, attackRange, moveSpeed, attackHitSec, attackDurationSec, attackIntervalSec,
+                bodyRadius, mass);
         }
     }
 }

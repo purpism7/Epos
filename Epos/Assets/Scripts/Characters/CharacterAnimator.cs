@@ -39,6 +39,10 @@ namespace Characters
         private float _timeScaleBeforeHold = 1f;
         private Color _colorBeforeHold = Color.white;
 
+        // 전투 불능 뒤 전장에서 빠지는 흐려짐(SetDownFade). 다시 하기 때 원래 투명도로 돌린다.
+        private bool _isFading = false;
+        private float _alphaBeforeFade = 1f;
+
         /// <param name="skeletonAnimation">null 이어도 된다(재생은 false, 좌우 반전은 건너뛴다).</param>
         /// <param name="artFacing">스파인 원본 그림이 뒤집지 않은 상태(ScaleX = +1)에서 바라보는 좌우 방향.</param>
         public CharacterAnimator(SkeletonAnimation skeletonAnimation, HorizontalFacing artFacing)
@@ -79,7 +83,7 @@ namespace Characters
 
         /// <summary>
         /// 쓰러짐(Death) 그림이 없는 캐릭터의 전투 불능 표현(⚑ 임시): 지금 모습에서 애니메이션을 멈추고 어둡게 한다.
-        /// 한 판 안에서는 되돌리지 않는다(전투 불능은 되돌릴 수 없다) — 그 뒤의 Play · Face 도 멈춘 채로 둔다. 다시 하기 때만 ClearDownHold 로 걷는다.
+        /// 한 판 안에서는 되돌리지 않는다(전투 불능은 되돌릴 수 없다) — 그 뒤의 Play · Face 도 멈춘 채로 둔다. 다시 하기 때만 ClearDownVisuals 로 걷는다.
         /// </summary>
         public void HoldDownWithoutAnimation()
         {
@@ -99,22 +103,60 @@ namespace Characters
             skeleton?.SetColor(DownTintBrightness, DownTintBrightness, DownTintBrightness, DownTintAlpha);
         }
 
-        /// <summary>다시 하기: HoldDownWithoutAnimation 의 멈춤 · 어둡게를 걷고 원래대로 돌린다. 쓰러짐 그림 자체는 다음 Play 가 갈음한다.</summary>
-        public void ClearDownHold()
+        /// <summary>
+        /// 전투 불능 뒤 전장에서 빠지는 흐려짐(🔵 «쓰러지는 동작 뒤 전장에서 빠짐» — 전투 상태 규칙 1-1). 0 = 다 보임 · 1 = 다 사라짐.
+        /// 그림자도 스파인 그림 안에 있어 함께 사라진다. 처음 부를 때의 투명도를 기준으로 삼고, 다시 하기 때 ClearDownVisuals 로 돌린다.
+        /// </summary>
+        public void SetDownFade(float fade01)
         {
-            if (!_isHeldDown)
-                return;
-
-            _isHeldDown = false;
-
             if (_skeletonAnimation == null || !_skeletonAnimation.IsValid)
                 return;
 
-            var animationState = _skeletonAnimation.AnimationState;
-            if (animationState != null)
-                animationState.TimeScale = _timeScaleBeforeHold;
+            var skeleton = _skeletonAnimation.skeleton;
+            if (skeleton == null)
+                return;
 
-            _skeletonAnimation.skeleton?.SetColor(_colorBeforeHold);
+            var color = skeleton.GetColor();
+            if (!_isFading)
+            {
+                _isFading = true;
+                _alphaBeforeFade = color.a;
+            }
+
+            color.a = _alphaBeforeFade * (1f - Mathf.Clamp01(fade01));
+            skeleton.SetColor(color);
+        }
+
+        /// <summary>다시 하기: 전투 불능 표현(HoldDownWithoutAnimation 의 멈춤 · 어둡게 · SetDownFade 의 흐려짐)을 걷고 원래대로 돌린다. 쓰러짐 그림 자체는 다음 Play 가 갈음한다.</summary>
+        public void ClearDownVisuals()
+        {
+            bool wasHeld = _isHeldDown;
+            bool wasFading = _isFading;
+            _isHeldDown = false;
+            _isFading = false;
+
+            if ((!wasHeld && !wasFading) || _skeletonAnimation == null || !_skeletonAnimation.IsValid)
+                return;
+
+            var skeleton = _skeletonAnimation.skeleton;
+
+            if (wasHeld)
+            {
+                var animationState = _skeletonAnimation.AnimationState;
+                if (animationState != null)
+                    animationState.TimeScale = _timeScaleBeforeHold;
+
+                // 멈추기 전의 색(투명도 포함)으로 돌리므로 흐려짐도 함께 걷힌다.
+                skeleton?.SetColor(_colorBeforeHold);
+                return;
+            }
+
+            if (skeleton == null)
+                return;
+
+            var color = skeleton.GetColor();
+            color.a = _alphaBeforeFade;
+            skeleton.SetColor(color);
         }
 
         // 방향을 갱신하고 좌우 반전을 반영한다. 앞뒤가 바뀌었으면 true.

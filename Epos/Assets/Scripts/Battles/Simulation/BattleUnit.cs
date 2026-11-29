@@ -36,6 +36,8 @@ namespace Battles.Simulation
         internal const float MinDirectionSqrLength = 0.0001f;
 
         private const float MinAttackRange = 0.1f;
+        // 무게가 0 이하 · NaN · 무한대일 때 쓰는 값.
+        private const float DefaultMass = 1f;
         // 초 → 틱 변환 상한(1시간). 잘못 넣은 큰 값이 int 를 넘치지 않게.
         private const float MaxSeconds = 3600f;
 
@@ -49,6 +51,10 @@ namespace Battles.Simulation
         public int AttackHitTicks { get; }
         public int AttackDurationTicks { get; }
         public int AttackIntervalTicks { get; }
+        /// <summary>몸 반경. 0 이면 겹침을 따지지 않는다.</summary>
+        public float BodyRadius { get; }
+        /// <summary>무게(0 보다 크다). 겹침을 풀 때 무거운 쪽이 덜 밀린다.</summary>
+        public float Mass { get; }
 
         /// <summary>공격력이 0 이면 표적을 고르지도 공격하지도 않는다(허수아비).</summary>
         public bool CanAttack => AttackDamage > 0;
@@ -62,7 +68,10 @@ namespace Battles.Simulation
         public int TargetId { get; internal set; } = NoId;
         public BattleUnitActivity Activity { get; internal set; } = BattleUnitActivity.Idle;
 
-        /// <summary>표현이 바라볼 쪽(이동 축 · 표적 쪽, 크기 무관). 판정에는 쓰지 않는다. 처음엔 (0, 0) = 방향 없음.</summary>
+        /// <summary>
+        /// 표현이 바라볼 쪽(이동 축 · 표적 쪽, 크기 무관). 판정에는 쓰지 않는다.
+        /// 처음엔 상대 진영 쪽 — 🔵 «좌 = 아군 · 우 = 적»(확정 원리 화면)이라 아군은 오른쪽(+x), 적은 왼쪽(−x)을 보고 서로 마주 선다.
+        /// </summary>
         public Vector2 LookDirection { get; private set; } = Vector2.zero;
 
         /// <summary>휘두르기를 시작할 때마다 1 늘어난다. 표현이 연달아 시작된 휘두르기를 놓치지 않고 처음부터 다시 튼다.</summary>
@@ -80,6 +89,7 @@ namespace Battles.Simulation
         internal int NextAttackTick { get; set; }
         internal int LastAttackerId { get; set; } = NoId;
         internal Vector2 PlannedStep { get; set; } = Vector2.zero;
+        internal Vector2 OverlapPush { get; set; } = Vector2.zero;
 
         internal BattleUnit(int id, BattleTeam team, Vector2 position, BattleUnitStats stats, int ticksPerSecond, int currentTick)
         {
@@ -94,11 +104,16 @@ namespace Battles.Simulation
             AttackDamage = Mathf.Max(0, stats.AttackDamage);
             AttackRange = Mathf.Max(MinAttackRange, FiniteNonNegative(stats.AttackRange));
             MoveSpeedPerTick = FiniteNonNegative(stats.MoveSpeed) / ticksPerSecond;
+            BodyRadius = FiniteNonNegative(stats.BodyRadius);
+            Mass = stats.Mass > 0f && !float.IsInfinity(stats.Mass) ? stats.Mass : DefaultMass;
 
             // 휘두르기는 최소 1틱, 피해는 휘두르기가 끝나기 전, 간격은 휘두르기보다 짧지 않다.
             AttackDurationTicks = Mathf.Max(1, SecondsToTicks(stats.AttackDurationSec, ticksPerSecond));
             AttackHitTicks = Mathf.Clamp(SecondsToTicks(stats.AttackHitSec, ticksPerSecond), 0, AttackDurationTicks - 1);
             AttackIntervalTicks = Mathf.Max(AttackDurationTicks, SecondsToTicks(stats.AttackIntervalSec, ticksPerSecond));
+
+            // 처음엔 상대 진영 쪽을 본다(아군 → 오른쪽 · 적 → 왼쪽).
+            LookDirection = team == BattleTeam.Ally ? Vector2.right : Vector2.left;
 
             // 등록한 다음 틱에 바로 표적을 고르고, 바로 휘두를 수 있다.
             DecideAtTick = currentTick;

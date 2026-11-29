@@ -22,6 +22,12 @@ namespace Managers
         /// 틱을 돌리는 도중(이벤트를 받는 쪽)에서 부르면 무시한다.
         /// </summary>
         void Restart();
+
+        /// <summary>틱이 하나 끝날 때마다 그 틱의 이벤트(Intent · Hit · Down)를 생긴 순서대로 알린다. 받는 쪽(표현)은 읽기만 한다.</summary>
+        event System.Action<BattleEvent> OnBattleEvent;
+
+        /// <summary>유닛 번호의 캐릭터(표현이 그림 · 편을 찾을 때). 없거나 파괴됐으면 false.</summary>
+        bool TryGetCharacter(int unitId, out Character character);
     }
     
     /// <summary>
@@ -57,18 +63,21 @@ namespace Managers
         private readonly List<Vector2> _startPositions = new List<Vector2>();
 
         private BattleRules _rules = default;
+        // 표적 고르기(상태가 없어 판마다 다시 만들지 않는다).
+        private ITargetSelector _targetSelector = null;
         private BattleSimulation _simulation = null;
         private TickAccumulator _tickAccumulator = null;
         private bool _logEvents = false;
         private bool _isRunningTicks = false;
 
-        public void Initialize(CharacterManager characterManager, BattleRules rules, bool logEvents)
+        public void Initialize(CharacterManager characterManager, BattleRules rules, TargetScoreRules targetScoreRules, bool logEvents)
         {
             _characters.Clear();
             _presenters.Clear();
             _teams.Clear();
             _startPositions.Clear();
             _rules = rules;
+            _targetSelector = new TargetScoreSelector(targetScoreRules);
             _logEvents = logEvents;
 
             CollectCharacters(characterManager);
@@ -161,20 +170,20 @@ namespace Managers
                 if (character == null || !character.gameObject.activeInHierarchy)
                     continue;
 
-                // 편은 여기 한 곳에서 정한다: 플레이어 캐릭터 = 아군, 그 밖(몬스터) = 적.
+                // 편은 캐릭터의 Battle Side(기본 = 캐릭터 종류대로: 플레이어 캐릭터 = 아군, 그 밖 = 적).
                 Vector3 position = character.transform.position;
 
                 _characters.Add(character);
-                _teams.Add(character is PlayerCharacter ? BattleTeam.Ally : BattleTeam.Enemy);
+                _teams.Add(character.BattleTeam);
                 _startPositions.Add(new Vector2(position.x, position.y));
-                _presenters.Add(new BattleUnitPresenter(character));
+                _presenters.Add(new BattleUnitPresenter(character, _rules.TicksPerSecond));
             }
         }
 
         // 새 시뮬에 적어 둔 배치대로 유닛을 넣는다(유닛 번호 = 칸 번호). 능력치는 지금 인스펙터 값을 읽는다.
         private void StartNewBattle()
         {
-            _simulation = new BattleSimulation(_rules, new NearestEnemySelector());
+            _simulation = new BattleSimulation(_rules, _targetSelector);
             Outcome = BattleOutcome.Ongoing;
 
             for (int i = 0; i < _characters.Count; i++)
