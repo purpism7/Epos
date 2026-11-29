@@ -9,6 +9,7 @@ namespace Battles
     /// 시뮬 유닛 하나를 캐릭터 그림에 옮기는 얇은 표현 어댑터. 시뮬을 읽기만 하고 바꾸지 않는다.
     /// - 프레임마다: 위치(시뮬 x, y · z 는 그대로) · 그리기 순서(y) · 바라보는 쪽(CharacterAnimator.Face).
     /// - 머리 위 HP 바(BattleHpBar)를 맞춘다.
+    /// - 전투 불능이 되면 쓰러짐 그림 뒤 DownFadeDelaySec 가 지나 DownFadeSec 동안 흐려져 전장에서 빠진다(🔵 전투 상태 규칙 1-1). 시간은 시뮬 틱으로 센다.
     /// - 행동 그림(Idle · Run · Skill01 · Death)은 하는 일이 바뀔 때만 ActionController 에 알린다. 쓰러진 뒤에는 방향을 바꾸지 않는다.
     ///   공격은 새 휘두르기가 시작될 때마다(AttackSerial 이 바뀔 때) 처음부터 다시 튼다.
     /// - 한 프레임에 틱이 여럿 돌아도 마지막 상태만 보여 준다(보간 없음).
@@ -21,7 +22,13 @@ namespace Battles
         // 쫓다가 선 뒤 대기 그림으로 바꾸기까지 서기가 내리 이어져야 하는 틱 수(⚑ 6 = 0.1초 · 60틱/초). 그사이 다시 쫓으면 달리기를 끊지 않고 잇는다.
         private const int ChaseToIdleHoldTicks = 6;
 
+        // 전투 불능 뒤 흐려지기 시작까지(⚑ 1초 — 쓰러짐 그림 0.6초 + 쓰러진 모습을 잠깐 보여 줌) · 흐려지는 시간(⚑ 0.5초).
+        private const float DownFadeDelaySec = 1f;
+        private const float DownFadeSec = 0.5f;
+
         private readonly Character _character = null;
+        private readonly int _downFadeDelayTicks = 0;
+        private readonly int _downFadeTicks = 1;
 
         // 머리 위 HP 바. 편을 알아야 색을 정하므로 첫 Present 에서 만든다.
         private BattleHpBar _hpBar = null;
@@ -37,9 +44,18 @@ namespace Battles
         // 지난 Present 뒤로 쫓은 틱이 있었는가(그 뒤 서기만 이어졌을 때만 유지). 프레임에 틱이 여럿 돌 때 가운데 틱의 쫓기를 놓치지 않게.
         private bool _chasedSincePresent = false;
 
-        public BattleUnitPresenter(Character character)
+        // 전투 불능이 된 뒤 지난 틱 수(흐려짐이 끝나면 멈춘다) · 마지막으로 그림에 반영한 흐려짐(0 = 다 보임 · 1 = 다 사라짐).
+        private int _downTicks = 0;
+        private float _shownDownFade = 0f;
+
+        /// <param name="ticksPerSecond">시뮬의 1초 틱 수(흐려짐 시간을 틱으로 바꾼다).</param>
+        public BattleUnitPresenter(Character character, int ticksPerSecond)
         {
             _character = character;
+
+            ticksPerSecond = Mathf.Max(1, ticksPerSecond);
+            _downFadeDelayTicks = Mathf.RoundToInt(DownFadeDelaySec * ticksPerSecond);
+            _downFadeTicks = Mathf.Max(1, Mathf.RoundToInt(DownFadeSec * ticksPerSecond));
         }
 
         /// <summary>
@@ -53,10 +69,12 @@ namespace Battles
             _shownAttackSerial = 0;
             _consecutiveIdleTicks = 0;
             _chasedSincePresent = false;
+            _downTicks = 0;
+            _shownDownFade = 0f;
 
             // 캐릭터가 파괴됐으면(유니티 null) 건너뛴다.
             if (_character != null)
-                _character.CharacterAnimator?.ClearDownHold();
+                _character.CharacterAnimator?.ClearDownVisuals();
         }
 
         /// <summary>시뮬 틱이 하나 끝날 때마다 부른다(그림은 바꾸지 않고 틱 단위 상태만 센다).</summary>
@@ -64,6 +82,9 @@ namespace Battles
         {
             if (unit == null)
                 return;
+
+            if (unit.IsDown)
+                _downTicks = Mathf.Min(_downTicks + 1, _downFadeDelayTicks + _downFadeTicks);
 
             _consecutiveIdleTicks = unit.Activity == BattleUnitActivity.Idle
                 ? Mathf.Min(_consecutiveIdleTicks + 1, ChaseToIdleHoldTicks)
@@ -99,8 +120,21 @@ namespace Battles
             ShowActivity(unit);
             if (unit.Activity != BattleUnitActivity.Down)
                 _character.CharacterAnimator?.Face(unit.LookDirection);
+            else
+                PresentDownFade();
 
             _chasedSincePresent = false;
+        }
+
+        // 쓰러진 뒤 잠깐 두었다가 흐려져 전장에서 빠진다. 흐려짐이 바뀐 프레임에만 색을 고친다.
+        private void PresentDownFade()
+        {
+            float fade = Mathf.Clamp01((float)(_downTicks - _downFadeDelayTicks) / _downFadeTicks);
+            if (fade <= 0f || fade == _shownDownFade)
+                return;
+
+            _shownDownFade = fade;
+            _character.CharacterAnimator?.SetDownFade(fade);
         }
 
         private void ShowActivity(BattleUnit unit)

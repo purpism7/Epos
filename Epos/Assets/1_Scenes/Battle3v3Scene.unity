@@ -145,7 +145,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -3
+      value: -4.5
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.z
@@ -210,7 +210,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.z
@@ -342,7 +342,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 20
+  orthographic size: 12
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -439,7 +439,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -3
+      value: -4.5
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.z
@@ -500,7 +500,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: 4577203098026562167, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_LocalPosition.z

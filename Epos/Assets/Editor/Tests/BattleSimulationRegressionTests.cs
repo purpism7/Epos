@@ -45,7 +45,10 @@ namespace Battles.Tests
             new BattleScenario.Unit(BattleTeam.Enemy, new Vector2(-10f, -1f), Mon02),  // 3 Mon_02
         });
 
-        /// <summary>Battle3v3Scene 과 같은 판: 같은 기사 셋이 거울처럼 마주 선다(편만 다르다).</summary>
+        /// <summary>
+        /// Battle3v3Scene 의 처음 배치(줄 간격 3): 같은 기사 셋이 거울처럼 마주 선다(편만 다르다).
+        /// 장면은 2026-11-29에 줄 간격을 4.5로 넓혔지만, 이 판은 기준 기록을 지키려고 그대로 둔다(규칙 시험이지 장면 시험이 아니다).
+        /// </summary>
         private static BattleScenario Mirror3v3() => new BattleScenario("Mirror3v3", Rules, new[]
         {
             new BattleScenario.Unit(BattleTeam.Ally, new Vector2(-6f, 3f), Knight),

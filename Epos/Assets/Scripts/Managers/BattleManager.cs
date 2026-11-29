@@ -22,6 +22,12 @@ namespace Managers
         /// 틱을 돌리는 도중(이벤트를 받는 쪽)에서 부르면 무시한다.
         /// </summary>
         void Restart();
+
+        /// <summary>틱이 하나 끝날 때마다 그 틱의 이벤트(Intent · Hit · Down)를 생긴 순서대로 알린다. 받는 쪽(표현)은 읽기만 한다.</summary>
+        event System.Action<BattleEvent> OnBattleEvent;
+
+        /// <summary>유닛 번호의 캐릭터(표현이 그림 · 편을 찾을 때). 없거나 파괴됐으면 false.</summary>
+        bool TryGetCharacter(int unitId, out Character character);
     }
     
     /// <summary>
@@ -170,7 +176,7 @@ namespace Managers
                 _characters.Add(character);
                 _teams.Add(character.BattleTeam);
                 _startPositions.Add(new Vector2(position.x, position.y));
-                _presenters.Add(new BattleUnitPresenter(character));
+                _presenters.Add(new BattleUnitPresenter(character, _rules.TicksPerSecond));
             }
         }
 

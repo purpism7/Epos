@@ -76,6 +76,25 @@ namespace Characters
             actionController?.ChainUpdate();
         }
         
+        /// <summary>그림(스파인 메시)의 지금 위 끝 높이(월드 y) — 머리 위에 무언가를 띄울 때(표현 전용). 그림이 아직 그려지지 않았으면 false.</summary>
+        public bool TryGetVisualTop(out float topY)
+        {
+            topY = 0f;
+
+            if (_meshRenderer == null && SkeletonAnimation != null)
+                _meshRenderer = SkeletonAnimation.GetComponent<MeshRenderer>();
+
+            if (_meshRenderer == null)
+                return false;
+
+            var bounds = _meshRenderer.bounds;
+            if (!(bounds.size.y > 0.0001f))
+                return false;
+
+            topY = bounds.max.y;
+            return true;
+        }
+
         public void SetSortingOrder(float order)
         {
             var sortingOrder = Mathf.CeilToInt(-order * 100f);
