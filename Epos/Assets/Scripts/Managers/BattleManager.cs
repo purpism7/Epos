@@ -161,11 +161,11 @@ namespace Managers
                 if (character == null || !character.gameObject.activeInHierarchy)
                     continue;
 
-                // 편은 여기 한 곳에서 정한다: 플레이어 캐릭터 = 아군, 그 밖(몬스터) = 적.
+                // 편은 캐릭터의 Battle Side(기본 = 캐릭터 종류대로: 플레이어 캐릭터 = 아군, 그 밖 = 적).
                 Vector3 position = character.transform.position;
 
                 _characters.Add(character);
-                _teams.Add(character is PlayerCharacter ? BattleTeam.Ally : BattleTeam.Enemy);
+                _teams.Add(character.BattleTeam);
                 _startPositions.Add(new Vector2(position.x, position.y));
                 _presenters.Add(new BattleUnitPresenter(character));
             }

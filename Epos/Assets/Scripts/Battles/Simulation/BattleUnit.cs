@@ -36,6 +36,8 @@ namespace Battles.Simulation
         internal const float MinDirectionSqrLength = 0.0001f;
 
         private const float MinAttackRange = 0.1f;
+        // 무게가 0 이하 · NaN · 무한대일 때 쓰는 값.
+        private const float DefaultMass = 1f;
         // 초 → 틱 변환 상한(1시간). 잘못 넣은 큰 값이 int 를 넘치지 않게.
         private const float MaxSeconds = 3600f;
 
@@ -49,6 +51,10 @@ namespace Battles.Simulation
         public int AttackHitTicks { get; }
         public int AttackDurationTicks { get; }
         public int AttackIntervalTicks { get; }
+        /// <summary>몸 반경. 0 이면 겹침을 따지지 않는다.</summary>
+        public float BodyRadius { get; }
+        /// <summary>무게(0 보다 크다). 겹침을 풀 때 무거운 쪽이 덜 밀린다.</summary>
+        public float Mass { get; }
 
         /// <summary>공격력이 0 이면 표적을 고르지도 공격하지도 않는다(허수아비).</summary>
         public bool CanAttack => AttackDamage > 0;
@@ -80,6 +86,7 @@ namespace Battles.Simulation
         internal int NextAttackTick { get; set; }
         internal int LastAttackerId { get; set; } = NoId;
         internal Vector2 PlannedStep { get; set; } = Vector2.zero;
+        internal Vector2 OverlapPush { get; set; } = Vector2.zero;
 
         internal BattleUnit(int id, BattleTeam team, Vector2 position, BattleUnitStats stats, int ticksPerSecond, int currentTick)
         {
@@ -94,6 +101,8 @@ namespace Battles.Simulation
             AttackDamage = Mathf.Max(0, stats.AttackDamage);
             AttackRange = Mathf.Max(MinAttackRange, FiniteNonNegative(stats.AttackRange));
             MoveSpeedPerTick = FiniteNonNegative(stats.MoveSpeed) / ticksPerSecond;
+            BodyRadius = FiniteNonNegative(stats.BodyRadius);
+            Mass = stats.Mass > 0f && !float.IsInfinity(stats.Mass) ? stats.Mass : DefaultMass;
 
             // 휘두르기는 최소 1틱, 피해는 휘두르기가 끝나기 전, 간격은 휘두르기보다 짧지 않다.
             AttackDurationTicks = Mathf.Max(1, SecondsToTicks(stats.AttackDurationSec, ticksPerSecond));

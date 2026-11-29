@@ -28,9 +28,17 @@ namespace Battles.Simulation
         /// <summary>휘두르기 시작 → 다음 휘두르기 시작(초). 동작 길이보다 짧으면 동작 길이를 쓴다.</summary>
         public float AttackIntervalSec { get; }
 
+        /// <summary>몸 반경(유니티 단위). 서 있는 두 유닛은 두 반경의 합보다 가까워지면 밀려난다. 0 이면 겹침을 따지지 않는다.</summary>
+        public float BodyRadius { get; }
+
+        /// <summary>무게. 겹침을 풀 때 무거운 쪽이 덜 밀린다(두 무게의 비로 나눈다). 0 이하면 1.</summary>
+        public float Mass { get; }
+
         public BattleUnitStats(int maxHp, int attackDamage, float attackRange, float moveSpeed,
-            float attackHitSec, float attackDurationSec, float attackIntervalSec)
+            float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass)
         {
+            BodyRadius = bodyRadius;
+            Mass = mass;
             MaxHp = maxHp;
             AttackDamage = attackDamage;
             AttackRange = attackRange;

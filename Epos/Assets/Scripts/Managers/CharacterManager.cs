@@ -31,12 +31,11 @@ namespace Managers
                 Debug.Log($"찾은 캐릭터: {player.gameObject.name}");
             }
 
-            _mainPlayer = GameObject.FindAnyObjectByType<PlayerCharacter>(
-                FindObjectsInactive.Include
-            );
-            
             // 메인 플레이어만이 아니라 씬의 모든 캐릭터(몬스터 포함)를 찾아 정해진 순서로 초기화한다. 메인 플레이어도 이 목록에 들어 있다.
             CollectCharacters();
+
+            // 플레이어 캐릭터가 여럿(기사끼리 맞붙는 장면)이어도 실행마다 같은 기사를 조종하도록 정해진 순서에서 고른다.
+            _mainPlayer = FindMainPlayer();
         }
 
         public override void Activate()
@@ -89,6 +88,26 @@ namespace Managers
                 _characters[i].Initialize();
 
             Debug.Log($"찾은 Character 개수: {_characters.Count}");
+        }
+
+        // 조종할 기사: 정해진 순서에서 아군 편인 첫 플레이어 캐릭터. 없으면 첫 플레이어 캐릭터(적 편이어도).
+        private PlayerCharacter FindMainPlayer()
+        {
+            PlayerCharacter firstPlayer = null;
+
+            for (int i = 0; i < _characters.Count; i++)
+            {
+                if (_characters[i] is not PlayerCharacter player)
+                    continue;
+
+                if (player.BattleTeam == Battles.Simulation.BattleTeam.Ally)
+                    return player;
+
+                if (firstPlayer == null)
+                    firstPlayer = player;
+            }
+
+            return firstPlayer;
         }
 
         // 플레이어 먼저 → 이름(서수) → 위치 x → y. 같은 씬이면 늘 같은 순서가 된다(조작하는 기사가 0번).

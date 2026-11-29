@@ -15,6 +15,7 @@ namespace Battles.Simulation
     ///   ① 판단 — 끝난 휘두르기를 끝내고 표적을 고른다. 틱 시작 때의 상태만 읽는다.
     ///   ② 계획 — 이동 · 추격 · 휘두르기 시작을 정한다. 틱 시작 때의 위치를 읽는다.
     ///   ③ 이동 — ②에서 정한 만큼 한꺼번에 옮긴다(앞 번호가 옮긴 자리를 뒷 번호가 보지 않는다 → 결과가 등록 순서에 기대지 않는다).
+    ///      이어서 겹침 풀기 — 서 있는 두 유닛이 두 몸 반경의 합보다 가까우면 밀어낸다. 모든 쌍의 몫을 옮긴 자리로 재서 모은 뒤 한꺼번에 더한다.
     ///   ④ 타격 — 맞는 때가 된 휘두르기의 피해. 전투 불능 표시는 ⑤에서 하므로 같은 틱의 타격은 동시다.
     ///   ⑤ 불능 — HP 0 이 된 유닛을 전투 불능으로 표시하고 알린다.
     /// </summary>
@@ -27,6 +28,11 @@ namespace Battles.Simulation
         // (실수 오차로 사거리 바로 바깥에 멈춰 휘두르지 못하는 일 · 서 있는 표적 앞 경계에서 쫓기와 서기가 번갈아 떨리는 일을 막는다).
         // 움직이는 표적 앞에서는 쫓기 · 서기가 틱마다 번갈아 나올 수 있다 — 그림이 떨리지 않게 하는 것은 표현(BattleUnitPresenter)의 몫이다.
         private const float ChaseStopInset = 0.05f;
+
+        // 겹침 풀기(⚑ 0.8 — 걸음 한 장 1-6): 한 틱에 겹친 길이의 이만큼을 민다(한 번에 다 풀지 않아 떨리지 않게).
+        private const float OverlapPushRatio = 0.8f;
+        // 두 유닛이 거의 같은 자리면 방향을 잴 수 없으므로 번호로 정한다(작은 번호가 -x 쪽).
+        private const float MinOverlapDistance = 0.0001f;
 
         // 한 틱의 이벤트는 보통 이보다 훨씬 적다. 넘으면 목록이 한 번 늘어난 뒤 그 크기를 계속 쓴다.
         private const int InitialEventCapacity = 64;
@@ -115,6 +121,8 @@ namespace Battles.Simulation
 
             for (int i = 0; i < count; i++)
                 ApplyMovement(_units[i]);
+
+            ResolveOverlaps();
 
             for (int i = 0; i < count; i++)
                 ResolveHit(_units[i], now);
@@ -244,6 +252,60 @@ namespace Battles.Simulation
         {
             unit.Position += unit.PlannedStep;
             unit.PlannedStep = Vector2.zero;
+        }
+
+        // ③ 뒤 겹침 풀기(걸음 한 장 1-6): 같은 편 쌍 먼저 → 상대 편 쌍, 번호 순으로 몫을 모은 뒤 한꺼번에 더한다.
+        // 몫은 모두 옮긴 뒤의 자리로 재므로 쌍을 도는 순서가 자리에 기대지 않는다(순서는 실수 덧셈 순서만 정한다).
+        private void ResolveOverlaps()
+        {
+            AccumulateOverlapPushes(sameTeam: true);
+            AccumulateOverlapPushes(sameTeam: false);
+
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var unit = _units[i];
+                unit.Position += unit.OverlapPush;
+                unit.OverlapPush = Vector2.zero;
+            }
+        }
+
+        // 겹친 길이 × OverlapPushRatio 를 두 무게의 비로 나눠 민다(무거운 쪽이 덜 밀린다).
+        private void AccumulateOverlapPushes(bool sameTeam)
+        {
+            int count = _units.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var a = _units[i];
+                if (!CanOverlapPush(a))
+                    continue;
+
+                for (int j = i + 1; j < count; j++)
+                {
+                    var b = _units[j];
+                    if (!CanOverlapPush(b) || (a.Team == b.Team) != sameTeam)
+                        continue;
+
+                    float contactDistance = a.BodyRadius + b.BodyRadius;
+                    Vector2 aToB = b.Position - a.Position;
+                    float sqrDistance = aToB.sqrMagnitude;
+                    if (sqrDistance >= contactDistance * contactDistance)
+                        continue;
+
+                    float distance = Mathf.Sqrt(sqrDistance);
+                    Vector2 normal = distance > MinOverlapDistance ? aToB / distance : Vector2.right;
+                    float push = (contactDistance - distance) * OverlapPushRatio;
+                    float totalMass = a.Mass + b.Mass;
+
+                    a.OverlapPush -= normal * (push * b.Mass / totalMass);
+                    b.OverlapPush += normal * (push * a.Mass / totalMass);
+                }
+            }
+        }
+
+        // 전투 불능 유닛은 쓰러져 있으므로 밀지도 밀리지도 않는다(⚑). 몸 반경 0 도 따지지 않는다.
+        private static bool CanOverlapPush(BattleUnit unit)
+        {
+            return !unit.IsDown && unit.BodyRadius > 0f;
         }
 
         // ④ 타격: 맞는 때가 된 휘두르기의 피해. 불능 표시는 ⑤에서 하므로 이 틱에 먼저 0 이 된 표적도 맞는다(동시 타격).
