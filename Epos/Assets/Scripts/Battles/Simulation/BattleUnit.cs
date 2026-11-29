@@ -68,7 +68,10 @@ namespace Battles.Simulation
         public int TargetId { get; internal set; } = NoId;
         public BattleUnitActivity Activity { get; internal set; } = BattleUnitActivity.Idle;
 
-        /// <summary>표현이 바라볼 쪽(이동 축 · 표적 쪽, 크기 무관). 판정에는 쓰지 않는다. 처음엔 (0, 0) = 방향 없음.</summary>
+        /// <summary>
+        /// 표현이 바라볼 쪽(이동 축 · 표적 쪽, 크기 무관). 판정에는 쓰지 않는다.
+        /// 처음엔 상대 진영 쪽 — 🔵 «좌 = 아군 · 우 = 적»(확정 원리 화면)이라 아군은 오른쪽(+x), 적은 왼쪽(−x)을 보고 서로 마주 선다.
+        /// </summary>
         public Vector2 LookDirection { get; private set; } = Vector2.zero;
 
         /// <summary>휘두르기를 시작할 때마다 1 늘어난다. 표현이 연달아 시작된 휘두르기를 놓치지 않고 처음부터 다시 튼다.</summary>
@@ -108,6 +111,9 @@ namespace Battles.Simulation
             AttackDurationTicks = Mathf.Max(1, SecondsToTicks(stats.AttackDurationSec, ticksPerSecond));
             AttackHitTicks = Mathf.Clamp(SecondsToTicks(stats.AttackHitSec, ticksPerSecond), 0, AttackDurationTicks - 1);
             AttackIntervalTicks = Mathf.Max(AttackDurationTicks, SecondsToTicks(stats.AttackIntervalSec, ticksPerSecond));
+
+            // 처음엔 상대 진영 쪽을 본다(아군 → 오른쪽 · 적 → 왼쪽).
+            LookDirection = team == BattleTeam.Ally ? Vector2.right : Vector2.left;
 
             // 등록한 다음 틱에 바로 표적을 고르고, 바로 휘두를 수 있다.
             DecideAtTick = currentTick;
