@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "kinds": [
+    {
+      "id": "fighter",
+      "name": "파이터",
+      "passive": "parry",
+      "memo": "패시브 = 병종의 패시브(확정 · 항목 3-48). 1층 값은 아직(임시 — 비우면 캐릭터 인스펙터 값)."
+    },
+    {
+      "id": "berserker",
+      "name": "버서커",
+      "passive": "parry"
+    },
+    {
+      "id": "lancer",
+      "name": "랜서",
+      "passive": "dash"
+    },
+    {
+      "id": "archer",
+      "name": "아처",
+      "passive": "dash"
+    },
+    {
+      "id": "mage",
+      "name": "메이지",
+      "passive": "dash"
+    },
+    {
+      "id": "druid",
+      "name": "드루이드",
+      "passive": "none"
+    },
+    {
+      "id": "monk",
+      "name": "몽크",
+      "passive": "none"
+    },
+    {
+      "id": "bard",
+      "name": "바드",
+      "passive": "none"
+    },
+    {
+      "id": "cleric",
+      "name": "클레릭",
+      "passive": "none"
+    },
+    {
+      "id": "shaman",
+      "name": "샤먼",
+      "passive": "none"
+    },
+    {
+      "id": "Mon_01",
+      "name": "몬스터 01",
+      "memo": "프리팹 Mon_01 의 인스펙터 값에서 옮김(임시값).",
+      "hp": 120,
+      "atk": 6,
+      "speed": 3.5,
+      "atkIntervalSec": 1.0
+    },
+    {
+      "id": "Mon_02",
+      "name": "몬스터 02",
+      "memo": "프리팹 Mon_02 의 인스펙터 값에서 옮김(임시값).",
+      "hp": 250,
+      "atk": 12,
+      "speed": 2.5,
+      "atkIntervalSec": 1.5
+    }
+  ]
+}

@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 
 using Battles;
+using Characters.Data;
 using Commons;
 using GameStates;
 
@@ -49,7 +50,8 @@ namespace Managers
             _cameraManager?.Initialize(_characterManager);
             
             var rulesSettings = battleRules ?? new BattleRulesSettings();
-            _battleManager?.Initialize(_characterManager, rulesSettings.ToBattleRules(), rulesSettings.ToTargetScoreRules(), logBattleEvents);
+            _battleManager?.Initialize(_characterManager, rulesSettings.ToBattleRules(), rulesSettings.ToTargetScoreRules(), logBattleEvents,
+                new ResourcesCharacterDataSource());
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont));
             _damageNumbers?.Initialize(_battleManager, battleResultFont);
 

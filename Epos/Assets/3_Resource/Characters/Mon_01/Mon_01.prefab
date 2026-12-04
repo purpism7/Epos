@@ -45,6 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39bf4679bd5c2491499f1f9736196210, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Characters.MonsterCharacter
+  dataId: Mon_01
   artFacing: 0
   battleStats:
     maxHp: 120
