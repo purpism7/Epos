@@ -39,10 +39,14 @@ namespace Characters
         [Tooltip("무게. 겹침을 풀 때 무거운 쪽이 덜 밀린다(두 무게의 비로 나눈다). ⚑ 4 = 기사")]
         [Min(0.01f)] [SerializeField] private float mass = 4f;
 
+        [Tooltip("예고 강공격 간격(초) — 한 번 시작한 뒤 다음 강공격까지. 0 이면 강공격을 하지 않는다. 예고 길이 · 피해 · 닿는 거리는 GameManager 의 전투 규칙. ⚑ 0")]
+        [Min(0f)] [SerializeField] private float heavyAttackCooldownSec = 0f;
+
+        // 방어술 · 민첩 · 패시브는 인스펙터에 두지 않는다 — 캐릭터 데이터(Data Id)의 기사 칸에서 온다(없으면 10 · 10 · 없음).
         public BattleUnitStats ToBattleUnitStats()
         {
             return new BattleUnitStats(maxHp, attackDamage, attackRange, moveSpeed, attackHitSec, attackDurationSec, attackIntervalSec,
-                bodyRadius, mass);
+                bodyRadius, mass, heavyAttackCooldownSec: heavyAttackCooldownSec);
         }
     }
 }

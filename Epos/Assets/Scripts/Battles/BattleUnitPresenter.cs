@@ -8,7 +8,8 @@ namespace Battles
     /// <summary>
     /// 시뮬 유닛 하나를 캐릭터 그림에 옮기는 얇은 표현 어댑터. 시뮬을 읽기만 하고 바꾸지 않는다.
     /// - 프레임마다: 위치(시뮬 x, y · z 는 그대로) · 그리기 순서(y) · 바라보는 쪽(CharacterAnimator.Face).
-    /// - 머리 위 HP 바(BattleHpBar)를 맞춘다.
+    /// - 머리 위 HP 바(BattleHpBar) · 강공격 예고 · 막기 · 대시 표현(BattleDefenseVisuals)을 맞춘다.
+    /// - 강공격 준비(Charging) · 막기(Blocking) · 대시(Dashing)는 서기 그림으로 보인다(막는 모션 · 대시 모션은 아직 없음 — 아트).
     /// - 전투 불능이 되면 쓰러짐 그림 뒤 DownFadeDelaySec 가 지나 DownFadeSec 동안 흐려져 전장에서 빠진다(🔵 전투 상태 규칙 1-1). 시간은 시뮬 틱으로 센다.
     /// - 행동 그림(Idle · Run · Skill01 · Death)은 하는 일이 바뀔 때만 ActionController 에 알린다. 쓰러진 뒤에는 방향을 바꾸지 않는다.
     ///   공격은 새 휘두르기가 시작될 때마다(AttackSerial 이 바뀔 때) 처음부터 다시 튼다.
@@ -27,11 +28,15 @@ namespace Battles
         private const float DownFadeSec = 0.5f;
 
         private readonly Character _character = null;
+        private readonly int _ticksPerSecond = 1;
         private readonly int _downFadeDelayTicks = 0;
         private readonly int _downFadeTicks = 1;
 
         // 머리 위 HP 바. 편을 알아야 색을 정하므로 첫 Present 에서 만든다.
         private BattleHpBar _hpBar = null;
+
+        // 강공격 예고 · 막기 · 대시 표현. 첫 틱(또는 첫 Present)에서 만든다.
+        private BattleDefenseVisuals _defenseVisuals = null;
 
         // 마지막으로 그림에 반영한 상태. 같으면 다시 알리지 않는다.
         private bool _hasShownActivity = false;
@@ -54,6 +59,7 @@ namespace Battles
             _character = character;
 
             ticksPerSecond = Mathf.Max(1, ticksPerSecond);
+            _ticksPerSecond = ticksPerSecond;
             _downFadeDelayTicks = Mathf.RoundToInt(DownFadeDelaySec * ticksPerSecond);
             _downFadeTicks = Mathf.Max(1, Mathf.RoundToInt(DownFadeSec * ticksPerSecond));
         }
@@ -71,6 +77,7 @@ namespace Battles
             _chasedSincePresent = false;
             _downTicks = 0;
             _shownDownFade = 0f;
+            _defenseVisuals?.Reset();
 
             // 캐릭터가 파괴됐으면(유니티 null) 건너뛴다.
             if (_character != null)
@@ -86,6 +93,13 @@ namespace Battles
             if (unit.IsDown)
                 _downTicks = Mathf.Min(_downTicks + 1, _downFadeDelayTicks + _downFadeTicks);
 
+            // 대시의 출발 자리 · 달린 쪽 · 먼지의 나이는 틱 단위로 센다.
+            if (_character != null)
+            {
+                _defenseVisuals ??= new BattleDefenseVisuals(_character, _ticksPerSecond);
+                _defenseVisuals.ObserveTick(unit);
+            }
+
             _consecutiveIdleTicks = unit.Activity == BattleUnitActivity.Idle
                 ? Mathf.Min(_consecutiveIdleTicks + 1, ChaseToIdleHoldTicks)
                 : 0;
@@ -97,8 +111,8 @@ namespace Battles
                 _chasedSincePresent = false;
         }
 
-        /// <summary>프레임마다 마지막 틱의 상태를 그림에 옮긴다.</summary>
-        public void Present(BattleUnit unit)
+        /// <summary>프레임마다 마지막 틱의 상태를 그림에 옮긴다. currentTick = 시뮬의 마지막 틱(강공격 예고가 차오르는 정도).</summary>
+        public void Present(BattleUnit unit, int currentTick)
         {
             // 캐릭터가 파괴됐으면(유니티 null) 아무것도 하지 않는다.
             if (unit == null || _character == null)
@@ -114,6 +128,9 @@ namespace Battles
 
             _hpBar ??= new BattleHpBar(_character, unit.Team);
             _hpBar.Present(unit);
+
+            _defenseVisuals ??= new BattleDefenseVisuals(_character, _ticksPerSecond);
+            _defenseVisuals.Present(unit, currentTick);
 
             // 그림을 먼저 고른다(새 그림은 이 쪽을 보고 한 번만 튼다). 그 뒤 바뀐 방향만 반영한다(같으면 아무 일 없음).
             // 쓰러진 뒤에는 방향을 바꾸지 않는다(쓰러진 그림이 뒤집히지 않게).
@@ -175,8 +192,16 @@ namespace Battles
                         actionController.ShowDown();
                     break;
 
+                case BattleUnitActivity.Blocking:
+                case BattleUnitActivity.Dashing:
+                    // 막기 · 대시는 휘두르기 그림을 기다리지 않고 끊는다(기다리면 막는 동안 · 미끄러지는 동안 칼을 휘두른다).
+                    // 막는 모션 · 대시 모션이 생기기 전까지는 대기 그림(⚑ — 모션은 아트가 정할 자리).
+                    if (isNewActivity)
+                        actionController.ShowIdleNow();
+                    break;
+
                 default:
-                    // Idle. 공격 그림이 아직 도는 중이면 바꾸지 않고 보여 준 것으로 적지도 않는다 → 다음 프레임에 다시 시도한다.
+                    // Idle · Charging. 공격 그림이 아직 도는 중이면 바꾸지 않고 보여 준 것으로 적지도 않는다 → 다음 프레임에 다시 시도한다.
                     if (isNewActivity)
                     {
                         // 쫓다가 섰으면 서기가 내리 이어질 때까지 달리기를 둔다(그사이 다시 쫓으면 달리기를 그대로 잇는다).

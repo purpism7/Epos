@@ -33,9 +33,60 @@ namespace Battles
         [Tooltip("표적 바꾸기 여유(점) — 새 1순위가 지금 표적보다 이만큼 넘게 높아야 바꾼다(떨림 막이). ⚑ 5")]
         [Min(0f)] [SerializeField] private float targetSwitchMargin = 5f;
 
+        [Header("예고 강공격 ⚑ — 강공격 간격은 캐릭터마다(데이터 · 인스펙터)")]
+        [Tooltip("예고 시작 → 맞는 때(초). 이 동안 공격자는 움직이지 않는다. ⚑ 1.2")]
+        [Min(0f)] [SerializeField] private float heavyWindupSec = 1.2f;
+
+        [Tooltip("맞은 뒤 공격자가 굳어 있는 때(초). ⚑ 0.3")]
+        [Min(0f)] [SerializeField] private float heavyRecoverySec = 0.3f;
+
+        [Tooltip("강공격 피해 = 기본 공격 피해 × 이 값. ⚑ 2.5")]
+        [Min(0f)] [SerializeField] private float heavyDamageScale = 2.5f;
+
+        [Tooltip("맞는 순간 공격 사거리 × 이 값보다 멀면 빗나간다(피함). 1 이상. ⚑ 1.5")]
+        [Min(1f)] [SerializeField] private float heavyReachScale = 1.5f;
+
+        [Header("막기 · 대시 · 패링 ⚑ — 승재 전달 한 장 5′절")]
+        [Tooltip("자기를 노린 강공격이 맞기까지 이 시간(초) 안으로 들어오고 닿는 거리 안이면 막기 · 대시를 고른다. ⚑ 0.6")]
+        [Min(0f)] [SerializeField] private float reactSec = 0.6f;
+
+        [Tooltip("막기를 하는 방어술 문턱(병종 · 패시브와 상관없이). 패링도 이 아래면 걸지 않는다. ⚑ 12")]
+        [Range(1, 21)] [SerializeField] private int blockMinGuardArt = 12;
+
+        [Tooltip("막기 쿨(초). ⚑ 5")]
+        [Min(0f)] [SerializeField] private float blockCooldownSec = 5f;
+
+        [Tooltip("대시 쿨(초). ⚑ 6")]
+        [Min(0f)] [SerializeField] private float dashCooldownSec = 6f;
+
+        [Tooltip("민첩 10 의 대시 거리(유니티 단위). 민첩 20 = ×1.3 · 1 = ×0.73. ⚑ 1.5")]
+        [Min(0f)] [SerializeField] private float dashDistance = 1.5f;
+
+        [Tooltip("대시 한 번의 길이(초). 대응 시간(reactSec)보다 길면 그 값으로 줄여 쓴다(맞기 전에 다 가게). ⚑ 0.25")]
+        [Min(0f)] [SerializeField] private float dashSec = 0.25f;
+
+        [Tooltip("«HP 가 낮다»의 문턱(최대 HP 에 대한 비) — 막기도 대시도 할 수 있으면 이 아래에서 대시. ⚑ 0.3")]
+        [Range(0f, 1f)] [SerializeField] private float lowHpRatio = 0.3f;
+
+        [Tooltip("패링에 성공했을 때 받는 피해 = 강공격 피해 × 이 값(보통 막기 배율보다 크면 그 배율). ⚑ 0.1")]
+        [Range(0f, 1f)] [SerializeField] private float parryDamageScale = 0.1f;
+
+        [Tooltip("패링에 성공하면 받아쳐진 공격자의 강공격 뒤 굳음이 이만큼(초) 길어진다. ⚑ 0.15")]
+        [Min(0f)] [SerializeField] private float parryStaggerSec = 0.15f;
+
+        [Tooltip("패링 누적 셈의 판 시작 값(0~1). 시도마다 성공률을 더해 1 이상이면 성공(운 없음). ⚑ 0.5")]
+        [Range(0f, 1f)] [SerializeField] private float parryChargeStart = 0.5f;
+
         public BattleRules ToBattleRules()
         {
             return new BattleRules(ticksPerSecond, decisionSec);
+        }
+
+        public HeavyAttackRules ToHeavyAttackRules()
+        {
+            return new HeavyAttackRules(heavyWindupSec, heavyRecoverySec, heavyDamageScale, heavyReachScale, reactSec,
+                blockMinGuardArt, blockCooldownSec, dashCooldownSec, dashDistance, dashSec, lowHpRatio, parryDamageScale, parryStaggerSec,
+                parryChargeStart);
         }
 
         public TargetScoreRules ToTargetScoreRules()

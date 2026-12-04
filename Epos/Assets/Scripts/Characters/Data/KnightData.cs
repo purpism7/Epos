@@ -26,7 +26,7 @@ namespace Characters.Data
         [CharacterStat(CharacterStatGroup.Body, "지구력", "던전 여러 판의 피로도를 버팀", Min = 1, Max = 20, Default = 20, Note = "식은 아직(피로도는 던전을 만들 때)")]
         [JsonProperty("endure")] public int? Endure;
 
-        [CharacterStat(CharacterStatGroup.Body, "민첩", "반응 · 방향 전환 · 피함", Min = 1, Max = 20, Default = 10, FormulaReady = true,
+        [CharacterStat(CharacterStatGroup.Body, "민첩", "반응 · 방향 전환 · 피함", Min = 1, Max = 20, Default = 10, FormulaReady = true, UsedInBattle = true,
             Note = "식은 대시 거리 · 패링 성공(방어술과 함께)")]
         [JsonProperty("nimble")] public int? Nimble;
 
@@ -50,7 +50,7 @@ namespace Characters.Data
         [CharacterStat(CharacterStatGroup.Technique, "무기술", "기본 공격의 바닥 · 명중 · 회심 보조", Min = 1, Max = 20, Default = 10)]
         [JsonProperty("weaponArt")] public int? WeaponArt;
 
-        [CharacterStat(CharacterStatGroup.Technique, "방어술", "가드 · 흘리기 · 회피 자세의 품질", Min = 1, Max = 20, Default = 10, FormulaReady = true,
+        [CharacterStat(CharacterStatGroup.Technique, "방어술", "가드 · 흘리기 · 회피 자세의 품질", Min = 1, Max = 20, Default = 10, FormulaReady = true, UsedInBattle = true,
             Note = "식은 막기 문턱(12 이상만 막음) · 패링 성공(민첩과 함께)")]
         [JsonProperty("guardArt")] public int? GuardArt;
 

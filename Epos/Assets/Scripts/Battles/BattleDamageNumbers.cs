@@ -14,6 +14,8 @@ namespace Battles
     /// - 타격감 7(히트 스톱 · 하얀 번쩍임 · 넉백 …)은 🔵 «궁극기 · 연계기 적중에만»이라 여기에 넣지 않는다 — 숫자는 «누가 누구를 쳤나»를 읽히게 하는 정보다.
     /// - 아군이 맞으면 붉은 숫자, 적이 맞으면 흰 숫자(⚑). 같은 틱에 먼저 0 이 되어 깎인 것이 없으면(값 0) 띄우지 않는다.
     /// - 글자 오브젝트는 처음에 미리 만들어 돌려 쓴다(전투 중 새로 만들지 않음 — 결정론 규약 3-2). 모자라면 하나씩 늘린다.
+    /// - 강공격의 결과는 숫자 위에 짧은 글자로 띄운다: 막음(Guarded) · 받아침(Parried) · 피함(Evaded)(⚑ — 엉킨 자리의 겹침을 늘리지 않게 셋만).
+    ///   글자는 떠오르지 않고 숫자가 떠오르는 띠 위에 머문다(앞서 뜬 숫자가 올라와 글자를 덮지 않게).
     /// </summary>
     public sealed class BattleDamageNumbers : Entity
     {
@@ -31,6 +33,11 @@ namespace Battles
 
         private static readonly Color EnemyHitColor = new Color(1f, 1f, 1f, 1f);
         private static readonly Color AllyHitColor = new Color(1f, 0.55f, 0.5f, 1f);
+        private static readonly Color GuardedColor = new Color(0.45f, 0.85f, 1f, 1f);
+        private static readonly Color ParriedColor = new Color(1f, 0.85f, 0.3f, 1f);
+        private static readonly Color EvadedColor = new Color(0.85f, 1f, 0.85f, 1f);
+
+        private const float WordAboveNumber = 0.9f;  // 결과 글자는 피해 숫자가 다 떠오른 자리보다 이만큼 위에(떠오르지 않음)
 
         private sealed class Entry
         {
@@ -38,6 +45,7 @@ namespace Battles
             public TextMeshPro Text;
             public Vector3 StartPosition;
             public float Age;
+            public bool Rises;
         }
 
         private readonly List<Entry> _entries = new List<Entry>(InitialPoolSize);
@@ -97,44 +105,94 @@ namespace Battles
                     continue;
                 }
 
-                entry.GameObject.transform.position = entry.StartPosition + new Vector3(0f, RiseDistance * progress, 0f);
+                if (entry.Rises)
+                    entry.GameObject.transform.position = entry.StartPosition + new Vector3(0f, RiseDistance * progress, 0f);
                 entry.Text.alpha = 1f - progress * progress;   // 끝 무렵에 빨리 사라진다
             }
         }
 
         private void OnBattleEvent(BattleEvent battleEvent)
         {
-            if (!IsActive || battleEvent.Kind != BattleEventKind.Hit || battleEvent.Value <= 0)
+            if (!IsActive)
                 return;
 
-            Vector2 position = battleEvent.Position;
-            float startY = position.y + FallbackHeight;
-            bool isAllyHit = false;
-
-            if (_battleManager.TryGetCharacter(battleEvent.TargetId, out Character character))
+            switch (battleEvent.Kind)
             {
-                isAllyHit = character.BattleTeam == BattleTeam.Ally;
+                case BattleEventKind.Hit:
+                    if (battleEvent.Value <= 0)
+                        return;
+
+                    // 맞은 유닛 = Target.
+                    float startY = HeadY(battleEvent.TargetId, battleEvent.Position, out bool isAllyHit);
+                    Show(battleEvent.Position.x, startY, battleEvent.Value, isAllyHit ? AllyHitColor : EnemyHitColor);
+                    return;
+
+                // 강공격의 결과 — 받은 유닛 = Source.
+                case BattleEventKind.Guarded:
+                    ShowWord(battleEvent, "막음", GuardedColor);
+                    return;
+
+                case BattleEventKind.Parried:
+                    ShowWord(battleEvent, "받아침", ParriedColor);
+                    return;
+
+                case BattleEventKind.Evaded:
+                    ShowWord(battleEvent, "피함", EvadedColor);
+                    return;
+            }
+        }
+
+        private void ShowWord(BattleEvent battleEvent, string word, Color color)
+        {
+            float startY = HeadY(battleEvent.SourceId, battleEvent.Position, out _) + RiseDistance + WordAboveNumber;
+            var entry = Spawn(battleEvent.Position.x, startY, color, sideStep: false, rises: false);
+            if (entry == null)
+                return;
+
+            entry.Text.SetText(word);   // 글자는 상수라 새 문자열을 만들지 않는다
+            entry.GameObject.SetActive(true);
+        }
+
+        // 그 유닛 그림의 위 끝 + 틈(못 읽으면 발에서 FallbackHeight 위). 아군인지도 알려 준다.
+        private float HeadY(int unitId, Vector2 position, out bool isAlly)
+        {
+            float startY = position.y + FallbackHeight;
+            isAlly = false;
+
+            if (_battleManager.TryGetCharacter(unitId, out Character character))
+            {
+                isAlly = character.BattleTeam == BattleTeam.Ally;
                 if (character.TryGetVisualTop(out float topY))
                     startY = topY + AboveHeadGap;
             }
 
-            Show(position.x, startY, battleEvent.Value, isAllyHit ? AllyHitColor : EnemyHitColor);
+            return startY;
         }
 
         private void Show(float x, float y, int value, Color color)
         {
-            var entry = GetFreeEntry();
+            var entry = Spawn(x, y, color, sideStep: true, rises: true);
             if (entry == null)
                 return;
 
-            float side = ((_spawnCount++ % 3) - 1) * SideStep;
+            entry.Text.SetText("{0}", value);   // 형식 인자로 넘겨 문자열을 새로 만들지 않는다
+            entry.GameObject.SetActive(true);
+        }
+
+        private Entry Spawn(float x, float y, Color color, bool sideStep, bool rises)
+        {
+            var entry = GetFreeEntry();
+            if (entry == null)
+                return null;
+
+            float side = sideStep ? ((_spawnCount++ % 3) - 1) * SideStep : 0f;
             entry.StartPosition = new Vector3(x + side, y, 0f);
             entry.Age = 0f;
+            entry.Rises = rises;
             entry.GameObject.transform.position = entry.StartPosition;
             entry.Text.color = color;
             entry.Text.alpha = 1f;
-            entry.Text.SetText("{0}", value);   // 형식 인자로 넘겨 문자열을 새로 만들지 않는다
-            entry.GameObject.SetActive(true);
+            return entry;
         }
 
         private Entry GetFreeEntry()

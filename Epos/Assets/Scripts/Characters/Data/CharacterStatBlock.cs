@@ -77,6 +77,9 @@ namespace Characters.Data
 
         [CharacterStat(CharacterStatGroup.UnityOnly, "무게", "겹침을 풀 때 무거운 쪽이 덜 밀린다", Min = 0.01f, UsedInBattle = true)]
         [JsonProperty("mass", Order = UnityOnlyOrder)] public float? Mass;
+
+        [CharacterStat(CharacterStatGroup.UnityOnly, "강공격 간격", "예고 강공격을 한 번 시작한 뒤 다음 강공격까지(초) — 0 이면 강공격 없음", UsedInBattle = true)]
+        [JsonProperty("heavyCooldownSec", Order = UnityOnlyOrder)] public float? HeavyCooldownSec;
     }
 
     /// <summary>종류 하나(병종 · 몬스터 종류)의 바탕값. kinds.json 의 한 줄.</summary>

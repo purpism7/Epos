@@ -81,6 +81,10 @@ namespace Characters.Data
                 return false;
             }
 
+            // 방어술 · 민첩은 기사 개인 칸(종류에는 없다) · 패시브는 기사 → 종류 차례.
+            var ownKnight = own as KnightData;
+            var passive = own.Passive ?? kind?.Passive;
+
             stats = new BattleUnitStats(
                 own.Hp ?? kind?.Hp ?? fallback.MaxHp,
                 own.Atk ?? kind?.Atk ?? fallback.AttackDamage,
@@ -90,8 +94,22 @@ namespace Characters.Data
                 own.AtkMotionSec ?? kind?.AtkMotionSec ?? fallback.AttackDurationSec,
                 own.AtkIntervalSec ?? kind?.AtkIntervalSec ?? fallback.AttackIntervalSec,
                 own.BodyRadius ?? kind?.BodyRadius ?? fallback.BodyRadius,
-                own.Mass ?? kind?.Mass ?? fallback.Mass);
+                own.Mass ?? kind?.Mass ?? fallback.Mass,
+                ownKnight?.GuardArt ?? fallback.GuardArt,
+                ownKnight?.Nimble ?? fallback.Nimble,
+                passive.HasValue ? ToBattlePassive(passive.Value) : fallback.Passive,
+                own.HeavyCooldownSec ?? kind?.HeavyCooldownSec ?? fallback.HeavyAttackCooldownSec);
             return true;
+        }
+
+        private static BattlePassive ToBattlePassive(PassiveSkill passive)
+        {
+            return passive switch
+            {
+                PassiveSkill.Parry => BattlePassive.Parry,
+                PassiveSkill.Dash => BattlePassive.Dash,
+                _ => BattlePassive.None,
+            };
         }
 
         private void AddUnique<T>(Dictionary<string, T> map, T entry) where T : CharacterStatBlock
