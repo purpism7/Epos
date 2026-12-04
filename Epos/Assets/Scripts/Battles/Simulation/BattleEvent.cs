@@ -5,16 +5,31 @@ namespace Battles.Simulation
     /// <summary>
     /// 이벤트 키 — 결과의 뜻만 담는다(그림 · 소리 · 문구 없음). 명세의 키(intent / hit / down)와 짝지어 둔다.
     /// 기록 · 다시 보기에 쓰일 수 있으므로 있는 값을 바꾸지 말고 뒤에 더한다.
-    /// 세 키 모두 Source = 행동한 쪽, Target = 당한 쪽이다.
+    /// Source = 행동한 쪽, Target = 그 행동이 향한 쪽이다(키마다 아래에 적는다).
     /// </summary>
     public enum BattleEventKind
     {
         /// <summary>표적이 바뀜(intent). Source = 고른 유닛, Target = 새 표적(없으면 NoId), Value = 0, Position = 고른 유닛 자리.</summary>
         Intent = 0,
-        /// <summary>기본 공격이 맞음(hit). Source = 공격자, Target = 맞은 유닛, Value = 실제로 깎인 HP(같은 틱에 먼저 0 이 됐으면 0), Position = 맞은 유닛 자리.</summary>
+        /// <summary>
+        /// 기본 공격 · 강공격이 맞음(hit). Source = 공격자, Target = 맞은 유닛, Value = 실제로 깎인 HP(막기 · 패링 뒤 · 같은 틱에 먼저 0 이 됐으면 0),
+        /// Position = 맞은 유닛 자리. 강공격을 막았으면 같은 틱에 Guarded · Parried 가 뒤따른다.
+        /// </summary>
         Hit = 1,
         /// <summary>HP 0 → 전투 불능(down · 사망 아님). Source = 마지막 HP 를 깎은 유닛, Target = 쓰러진 유닛, Value = 0, Position = 쓰러진 자리. #3 쓰러짐 표현이 듣는다.</summary>
         Down = 2,
+        /// <summary>강공격 예고 시작(heavy). Source = 공격자, Target = 노린 유닛, Value = 맞을 때까지 틱 수, Position = 공격자 자리.</summary>
+        HeavyStart = 3,
+        /// <summary>막기 시작(block). Source = 막는 유닛, Target = 강공격의 공격자, Value = 0, Position = 막는 유닛 자리.</summary>
+        Block = 4,
+        /// <summary>대시 시작(dodge). Source = 대시하는 유닛, Target = 강공격의 공격자, Value = 0, Position = 출발 자리.</summary>
+        Dash = 5,
+        /// <summary>강공격을 막아 냄. Source = 막은 유닛, Target = 공격자, Value = 깎인 HP(Hit 와 같은 값), Position = 막은 유닛 자리.</summary>
+        Guarded = 6,
+        /// <summary>강공격을 받아쳐 냄(패링 성공). Source = 받아친 유닛, Target = 공격자(굳음이 길어짐), Value = 깎인 HP, Position = 받아친 유닛 자리.</summary>
+        Parried = 7,
+        /// <summary>강공격이 빗나감(맞는 순간 닿는 거리 밖). Source = 피한 유닛, Target = 공격자, Value = 0, Position = 피한 유닛 자리.</summary>
+        Evaded = 8,
     }
 
     /// <summary>시뮬이 한 틱 동안 모았다가 틱이 끝난 뒤 내주는 가벼운 이벤트 {키, 틱, 주체, 대상, 값, 좌표}. 값 형식이라 만들어도 힙을 쓰지 않는다.</summary>

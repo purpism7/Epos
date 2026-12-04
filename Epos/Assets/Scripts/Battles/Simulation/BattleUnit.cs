@@ -22,6 +22,13 @@ namespace Battles.Simulation
         Attacking = 3,
         /// <summary>전투 불능(HP 0 · 사망 아님). 자리에 남지만 아무것도 하지 않고 표적이 되지 않는다. 되돌릴 수 없다.</summary>
         Down = 4,
+        /// <summary>강공격 준비(예고 중 · 경직) — 서서 표적을 본다. 맞기 직전(기본 공격의 «피해 시점»만큼 앞)부터는 Attacking 이 된다.</summary>
+        Charging = 5,
+        /// <summary>자기를 노린 강공격을 막는 중 — 서서 공격자를 보고 공격하지 않는다.</summary>
+        Blocking = 6,
+        /// <summary>대시 중 — 공격자에게서 멀어지는 쪽으로 빠르게 나아간다(무적 아님 — 맞는 순간의 거리로만 피한다).
+        /// 대시가 끝난 뒤 그 강공격이 맞거나 끊길 때까지는 Idle 로 서서 공격자를 본다(다시 걸어 들어가지 않는다).</summary>
+        Dashing = 7,
     }
 
     /// <summary>
@@ -56,8 +63,33 @@ namespace Battles.Simulation
         /// <summary>무게(0 보다 크다). 겹침을 풀 때 무거운 쪽이 덜 밀린다.</summary>
         public float Mass { get; }
 
+        /// <summary>방어술 · 민첩(1~20 으로 자른 값).</summary>
+        public int GuardArt { get; }
+        public int Nimble { get; }
+        public BattlePassive Passive { get; }
+
+        /// <summary>강공격 간격(틱). 0 이면 강공격을 하지 않는다.</summary>
+        public int HeavyAttackCooldownTicks { get; }
+        /// <summary>강공격 휘두르기 시작 → 맞는 때(틱 · 예고 길이) · 휘두르기 전체 길이(틱 · 예고 + 뒤 굳음).</summary>
+        public int HeavyHitTicks { get; }
+        public int HeavyDurationTicks { get; }
+        /// <summary>강공격 한 번의 피해(막기 · 패링 전).</summary>
+        public int HeavyDamage { get; }
+        /// <summary>강공격이 닿는 거리 — 맞는 순간 표적이 이보다 멀면 빗나간다.</summary>
+        public float HeavyReach { get; }
+
+        /// <summary>막았을 때 받는 피해 배율(방어술) · 대시 거리(민첩) · 패링 성공률(방어술 × 민첩).</summary>
+        public float BlockDamageScale { get; }
+        public float DashDistance { get; }
+        public float ParryChance { get; }
+        /// <summary>패링 성공률의 천분율(누적 셈은 정수로 한다 — 실수 오차로 경계에서 성공 · 실패가 갈리지 않게).</summary>
+        internal int ParryChancePermille { get; }
+
         /// <summary>공격력이 0 이면 표적을 고르지도 공격하지도 않는다(허수아비).</summary>
         public bool CanAttack => AttackDamage > 0;
+
+        /// <summary>강공격을 하는 유닛인가.</summary>
+        public bool HasHeavyAttack => HeavyAttackCooldownTicks > 0 && CanAttack;
 
         // ── 상태(바깥에서는 읽기만) ──
         public Vector2 Position { get; internal set; }
@@ -81,6 +113,19 @@ namespace Battles.Simulation
         public Vector2 MoveInput { get; internal set; } = Vector2.zero;
         public bool HasMoveInput => MoveInput.sqrMagnitude > 0f;
 
+        /// <summary>막고 있는 강공격의 공격자 번호. 막지 않으면 NoId.</summary>
+        public int BlockThreatId { get; internal set; } = NoId;
+        public bool IsBlocking => BlockThreatId != NoId;
+
+        /// <summary>대시로 피하는 중인 강공격의 공격자 번호(대시가 끝난 뒤에도 그 강공격이 맞거나 끊길 때까지). 아니면 NoId.</summary>
+        public int EvadeThreatId { get; internal set; } = NoId;
+        public bool IsEvading => EvadeThreatId != NoId;
+
+        /// <summary>지금 휘두르는 강공격이 맞을 틱. 강공격 준비 중이 아니면(기본 공격 · 이미 맞음 · 휘두르지 않음) NoTick.</summary>
+        public int HeavyHitTick => IsSwinging && IsHeavySwing && !HasHitThisSwing ? SwingStartTick + HeavyHitTicks : NoTick;
+
+        public const int NoTick = -1;
+
         // ── 진행 값(BattleSimulation 전용 · 시간은 틱) ──
         internal int DecideAtTick { get; set; }
         internal bool IsSwinging { get; set; }
@@ -91,7 +136,41 @@ namespace Battles.Simulation
         internal Vector2 PlannedStep { get; set; } = Vector2.zero;
         internal Vector2 OverlapPush { get; set; } = Vector2.zero;
 
+        // 강공격: 지금 휘두르기가 강공격인가 · 다음 강공격을 시작할 수 있는 틱.
+        internal bool IsHeavySwing { get; set; }
+        internal int NextHeavyTick { get; set; }
+        // 막기: 막는 강공격의 휘두르기 번호(공격자의 AttackSerial) · 다음 막기를 시작할 수 있는 틱.
+        internal int BlockThreatSerial { get; set; }
+        internal int NextBlockTick { get; set; }
+        // 대시: 피하는 강공격의 휘두르기 번호 · 이 틱 전까지 대시 중 · 한 틱에 나아가는 만큼 · 다음 대시를 시작할 수 있는 틱.
+        internal int EvadeThreatSerial { get; set; }
+        internal int DashEndTick { get; set; }
+        internal Vector2 DashStepPerTick { get; set; } = Vector2.zero;
+        internal int NextDashTick { get; set; }
+        // 이미 대응한 강공격(공격자 번호 · 휘두르기 번호) — 같은 위협에는 한 번만(이어 달리지 않음).
+        internal int RespondedThreatId { get; set; } = NoId;
+        internal int RespondedThreatSerial { get; set; }
+        // 패링의 누적 셈(운 없음 🔵 3-22 · 천분율 정수): 시도마다 성공률을 더해 1000 이상이면 성공하고 1000 을 뺀다.
+        // 판 시작 값은 HeavyAttackRules.ParryChargeStart(⚑ 0.5 = 통과 같은 꼴). 한 판 시도가 적으면(막기 쿨 5초 · 2~4번)
+        // 민첩 10 과 3 이 첫 세 번에서 똑같이 «실패 · 성공 · 실패»라 한 판 안에서는 잘 갈리지 않는다(통 73216e0 의 흠 그대로 ⚑).
+        internal int ParryCharge { get; set; }
+        // 받아쳐진 뒤 이 틱 전까지 굳어 아무것도 하지 않는다(이동 입력도 받지 않는다).
+        internal int StaggerEndTick { get; set; }
+
+        /// <summary>지금 휘두르기의 맞는 때 · 전체 길이(틱) — 강공격이면 강공격 값.</summary>
+        internal int SwingHitTicks => IsHeavySwing ? HeavyHitTicks : AttackHitTicks;
+        internal int SwingDurationTicks => IsHeavySwing ? HeavyDurationTicks : AttackDurationTicks;
+
+        internal bool IsDashing(int now) => now < DashEndTick;
+        internal bool IsStaggered(int now) => now < StaggerEndTick;
+
         internal BattleUnit(int id, BattleTeam team, Vector2 position, BattleUnitStats stats, int ticksPerSecond, int currentTick)
+            : this(id, team, position, stats, ticksPerSecond, currentTick, HeavyAttackRules.Default)
+        {
+        }
+
+        internal BattleUnit(int id, BattleTeam team, Vector2 position, BattleUnitStats stats, int ticksPerSecond, int currentTick,
+            in HeavyAttackRules heavyRules)
         {
             ticksPerSecond = Mathf.Max(1, ticksPerSecond);
 
@@ -118,6 +197,27 @@ namespace Battles.Simulation
             // 등록한 다음 틱에 바로 표적을 고르고, 바로 휘두를 수 있다.
             DecideAtTick = currentTick;
             NextAttackTick = currentTick;
+
+            // ── 강공격 · 막기 · 대시 · 패링 ──
+            GuardArt = DefenseMath.ClampSkill(stats.GuardArt);
+            Nimble = DefenseMath.ClampSkill(stats.Nimble);
+            Passive = stats.Passive;
+
+            HeavyAttackCooldownTicks = SecondsToTicks(stats.HeavyAttackCooldownSec, ticksPerSecond);
+            // 맞는 때는 최소 1틱 뒤 · 뒤 굳음은 최소 1틱(맞는 틱이 휘두르기가 끝나기 전에 오게).
+            HeavyHitTicks = Mathf.Max(1, SecondsToTicks(heavyRules.WindupSec, ticksPerSecond));
+            HeavyDurationTicks = HeavyHitTicks + Mathf.Max(1, SecondsToTicks(heavyRules.RecoverySec, ticksPerSecond));
+            HeavyDamage = Mathf.Max(0, DefenseMath.RoundHalfUp(AttackDamage * FiniteNonNegative(heavyRules.DamageScale)));
+            HeavyReach = AttackRange * Mathf.Max(1f, FiniteNonNegative(heavyRules.ReachScale));
+
+            BlockDamageScale = DefenseMath.BlockDamageScale(GuardArt);
+            DashDistance = DefenseMath.DashDistance(FiniteNonNegative(heavyRules.DashDistance), Nimble);
+            ParryChance = DefenseMath.ParryChance(GuardArt, Nimble);
+            ParryChancePermille = DefenseMath.ToPermille(ParryChance);
+            ParryCharge = DefenseMath.ToPermille(heavyRules.ParryChargeStart);
+
+            // 첫 강공격은 판 시작 뒤 한 간격이 지나서(⚑ — 판이 강공격으로 열리지 않게).
+            NextHeavyTick = currentTick + HeavyAttackCooldownTicks;
         }
 
         /// <summary>이 유닛이 other 를 겨눌 수 있는가: 자기가 아니고 · 다른 편이고 · 전투 불능이 아니다.</summary>

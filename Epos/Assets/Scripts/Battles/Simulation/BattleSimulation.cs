@@ -13,11 +13,14 @@ namespace Battles.Simulation
     ///
     /// 한 틱의 순서(바꾸지 않는다):
     ///   ① 판단 — 끝난 휘두르기를 끝내고 표적을 고른다. 틱 시작 때의 상태만 읽는다.
-    ///   ② 계획 — 이동 · 추격 · 휘두르기 시작을 정한다. 틱 시작 때의 위치를 읽는다.
+    ///   ①′ 대응 — 모두의 ①이 끝난 뒤, 자기를 노린 강공격을 보고 막기 · 대시를 고른다(자기만 바꾼다 → 등록 순서에 기대지 않는다).
+    ///      대시한 유닛은 대시가 끝난 뒤에도 그 강공격이 맞거나 끊길 때까지 서서 공격자를 본다(다시 걸어 들어가지 않는다).
+    ///   ② 계획 — 이동 · 추격 · 휘두르기(기본 · 강공격) 시작을 정한다. 틱 시작 때의 위치를 읽는다.
     ///   ③ 이동 — ②에서 정한 만큼 한꺼번에 옮긴다(앞 번호가 옮긴 자리를 뒷 번호가 보지 않는다 → 결과가 등록 순서에 기대지 않는다).
     ///      이어서 겹침 풀기 — 서 있는 두 유닛이 두 몸 반경의 합보다 가까우면 밀어낸다. 모든 쌍의 몫을 옮긴 자리로 재서 모은 뒤 한꺼번에 더한다.
-    ///   ④ 타격 — 맞는 때가 된 휘두르기의 피해. 전투 불능 표시는 ⑤에서 하므로 같은 틱의 타격은 동시다.
+    ///   ④ 타격 — 맞는 때가 된 휘두르기의 피해(강공격은 거리를 다시 재고 막기 · 패링을 본다). 전투 불능 표시는 ⑤에서 하므로 같은 틱의 타격은 동시다.
     ///   ⑤ 불능 — HP 0 이 된 유닛을 전투 불능으로 표시하고 알린다.
+    /// 강공격을 하는 유닛이 없으면 ①′는 아무것도 하지 않는다(강공격 없는 판의 기록은 강공격을 넣기 전과 같다).
     /// </summary>
     public sealed class BattleSimulation
     {
@@ -34,6 +37,9 @@ namespace Battles.Simulation
         // 두 유닛이 거의 같은 자리면 방향을 잴 수 없으므로 번호로 정한다(작은 번호가 -x 쪽).
         private const float MinOverlapDistance = 0.0001f;
 
+        // 천분율의 1(패링 누적 셈).
+        private const int PermilleOne = 1000;
+
         // 한 틱의 이벤트는 보통 이보다 훨씬 적다. 넘으면 목록이 한 번 늘어난 뒤 그 크기를 계속 쓴다.
         private const int InitialEventCapacity = 64;
 
@@ -41,6 +47,20 @@ namespace Battles.Simulation
         private readonly List<BattleEvent> _events = new List<BattleEvent>(InitialEventCapacity);
         private readonly ITargetSelector _targetSelector = null;
         private readonly int _decisionTicks = 1;
+
+        // 강공격 · 대응 규칙(틱으로 바꾼 값).
+        private readonly HeavyAttackRules _heavyRules = default;
+        private readonly int _reactTicks = 0;
+        private readonly int _blockCooldownTicks = 1;
+        private readonly int _dashCooldownTicks = 1;
+        private readonly int _dashTicks = 1;
+        private readonly int _parryStaggerTicks = 0;
+        // «HP 가 낮다» 문턱의 천분율(정수로 견준다 — 실수 곱이면 딱 30% 인 기사가 최대 HP 에 따라 낮음이 되기도 하고 안 되기도 한다).
+        private readonly int _lowHpPermille = 0;
+        private readonly float _parryDamageScale = 0f;
+
+        // 강공격을 하는 유닛이 하나라도 있는가(없으면 ①′를 건너뛴다).
+        private bool _hasHeavyAttacker = false;
 
         public int TicksPerSecond { get; }
 
@@ -57,10 +77,26 @@ namespace Battles.Simulation
         /// <param name="rules">전투 규칙. 잘못된 값은 고쳐 쓴다(틱 수/초 1 ~ 1000, 판단 주기 최소 1틱).</param>
         /// <param name="targetSelector">표적 고르기. null 이면 가장 가까운 적(NearestEnemySelector).</param>
         public BattleSimulation(BattleRules rules, ITargetSelector targetSelector)
+            : this(rules, targetSelector, HeavyAttackRules.Default)
+        {
+        }
+
+        /// <param name="heavyRules">강공격과 막기 · 대시 · 패링 규칙. 잘못된 값은 고쳐 쓴다(쿨 · 대시 길이 최소 1틱 · 비율은 0 이상).</param>
+        public BattleSimulation(BattleRules rules, ITargetSelector targetSelector, HeavyAttackRules heavyRules)
         {
             TicksPerSecond = Mathf.Clamp(rules.TicksPerSecond, 1, MaxTicksPerSecond);
             _decisionTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(rules.DecisionSec, TicksPerSecond));
             _targetSelector = targetSelector ?? new NearestEnemySelector();
+
+            _heavyRules = heavyRules;
+            _reactTicks = BattleUnit.SecondsToTicks(heavyRules.ReactSec, TicksPerSecond);
+            _blockCooldownTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(heavyRules.BlockCooldownSec, TicksPerSecond));
+            _dashCooldownTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(heavyRules.DashCooldownSec, TicksPerSecond));
+            // 대시는 대응 문턱 안에 끝나게 줄인다(문턱보다 길면 맞는 순간까지 다 가지 못하고 거리를 조용히 덜 간다).
+            _dashTicks = Mathf.Clamp(BattleUnit.SecondsToTicks(heavyRules.DashSec, TicksPerSecond), 1, Mathf.Max(1, _reactTicks));
+            _parryStaggerTicks = BattleUnit.SecondsToTicks(heavyRules.ParryStaggerSec, TicksPerSecond);
+            _lowHpPermille = DefenseMath.ToPermille(FiniteOrZero(heavyRules.LowHpRatio));
+            _parryDamageScale = Mathf.Max(0f, FiniteOrZero(heavyRules.ParryDamageScale));
         }
 
         /// <summary>
@@ -72,7 +108,9 @@ namespace Battles.Simulation
             int unitId = _units.Count;
             var safePosition = IsFinite(position) ? position : Vector2.zero;
 
-            _units.Add(new BattleUnit(unitId, team, safePosition, stats, TicksPerSecond, CurrentTick));
+            var unit = new BattleUnit(unitId, team, safePosition, stats, TicksPerSecond, CurrentTick, _heavyRules);
+            _units.Add(unit);
+            _hasHeavyAttacker |= unit.HasHeavyAttack;
             return unitId;
         }
 
@@ -116,6 +154,12 @@ namespace Battles.Simulation
             for (int i = 0; i < count; i++)
                 DecideTarget(_units[i], now);
 
+            if (_hasHeavyAttacker)
+            {
+                for (int i = 0; i < count; i++)
+                    ReactToThreat(_units[i], now);
+            }
+
             for (int i = 0; i < count; i++)
                 PlanAction(_units[i], now);
 
@@ -140,10 +184,17 @@ namespace Battles.Simulation
             // 동작 길이가 다 지난 휘두르기는 여기서 끝낸다 → 연달아 휘두를 때(간격 = 동작 길이)도 판단 차례를 놓치지 않는다.
             EndSwingIfFinished(unit, now);
 
-            // 이동 입력이 있으면 공격하지 않는다(움직이면 멈춤). 손을 뗀 틱에 바로 다시 고르도록 판단 차례를 지금으로 당겨 둔다.
+            // 받아쳐져 굳은 동안은 아무것도 하지 않는다(표적도 그대로).
+            if (unit.IsStaggered(now))
+                return;
+
+            // 이동 입력이 있으면 공격하지 않는다(움직이면 멈춤 · 막기 · 대시도 끊는다). 손을 뗀 틱에 바로 다시 고르도록 판단 차례를 지금으로 당겨 둔다.
             if (unit.HasMoveInput)
             {
                 CancelSwing(unit);
+                EndBlock(unit);
+                EndDash(unit, now);
+                EndEvade(unit);
                 ChangeTarget(unit, BattleUnit.NoId, now);
                 unit.DecideAtTick = now;
                 return;
@@ -154,6 +205,10 @@ namespace Battles.Simulation
                 ChangeTarget(unit, BattleUnit.NoId, now);
                 return;
             }
+
+            // 막기 · 대시(피한 뒤 서 있는 동안 포함) 동안은 표적을 그대로 둔다(끝난 뒤 판단 차례가 지났으면 바로 고른다).
+            if (unit.IsBlocking || unit.IsEvading || unit.IsDashing(now))
+                return;
 
             bool targetLost = unit.TargetId != BattleUnit.NoId && !IsValidTarget(unit, unit.TargetId);
 
@@ -176,6 +231,118 @@ namespace Battles.Simulation
             ChangeTarget(unit, selectedId, now);
         }
 
+        // ①′ 대응: 자기를 노린 강공격이 맞기까지 ReactSec 안으로 들어오면 막기 · 대시 · 버팀 가운데 고른다(DefenseMath.Choose).
+        // 모두의 ①이 끝난 뒤라 다른 유닛의 휘두르기 상태는 이 틱 동안 바뀌지 않는다. 자기 상태만 바꾼다.
+        private void ReactToThreat(BattleUnit unit, int now)
+        {
+            if (unit.IsDown)
+                return;
+
+            // 막던 · 피하던 강공격이 맞았거나 끊겼으면 막기 · 피하기를 끝낸다.
+            // ⚑ 막기 · 대시 쿨은 시작할 때 쓴 것으로 친다 — 공격자가 맞기 전에 끊어도 돌려받지 않는다(공격자는 강공격 간격을 돌려받는다).
+            if (unit.IsBlocking && !IsLiveThreat(unit.BlockThreatId, unit.BlockThreatSerial, unit.Id))
+                EndBlock(unit);
+
+            if (unit.IsEvading && !IsLiveThreat(unit.EvadeThreatId, unit.EvadeThreatSerial, unit.Id))
+                EndEvade(unit);
+
+            // 대응할 수 없는 때: 직접 조작 중 · 굳음 · 이미 막거나 피하는 중 · 자기 강공격을 준비하는 중(경직 ⚑) · 막기도 대시도 못 하는 유닛.
+            // ⚑ 막기 · 피하기는 그 강공격 하나에만 건다 — 다른 공격자의 강공격이 같이 오면 그것은 그대로 맞는다.
+            if (unit.HasMoveInput || unit.IsStaggered(now) || unit.IsBlocking || unit.IsEvading || unit.IsDashing(now) ||
+                (unit.IsSwinging && unit.IsHeavySwing))
+                return;
+
+            bool hasBlockSkill = unit.GuardArt >= _heavyRules.BlockMinGuardArt;
+            bool hasDashSkill = unit.Passive == BattlePassive.Dash;
+            if (!hasBlockSkill && !hasDashSkill)
+                return;
+
+            if (!TryFindThreat(unit, now, out var attacker))
+                return;
+
+            bool isLowHp = (long)unit.Hp * 1000 < (long)unit.MaxHp * _lowHpPermille;
+            var choice = DefenseMath.Choose(
+                canBlock: hasBlockSkill && now >= unit.NextBlockTick,
+                canDash: hasDashSkill && now >= unit.NextDashTick,
+                isLowHp, unit.GuardArt, unit.Nimble);
+
+            // 버팀이면 아직 대응한 것으로 적지 않는다 — 쿨이 끝나면 맞기 전에 다시 고를 수 있다.
+            if (choice == DefenseChoice.Endure)
+                return;
+
+            unit.RespondedThreatId = attacker.Id;
+            unit.RespondedThreatSerial = attacker.AttackSerial;
+
+            // 하던 기본 공격은 끊는다(피해 전이면 간격을 돌려받는다).
+            CancelSwing(unit);
+
+            if (choice == DefenseChoice.Block)
+            {
+                unit.BlockThreatId = attacker.Id;
+                unit.BlockThreatSerial = attacker.AttackSerial;
+                unit.NextBlockTick = now + _blockCooldownTicks;
+                _events.Add(new BattleEvent(BattleEventKind.Block, now, unit.Id, attacker.Id, 0, unit.Position));
+                return;
+            }
+
+            // 대시: 공격자에게서 멀어지는 쪽으로 DashTicks 동안 고르게. 같은 자리면 자기 진영 쪽(아군 왼쪽 · 적 오른쪽).
+            // 대시가 끝난 뒤에도 이 강공격이 맞거나 끊길 때까지는 서서 공격자를 본다(EvadeThreat — 쫓아 다시 들어가지 않게).
+            // ⚑ 대시 중에도 몸은 밀고 밀린다(뒤에 동료 · 적 몸이 붙어 있으면 덜 간다 — 통에서도 민첩 18 이 맞은 것의 약 35% 가 몸에 밀린 것).
+            Vector2 away = unit.Position - attacker.Position;
+            float awayLength = away.magnitude;
+            Vector2 direction = awayLength * awayLength > BattleUnit.MinDirectionSqrLength
+                ? away / awayLength
+                : (unit.Team == BattleTeam.Ally ? Vector2.left : Vector2.right);
+
+            unit.EvadeThreatId = attacker.Id;
+            unit.EvadeThreatSerial = attacker.AttackSerial;
+            unit.DashStepPerTick = direction * (unit.DashDistance / _dashTicks);
+            unit.DashEndTick = now + _dashTicks;
+            unit.NextDashTick = now + _dashCooldownTicks;
+            _events.Add(new BattleEvent(BattleEventKind.Dash, now, unit.Id, attacker.Id, 0, unit.Position));
+        }
+
+        // 자기를 노린 강공격 가운데 맞기까지 ReactSec 안으로 들어왔고 지금 닿는 거리 안인 것(이미 밖이면 막기 · 대시 쿨을 쓰지 않는다).
+        // 이미 대응한 강공격은 빼고(같은 위협에 두 번 대응하지 않는다 · 다음 위협을 가리지 않는다), 여럿이면 먼저 맞는 것(같으면 번호가 작은 공격자).
+        private bool TryFindThreat(BattleUnit unit, int now, out BattleUnit threat)
+        {
+            threat = null;
+            int bestRemaining = int.MaxValue;
+
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var attacker = _units[i];
+                if (attacker == unit || attacker.IsDown || attacker.TargetId != unit.Id)
+                    continue;
+
+                int hitTick = attacker.HeavyHitTick;
+                if (hitTick == BattleUnit.NoTick)
+                    continue;
+
+                int remaining = hitTick - now;
+                if (remaining < 0 || remaining > _reactTicks || remaining >= bestRemaining)
+                    continue;
+
+                if (unit.RespondedThreatId == attacker.Id && unit.RespondedThreatSerial == attacker.AttackSerial)
+                    continue;
+
+                if ((unit.Position - attacker.Position).sqrMagnitude > attacker.HeavyReach * attacker.HeavyReach)
+                    continue;
+
+                bestRemaining = remaining;
+                threat = attacker;
+            }
+
+            return threat != null;
+        }
+
+        // 공격자가 아직 그 강공격(휘두르기 번호)으로 targetId 를 노리고 있고 맞기 전인가.
+        private bool IsLiveThreat(int attackerId, int attackSerial, int targetId)
+        {
+            return TryGetUnit(attackerId, out var attacker) && !attacker.IsDown && attacker.AttackSerial == attackSerial &&
+                   attacker.TargetId == targetId && attacker.HeavyHitTick != BattleUnit.NoTick;
+        }
+
         // ② 계획: 이번 틱에 할 일을 정한다. 위치는 틱 시작 때 값을 읽고, 옮기는 것은 ③에서 한꺼번에 한다.
         private void PlanAction(BattleUnit unit, int now)
         {
@@ -183,6 +350,13 @@ namespace Battles.Simulation
 
             if (unit.IsDown)
                 return;
+
+            // 받아쳐져 굳은 동안은 서 있는다(이동 입력도 받지 않는다).
+            if (unit.IsStaggered(now))
+            {
+                unit.Activity = BattleUnitActivity.Idle;
+                return;
+            }
 
             // 이동 입력이 이긴다: 직접 움직이고 휘두르지 않는다.
             if (unit.HasMoveInput)
@@ -193,15 +367,46 @@ namespace Battles.Simulation
                 return;
             }
 
+            // 대시 중이면 정한 쪽으로 나아간다(바라보는 쪽은 그대로 — 뒤로 빠지는 걸음).
+            if (unit.IsDashing(now))
+            {
+                unit.PlannedStep = unit.DashStepPerTick;
+                unit.Activity = BattleUnitActivity.Dashing;
+                return;
+            }
+
+            // 대시를 마치고 피하는 중이면 서서 공격자를 본다(그 강공격이 맞거나 끊길 때까지 — 다시 걸어 들어가지 않는다).
+            if (unit.IsEvading)
+            {
+                if (TryGetUnit(unit.EvadeThreatId, out var evadedAttacker))
+                    unit.LookToward(evadedAttacker.Position - unit.Position);
+
+                unit.Activity = BattleUnitActivity.Idle;
+                return;
+            }
+
+            // 막는 중이면 서서 공격자를 본다.
+            if (unit.IsBlocking)
+            {
+                if (TryGetUnit(unit.BlockThreatId, out var blockedAttacker))
+                    unit.LookToward(blockedAttacker.Position - unit.Position);
+
+                unit.Activity = BattleUnitActivity.Blocking;
+                return;
+            }
+
             bool hasTarget = TryGetValidTarget(unit, out var target);
 
             // 휘두르는 중이면 서서 표적을 본다(표적을 잃은 휘두르기는 ①에서 끊겼다).
+            // 강공격은 맞기 직전(기본 공격의 «피해 시점»만큼 앞)까지 준비(Charging) — 그림이 맞는 때에 맞춰 휘두르게.
             if (unit.IsSwinging)
             {
                 if (hasTarget)
                     unit.LookToward(target.Position - unit.Position);
 
-                unit.Activity = BattleUnitActivity.Attacking;
+                unit.Activity = unit.IsHeavySwing && now < unit.SwingStartTick + unit.HeavyHitTicks - unit.AttackHitTicks
+                    ? BattleUnitActivity.Charging
+                    : BattleUnitActivity.Attacking;
                 return;
             }
 
@@ -309,13 +514,13 @@ namespace Battles.Simulation
         }
 
         // ④ 타격: 맞는 때가 된 휘두르기의 피해. 불능 표시는 ⑤에서 하므로 이 틱에 먼저 0 이 된 표적도 맞는다(동시 타격).
-        // 휘두르기가 시작되면 맞는 때에 거리를 다시 재지 않는다(휘두른 공격은 들어간다 ⚑).
+        // 기본 공격은 휘두르기가 시작되면 맞는 때에 거리를 다시 재지 않는다(휘두른 공격은 들어간다 ⚑). 강공격은 다시 잰다(피할 수 있게).
         private void ResolveHit(BattleUnit unit, int now)
         {
             if (!unit.IsSwinging || unit.HasHitThisSwing)
                 return;
 
-            if (now < unit.SwingStartTick + unit.AttackHitTicks)
+            if (now < unit.SwingStartTick + unit.SwingHitTicks)
                 return;
 
             unit.HasHitThisSwing = true;
@@ -324,12 +529,71 @@ namespace Battles.Simulation
             if (!TryGetValidTarget(unit, out var target))
                 return;
 
+            if (unit.IsHeavySwing)
+            {
+                ResolveHeavyHit(unit, target, now);
+                return;
+            }
+
             int removedHp = Mathf.Min(unit.AttackDamage, target.Hp);
             target.Hp -= removedHp;
             if (removedHp > 0)
                 target.LastAttackerId = unit.Id;
 
             _events.Add(new BattleEvent(BattleEventKind.Hit, now, unit.Id, target.Id, removedHp, target.Position));
+        }
+
+        // 강공격의 맞는 순간: 닿는 거리 밖이면 빗나감 · 이 강공격을 막는 중이면 막은 피해(패링 패시브면 받아치기를 함께 건다).
+        // 바꾸는 것: 표적의 HP · 패링 셈 · (받아치면) 공격자 자신의 굳음 — 다른 공격자의 ④가 읽는 값이 아니다(같은 표적의 같은 틱 막기는 하나뿐).
+        private void ResolveHeavyHit(BattleUnit attacker, BattleUnit target, int now)
+        {
+            if ((target.Position - attacker.Position).sqrMagnitude > attacker.HeavyReach * attacker.HeavyReach)
+            {
+                _events.Add(new BattleEvent(BattleEventKind.Evaded, now, target.Id, attacker.Id, 0, target.Position));
+                return;
+            }
+
+            bool isBlocked = target.BlockThreatId == attacker.Id && target.BlockThreatSerial == attacker.AttackSerial;
+            bool isParried = isBlocked && target.Passive == BattlePassive.Parry && target.GuardArt >= _heavyRules.BlockMinGuardArt &&
+                             TryParry(target);
+
+            // 반올림은 0.5 를 올린다(통과 같게 ⚑). 패링은 보통 막기보다 아프지 않다(배율이 더 크게 들어와도 막기 배율로 자른다).
+            int damage = attacker.HeavyDamage;
+            if (isParried)
+                damage = DefenseMath.RoundHalfUp(damage * Mathf.Min(_parryDamageScale, target.BlockDamageScale));
+            else if (isBlocked)
+                damage = DefenseMath.RoundHalfUp(damage * target.BlockDamageScale);
+
+            int removedHp = Mathf.Min(Mathf.Max(0, damage), target.Hp);
+            target.Hp -= removedHp;
+            if (removedHp > 0)
+                target.LastAttackerId = attacker.Id;
+
+            _events.Add(new BattleEvent(BattleEventKind.Hit, now, attacker.Id, target.Id, removedHp, target.Position));
+
+            if (isParried)
+            {
+                // 받아쳐진 쪽은 강공격 뒤 굳음이 ParryStagger 만큼 길어진다(그동안 움직이거나 휘두르지 않는다).
+                attacker.StaggerEndTick = attacker.SwingStartTick + attacker.HeavyDurationTicks + _parryStaggerTicks;
+                attacker.NextAttackTick = Mathf.Max(attacker.NextAttackTick, attacker.StaggerEndTick);
+                _events.Add(new BattleEvent(BattleEventKind.Parried, now, target.Id, attacker.Id, removedHp, target.Position));
+            }
+            else if (isBlocked)
+            {
+                _events.Add(new BattleEvent(BattleEventKind.Guarded, now, target.Id, attacker.Id, removedHp, target.Position));
+            }
+        }
+
+        // 패링의 누적 셈(운 없음 · 천분율 정수): 성공률을 더해 1000 이상이면 성공하고 1000 을 뺀다.
+        // 시도 = 막은 강공격이 닿는 거리 안에서 실제로 맞은 때만(빗나감 · 끊김 · 대시는 세지 않는다).
+        private static bool TryParry(BattleUnit unit)
+        {
+            unit.ParryCharge += unit.ParryChancePermille;
+            if (unit.ParryCharge < PermilleOne)
+                return false;
+
+            unit.ParryCharge -= PermilleOne;
+            return true;
         }
 
         // ⑤ 불능: HP 0 이면 전투 불능. 지우지 않고 자리에 남긴다.
@@ -342,27 +606,45 @@ namespace Battles.Simulation
             unit.IsSwinging = false;
             unit.TargetId = BattleUnit.NoId;
             unit.Activity = BattleUnitActivity.Down;
+            EndBlock(unit);
+            EndDash(unit, now);
+            EndEvade(unit);
 
             _events.Add(new BattleEvent(BattleEventKind.Down, now, unit.LastAttackerId, unit.Id, 0, unit.Position));
         }
 
         private static void EndSwingIfFinished(BattleUnit unit, int now)
         {
-            if (unit.IsSwinging && now >= unit.SwingStartTick + unit.AttackDurationTicks)
+            if (unit.IsSwinging && now >= unit.SwingStartTick + unit.SwingDurationTicks)
                 unit.IsSwinging = false;
         }
 
-        private static void StartSwing(BattleUnit unit, int now)
+        // 휘두르기를 시작한다. 강공격 간격이 찼으면 기본 공격 대신 강공격(예고 → 맞는 때 → 뒤 굳음)을 시작하고 알린다.
+        private void StartSwing(BattleUnit unit, int now)
         {
+            bool isHeavy = unit.HasHeavyAttack && now >= unit.NextHeavyTick;
+
             unit.IsSwinging = true;
+            unit.IsHeavySwing = isHeavy;
             unit.SwingStartTick = now;
             unit.HasHitThisSwing = false;
-            unit.NextAttackTick = now + unit.AttackIntervalTicks;
             unit.AttackSerial++;
-            unit.Activity = BattleUnitActivity.Attacking;
+
+            if (!isHeavy)
+            {
+                unit.NextAttackTick = now + unit.AttackIntervalTicks;
+                unit.Activity = BattleUnitActivity.Attacking;
+                return;
+            }
+
+            // 강공격이 끝나기 전에는 다음 휘두르기를 시작하지 않는다.
+            unit.NextAttackTick = now + Mathf.Max(unit.AttackIntervalTicks, unit.HeavyDurationTicks);
+            unit.NextHeavyTick = now + unit.HeavyAttackCooldownTicks;
+            unit.Activity = unit.HeavyHitTicks > unit.AttackHitTicks ? BattleUnitActivity.Charging : BattleUnitActivity.Attacking;
+            _events.Add(new BattleEvent(BattleEventKind.HeavyStart, now, unit.Id, unit.TargetId, unit.HeavyHitTicks, unit.Position));
         }
 
-        // 휘두르기를 끊는다. 피해가 들어가기 전이면 간격을 돌려준다(헛손질로 다음 휘두르기가 늦어지지 않게).
+        // 휘두르기를 끊는다. 피해가 들어가기 전이면 간격(강공격이면 강공격 간격도)을 돌려준다(헛손질로 다음 휘두르기가 늦어지지 않게).
         // 피해가 들어간 뒤면 간격은 그대로다(움직였다 멈추기로 공격 간격을 줄일 수 없게).
         private static void CancelSwing(BattleUnit unit)
         {
@@ -372,7 +654,27 @@ namespace Battles.Simulation
             unit.IsSwinging = false;
 
             if (!unit.HasHitThisSwing)
+            {
                 unit.NextAttackTick = unit.SwingStartTick;
+                if (unit.IsHeavySwing)
+                    unit.NextHeavyTick = unit.SwingStartTick;
+            }
+        }
+
+        private static void EndBlock(BattleUnit unit)
+        {
+            unit.BlockThreatId = BattleUnit.NoId;
+        }
+
+        private static void EndDash(BattleUnit unit, int now)
+        {
+            if (unit.IsDashing(now))
+                unit.DashEndTick = now;
+        }
+
+        private static void EndEvade(BattleUnit unit)
+        {
+            unit.EvadeThreatId = BattleUnit.NoId;
         }
 
         private void ChangeTarget(BattleUnit unit, int targetId, int now)
@@ -407,6 +709,11 @@ namespace Battles.Simulation
                 return Vector2.zero;
 
             return sqrLength > 1f ? moveAxis / Mathf.Sqrt(sqrLength) : moveAxis;
+        }
+
+        private static float FiniteOrZero(float value)
+        {
+            return float.IsNaN(value) || float.IsInfinity(value) ? 0f : value;
         }
 
         private static bool IsFinite(Vector2 value)
