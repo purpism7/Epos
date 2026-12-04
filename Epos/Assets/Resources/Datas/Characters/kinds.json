@@ -55,20 +55,22 @@
     {
       "id": "Mon_01",
       "name": "몬스터 01",
-      "memo": "프리팹 Mon_01 의 인스펙터 값에서 옮김(임시값).",
+      "memo": "프리팹 Mon_01 의 인스펙터 값에서 옮김(임시값). 강공격 간격은 예고 강공격을 플레이로 보려고 넣은 임시값.",
       "hp": 120,
       "atk": 6,
       "speed": 3.5,
-      "atkIntervalSec": 1.0
+      "atkIntervalSec": 1.0,
+      "heavyCooldownSec": 7.0
     },
     {
       "id": "Mon_02",
       "name": "몬스터 02",
-      "memo": "프리팹 Mon_02 의 인스펙터 값에서 옮김(임시값).",
+      "memo": "프리팹 Mon_02 의 인스펙터 값에서 옮김(임시값). 강공격 간격은 예고 강공격을 플레이로 보려고 넣은 임시값.",
       "hp": 250,
       "atk": 12,
       "speed": 2.5,
-      "atkIntervalSec": 1.5
+      "atkIntervalSec": 1.5,
+      "heavyCooldownSec": 5.0
     }
   ]
 }
