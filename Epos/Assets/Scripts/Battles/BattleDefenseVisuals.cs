@@ -8,8 +8,9 @@ namespace Battles
     /// <summary>
     /// 강공격 · 막기 · 대시의 가장 싼 표현(표현 전용 — 시뮬을 읽기만 한다 · 결정론 규약 1-1). BattleUnitPresenter 가 틱마다(ObserveTick) · 프레임마다(Present) 부른다.
     /// - 강공격 예고: 공격자 발밑에 닿는 거리만 한 붉은 원 + 맞는 때로 차오르는 안쪽 원(바닥 층).
-    /// - 막기: 막는 동안 몸 둘레에 하늘색 고리(이펙트 층). 막는 모션 · 이펙트는 아트가 정할 자리(🔵 판 K «나중에 막기 이펙트와 막는 모션»).
+    /// - 막기: 막는 동안 몸을 감싸는 굵은 하늘색 고리 + 옅은 하늘색 막(이펙트 층 — 은빛 갑옷 위에서도 보이게). 막는 모션 · 이펙트는 아트가 정할 자리(🔵 판 K «나중에 막기 이펙트와 막는 모션»).
     /// - 대시: 대시 동안 몸에 붙어 움직이는 가속선 셋(🔵 3-38 «가속선은 유닛 몸 위에») + 출발 자리의 작은 먼지(🔵 3-38 «약한 바닥 차기»).
+    ///   먼지는 이펙트 층(캐릭터 위)에 그린다 — 바닥 층이면 출발 자리에 선 캐릭터의 발에 가려 보이지 않는다.
     ///   가속선의 길이는 대시 거리를 따라간다(⚑ 3-32 팀장 읽기 «민첩이 더 멀리»가 눈에 보이게). 세로로 달릴 때는 선 묶음을 몸 높이 안으로 옮겨 담는다
     ///   (길이 · 방향은 그대로 — 몸이 아주 작을 때만 세로를 줄이고, 줄이는 비율은 민첩과 상관없이 같다).
     ///   출발 자리 · 달린 쪽은 틱마다 읽는다(한 프레임에 틱이 여럿 돌아도 어긋나지 않게 · 프레임 사이에 끝난 대시도 한 번은 보인다).
@@ -20,7 +21,8 @@ namespace Battles
         // ── ⚑ 임시값(카메라 정사영 크기 20 에서 읽히는 정도) ──
         private const int CircleTextureSize = 128;
         private const float RingThicknessRatio = 0.06f;      // 고리 굵기 = 반지름의 이만큼
-        private const float BlockRingRadius = 1.3f;
+        private const float BlockRingRadius = 1.6f;           // 몸 전체를 감싸게(몸 가운데 기준)
+        private const float BlockRingThicknessRatio = 0.15f;  // 막기 고리는 예고 원보다 굵게(작은 화면에서 1~2픽셀로 묻히지 않게)
         private const float DashLineLength = 1.4f;
         private const float DashLineWidth = 0.08f;
         private const float DashLineGap = 0.35f;              // 가속선 셋의 위아래 간격
@@ -30,11 +32,12 @@ namespace Battles
         private const float MaxDashLineRatio = 1.5f;          // 기본 규칙에서 민첩 20 = 1.3 · 민첩 1 = 0.73
         private const float DashLineVerticalRatio = 0.7f;     // 몸 가운데에서 위아래로 몸 절반 높이의 이만큼까지만(발밑 · HP 바에 닿지 않게)
         private const float MinDashLineVertical = 0.3f;
-        private const float DustSec = 0.32f;                  // 먼지가 퍼지며 사라지는 시간
-        private const float DustStartDiameter = 0.3f;
-        private const float DustEndDiameter = 0.8f;
-        private const float DustBackOffset = 0.15f;           // 먼지 셋이 출발 자리에서 달리는 반대쪽으로
-        private const float DustSpread = 0.3f;                // 먼지 셋의 옆 간격
+        private const float DustSec = 0.4f;                   // 먼지가 퍼지며 사라지는 시간
+        private const float DustStartDiameter = 0.5f;
+        private const float DustEndDiameter = 1.2f;
+        private const float DustBackOffset = 0.3f;            // 먼지 셋이 출발 자리에서 달리는 반대쪽으로
+        private const float DustSpread = 0.45f;               // 먼지 셋의 옆 간격
+        private const float DustRise = 0.3f;                  // 차 올린 먼지가 사라지며 이만큼 떠오른다
         private const float FallbackBodyHeight = 1.5f;        // 그림 높이를 못 읽으면 발에서 이만큼 위를 몸 가운데로
         private const float MinMoveSqr = 0.000001f;
         private const float MinScale = 0.0001f;
@@ -47,12 +50,14 @@ namespace Battles
 
         private static readonly Color TelegraphRingColor = new Color(1f, 0.2f, 0.15f, 0.85f);
         private static readonly Color TelegraphFillColor = new Color(1f, 0.2f, 0.15f, 0.28f);
-        private static readonly Color BlockRingColor = new Color(0.45f, 0.85f, 1f, 0.9f);
+        private static readonly Color BlockRingColor = new Color(0.45f, 0.85f, 1f, 0.95f);
+        private static readonly Color BlockFillColor = new Color(0.45f, 0.85f, 1f, 0.22f);
         private static readonly Color DashLineColor = new Color(1f, 1f, 1f, 0.85f);
-        private static readonly Color DustColor = new Color(0.85f, 0.8f, 0.7f, 0.45f);   // 약하게(🔵 3-38 «바닥 차기는 너무 과하다»)
+        private static readonly Color DustColor = new Color(0.95f, 0.92f, 0.82f, 0.55f);  // 약하게(🔵 3-38 «바닥 차기는 너무 과하다») · 풀밭 위에서 보이게 밝게
 
         private static Sprite _discSprite = null;
         private static Sprite _ringSprite = null;
+        private static Sprite _blockRingSprite = null;
         private static Sprite _lineSprite = null;
 
         private readonly Character _character = null;
@@ -61,6 +66,7 @@ namespace Battles
         private readonly Transform _telegraphRing = null;
         private readonly Transform _telegraphFill = null;
         private readonly Transform _blockRing = null;
+        private readonly Transform _blockFill = null;
         private readonly Transform[] _dashLines = new Transform[3];
         private readonly Transform[] _dustPuffs = new Transform[3];
         private readonly SpriteRenderer[] _dustRenderers = new SpriteRenderer[3];
@@ -99,7 +105,9 @@ namespace Battles
 
             _telegraphFill = CreateSprite("TelegraphFill", root, GetDiscSprite(), TelegraphFillColor, groundLayer, GroundSortingOrder);
             _telegraphRing = CreateSprite("TelegraphRing", root, GetRingSprite(), TelegraphRingColor, groundLayer, GroundSortingOrder + 1);
-            _blockRing = CreateSprite("BlockRing", root, GetRingSprite(), BlockRingColor, effectLayer, EffectSortingOrder);
+            _blockFill = CreateSprite("BlockFill", root, GetDiscSprite(), BlockFillColor, effectLayer, EffectSortingOrder - 1);
+            _blockFill.localScale = new Vector3(BlockRingRadius * 2f, BlockRingRadius * 2f, 1f);
+            _blockRing = CreateSprite("BlockRing", root, GetBlockRingSprite(), BlockRingColor, effectLayer, EffectSortingOrder);
             _blockRing.localScale = new Vector3(BlockRingRadius * 2f, BlockRingRadius * 2f, 1f);
 
             for (int i = 0; i < _dashLines.Length; i++)
@@ -107,7 +115,7 @@ namespace Battles
 
             for (int i = 0; i < _dustPuffs.Length; i++)
             {
-                _dustPuffs[i] = CreateSprite("DashDust", root, GetDiscSprite(), DustColor, groundLayer, GroundSortingOrder + 2);
+                _dustPuffs[i] = CreateSprite("DashDust", root, GetDiscSprite(), DustColor, effectLayer, EffectSortingOrder - 2);
                 _dustRenderers[i] = _dustPuffs[i].GetComponent<SpriteRenderer>();
             }
 
@@ -180,9 +188,15 @@ namespace Battles
 
             PresentDust();
             PresentTelegraph(unit, currentTick);
-            SetActive(_blockRing, unit.Activity == BattleUnitActivity.Blocking);
-            if (unit.Activity == BattleUnitActivity.Blocking)
-                _blockRing.localPosition = new Vector3(0f, BodyCenterOffset(), 0f);
+            bool isBlocking = unit.Activity == BattleUnitActivity.Blocking;
+            SetActive(_blockRing, isBlocking);
+            SetActive(_blockFill, isBlocking);
+            if (isBlocking)
+            {
+                var center = new Vector3(0f, BodyCenterOffset(), 0f);
+                _blockRing.localPosition = center;
+                _blockFill.localPosition = center;
+            }
 
             PresentDash(unit);
             _dashStartedSincePresent = false;
@@ -302,7 +316,7 @@ namespace Battles
 
                 // 가운데 먼지가 가장 크고, 양옆은 퍼지며 조금 벌어진다.
                 float spread = DustSpread * (0.6f + 0.4f * progress);
-                Vector2 at = _dustOrigin + back + side * ((i - 1) * spread);
+                Vector2 at = _dustOrigin + back + side * ((i - 1) * spread) + Vector2.up * (DustRise * progress);
                 float diameter = Mathf.Lerp(DustStartDiameter, DustEndDiameter, progress) * (i == 1 ? 1f : 0.7f);
                 puff.position = new Vector3(at.x, at.y, z);
                 puff.localScale = new Vector3(diameter, diameter, 1f);
@@ -333,6 +347,7 @@ namespace Battles
             SetActive(_telegraphRing, false);
             SetActive(_telegraphFill, false);
             SetActive(_blockRing, false);
+            SetActive(_blockFill, false);
             for (int i = 0; i < _dashLines.Length; i++)
                 SetActive(_dashLines[i], false);
             _dustTicks = NoDust;
@@ -382,6 +397,15 @@ namespace Battles
                 _ringSprite = CreateCircleSprite("BattleRing", RingThicknessRatio);
 
             return _ringSprite;
+        }
+
+        // 지름 1 짜리 굵은 고리(막기).
+        private static Sprite GetBlockRingSprite()
+        {
+            if (_blockRingSprite == null)
+                _blockRingSprite = CreateCircleSprite("BattleBlockRing", BlockRingThicknessRatio);
+
+            return _blockRingSprite;
         }
 
         // 1 × 1 흰 사각형(가운데가 기준점) — 가속선.

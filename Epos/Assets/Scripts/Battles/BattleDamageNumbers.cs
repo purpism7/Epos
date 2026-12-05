@@ -16,6 +16,7 @@ namespace Battles
     /// - 글자 오브젝트는 처음에 미리 만들어 돌려 쓴다(전투 중 새로 만들지 않음 — 결정론 규약 3-2). 모자라면 하나씩 늘린다.
     /// - 강공격의 결과는 숫자 위에 짧은 글자로 띄운다: 막음(Guarded) · 받아침(Parried) · 피함(Evaded)(⚑ — 엉킨 자리의 겹침을 늘리지 않게 셋만).
     ///   글자는 떠오르지 않고 숫자가 떠오르는 띠 위에 머문다(앞서 뜬 숫자가 올라와 글자를 덮지 않게).
+    ///   글자는 숫자보다 크고 굵게 · 테두리를 얇게 쓴다(테두리가 두꺼우면 작은 화면에서 채움 색이 묻혀 셋의 색이 갈리지 않는다).
     /// </summary>
     public sealed class BattleDamageNumbers : Entity
     {
@@ -37,7 +38,9 @@ namespace Battles
         private static readonly Color ParriedColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color EvadedColor = new Color(0.85f, 1f, 0.85f, 1f);
 
-        private const float WordAboveNumber = 0.9f;  // 결과 글자는 피해 숫자가 다 떠오른 자리보다 이만큼 위에(떠오르지 않음)
+        private const float WordAboveNumber = 1.1f;  // 결과 글자는 피해 숫자가 다 떠오른 자리보다 이만큼 위에(떠오르지 않음)
+        private const float WordFontSize = 12f;
+        private const float WordOutlineWidth = 0.2f;
 
         private sealed class Entry
         {
@@ -149,6 +152,7 @@ namespace Battles
             if (entry == null)
                 return;
 
+            SetStyle(entry, WordFontSize, FontStyles.Bold, WordOutlineWidth);
             entry.Text.SetText(word);   // 글자는 상수라 새 문자열을 만들지 않는다
             entry.GameObject.SetActive(true);
         }
@@ -175,6 +179,7 @@ namespace Battles
             if (entry == null)
                 return;
 
+            SetStyle(entry, FontSize, FontStyles.Normal, OutlineWidth);
             entry.Text.SetText("{0}", value);   // 형식 인자로 넘겨 문자열을 새로 만들지 않는다
             entry.GameObject.SetActive(true);
         }
@@ -193,6 +198,14 @@ namespace Battles
             entry.Text.color = color;
             entry.Text.alpha = 1f;
             return entry;
+        }
+
+        // 숫자 · 글자가 같은 글자 오브젝트를 돌려 쓰므로 띄울 때마다 모양을 맞춘다(값이 같으면 TMP 가 아무 일도 하지 않는다).
+        private static void SetStyle(Entry entry, float fontSize, FontStyles fontStyle, float outlineWidth)
+        {
+            entry.Text.fontSize = fontSize;
+            entry.Text.fontStyle = fontStyle;
+            entry.Text.outlineWidth = outlineWidth;
         }
 
         private Entry GetFreeEntry()
