@@ -6,6 +6,7 @@ using Spine.Unity;
 using Actor;
 using Battles.Simulation;
 using Characters.Actions;
+using Characters.Data;
 using Commons;
 
 namespace Characters
@@ -18,6 +19,9 @@ namespace Characters
         public IActionController ActionController => actionController;
         public CharacterAnimator CharacterAnimator => _characterAnimator;
         public BattleStatsSettings BattleStats => battleStats;
+
+        /// <summary>캐릭터 데이터 id(기사 또는 종류). 비었으면 Battle Stats 만 쓴다.</summary>
+        public string DataId => dataId;
 
         /// <summary>전투 편. 인스펙터의 Battle Side 가 «캐릭터 종류대로»면 DefaultBattleTeam(플레이어 캐릭터 = 아군, 그 밖 = 적).</summary>
         public BattleTeam BattleTeam => battleSide switch
@@ -33,10 +37,13 @@ namespace Characters
         protected SkeletonAnimation skeletonAnimation = null;
         protected ActionController actionController = null;
         
+        [Tooltip("캐릭터 데이터 id(Tools/Epos/캐릭터 데이터 창의 기사 id 또는 종류 id). 있으면 데이터의 값이 아래 Battle Stats 보다 앞서고, 데이터에서 빈 칸만 Battle Stats 값을 쓴다. 비우면 Battle Stats 만 쓴다.")]
+        [CharacterDataId] [SerializeField] private string dataId = "";
+
         [Tooltip("스파인 원본 그림이 뒤집지 않은 상태(ScaleX = +1)에서 바라보는 좌우 방향. 좌우 반전은 이 값으로 정하므로 SkeletonRenderer 의 Initial Flip X 는 끈 채로 둔다.")]
         [SerializeField] private HorizontalFacing artFacing = HorizontalFacing.Right;
 
-        [Tooltip("전투 능력치 ⚑(임시값). 판을 시작할 때(플레이 시작 · R 다시 하기) 읽어 전투 시뮬에 넘긴다(판 도중에 바꾸면 다음 판부터). 공격 피해 0 = 공격하지 않는 허수아비, 이동 속도 0 = 제자리.")]
+        [Tooltip("전투 능력치 ⚑(임시값). 판을 시작할 때(플레이 시작 · R 다시 하기) 읽어 전투 시뮬에 넘긴다(판 도중에 바꾸면 다음 판부터). 공격 피해 0 = 공격하지 않는 허수아비, 이동 속도 0 = 제자리. Data Id 가 있으면 데이터에서 빈 칸만 이 값을 쓴다.")]
         [SerializeField] private BattleStatsSettings battleStats = new BattleStatsSettings();
 
         [Tooltip("전투 편. «By Character Type» = 플레이어 캐릭터는 아군, 그 밖(몬스터)은 적. 기사끼리 맞붙일 때 적 기사는 Enemy 로 둔다. 플레이를 시작할 때 한 번 읽는다(R 다시 하기는 같은 편 그대로).")]

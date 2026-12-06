@@ -1,5 +1,15 @@
 namespace Battles.Simulation
 {
+    /// <summary>패시브 기술(🔵 처음부터 가짐 · 병종이 정함 — 항목 정의 3-34 ~ 3-36 · 3-48). 기록에 쓰일 수 있으므로 있는 값을 바꾸지 말고 뒤에 더한다.</summary>
+    public enum BattlePassive
+    {
+        None = 0,
+        /// <summary>패링 — 막을 때 받아치기를 함께 건다(방어술 12 아래면 갖지 못함 🔵 3-50).</summary>
+        Parry = 1,
+        /// <summary>대시 — 자기를 노린 강공격을 대시로 피할 수 있다.</summary>
+        Dash = 2,
+    }
+
     /// <summary>
     /// 유닛 하나의 전투 능력치(⚑ 임시값). 거리는 유니티 단위, 속도는 유니티 단위/초, 시간은 초.
     /// 유니티 속성을 붙이지 않는 순수 값이다. 인스펙터 값은 Characters.BattleStatsSettings(캐릭터마다)에서 온다.
@@ -34,9 +44,32 @@ namespace Battles.Simulation
         /// <summary>무게. 겹침을 풀 때 무거운 쪽이 덜 밀린다(두 무게의 비로 나눈다). 0 이하면 1.</summary>
         public float Mass { get; }
 
+        /// <summary>2층 능력치의 «없을 때» 값(양쪽으로 갈리는 능력치의 가운데 — 능력치 칸 한 장 2절).</summary>
+        public const int DefaultSkill = 10;
+
+        /// <summary>방어술(1~20). 막기 문턱 · 막았을 때 덜 아픈 정도 · 패링 성공에 쓴다.</summary>
+        public int GuardArt { get; }
+
+        /// <summary>민첩(1~20). 대시 거리 · 패링 성공에 쓴다.</summary>
+        public int Nimble { get; }
+
+        public BattlePassive Passive { get; }
+
+        /// <summary>강공격 간격(초) — 강공격을 한 번 시작한 뒤 다음 강공격까지. 0 이면 강공격을 하지 않는다(기본 공격만).</summary>
+        public float HeavyAttackCooldownSec { get; }
+
+        /// <param name="guardArt">방어술. 비우면 10.</param>
+        /// <param name="nimble">민첩. 비우면 10.</param>
+        /// <param name="heavyAttackCooldownSec">강공격 간격(초). 비우거나 0 이면 강공격 없음.</param>
         public BattleUnitStats(int maxHp, int attackDamage, float attackRange, float moveSpeed,
-            float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass)
+            float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass,
+            int guardArt = DefaultSkill, int nimble = DefaultSkill, BattlePassive passive = BattlePassive.None,
+            float heavyAttackCooldownSec = 0f)
         {
+            GuardArt = guardArt;
+            Nimble = nimble;
+            Passive = passive;
+            HeavyAttackCooldownSec = heavyAttackCooldownSec;
             BodyRadius = bodyRadius;
             Mass = mass;
             MaxHp = maxHp;

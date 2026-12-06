@@ -19,6 +19,8 @@ namespace Characters.Actions
 
         /// <summary>대기 그림으로 바꾼다. 공격 그림이 아직 도는 중이면 바꾸지 않고 false(부른 쪽이 다음 프레임에 다시 부른다).</summary>
         bool TryShowIdle();
+        /// <summary>공격 그림을 기다리지 않고 바로 대기 그림으로 바꾼다(막기 · 대시처럼 휘두르기를 끊는 상태).</summary>
+        void ShowIdleNow();
         void ShowMove(Vector2 faceDirection);
         void ShowChase(Vector2 faceDirection);
         /// <summary>같은 공격 액션이 돌고 있어도 처음부터 다시 튼다(새 휘두르기마다).</summary>
@@ -90,6 +92,11 @@ namespace Characters.Actions
 
             ExecuteAction<Idle, IdleParam>();
             return true;
+        }
+
+        void IActionController.ShowIdleNow()
+        {
+            ExecuteAction<Idle, IdleParam>();
         }
 
         void IActionController.ShowMove(Vector2 faceDirection)

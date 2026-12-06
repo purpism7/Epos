@@ -4,6 +4,7 @@ using UnityEngine;
 using Battles;
 using Battles.Simulation;
 using Characters;
+using Characters.Data;
 using Commons;
 
 namespace Managers
@@ -18,12 +19,12 @@ namespace Managers
         event System.Action<BattleOutcome> OnBattleEnded;
 
         /// <summary>
-        /// 같은 배치(처음 자리 · 편 · 순서)로 판을 처음부터 다시 시작한다. 능력치는 이때 캐릭터 인스펙터에서 다시 읽는다(판 사이에 값을 고쳐 볼 수 있게).
+        /// 같은 배치(처음 자리 · 편 · 순서)로 판을 처음부터 다시 시작한다. 능력치는 이때 캐릭터 데이터 · 인스펙터에서 다시 읽는다(판 사이에 값을 고쳐 볼 수 있게).
         /// 틱을 돌리는 도중(이벤트를 받는 쪽)에서 부르면 무시한다.
         /// </summary>
         void Restart();
 
-        /// <summary>틱이 하나 끝날 때마다 그 틱의 이벤트(Intent · Hit · Down)를 생긴 순서대로 알린다. 받는 쪽(표현)은 읽기만 한다.</summary>
+        /// <summary>틱이 하나 끝날 때마다 그 틱의 이벤트(Intent · Hit · Down · 강공격 · 막기 · 대시 …)를 생긴 순서대로 알린다. 받는 쪽(표현)은 읽기만 한다.</summary>
         event System.Action<BattleEvent> OnBattleEvent;
 
         /// <summary>유닛 번호의 캐릭터(표현이 그림 · 편을 찾을 때). 없거나 파괴됐으면 false.</summary>
@@ -63,20 +64,27 @@ namespace Managers
         private readonly List<Vector2> _startPositions = new List<Vector2>();
 
         private BattleRules _rules = default;
+        private HeavyAttackRules _heavyRules = default;
         // 표적 고르기(상태가 없어 판마다 다시 만들지 않는다).
         private ITargetSelector _targetSelector = null;
         private BattleSimulation _simulation = null;
         private TickAccumulator _tickAccumulator = null;
         private bool _logEvents = false;
         private bool _isRunningTicks = false;
+        private ICharacterDataSource _characterData = null;
 
-        public void Initialize(CharacterManager characterManager, BattleRules rules, TargetScoreRules targetScoreRules, bool logEvents)
+        /// <param name="characterData">캐릭터 데이터(판을 시작할 때마다 읽는다). null 이면 캐릭터 인스펙터 능력치만 쓴다.</param>
+        /// <param name="heavyRules">예고 강공격과 막기 · 대시 · 패링 규칙.</param>
+        public void Initialize(CharacterManager characterManager, BattleRules rules, TargetScoreRules targetScoreRules,
+            HeavyAttackRules heavyRules, bool logEvents, ICharacterDataSource characterData)
         {
+            _characterData = characterData;
             _characters.Clear();
             _presenters.Clear();
             _teams.Clear();
             _startPositions.Clear();
             _rules = rules;
+            _heavyRules = heavyRules;
             _targetSelector = new TargetScoreSelector(targetScoreRules);
             _logEvents = logEvents;
 
@@ -180,11 +188,13 @@ namespace Managers
             }
         }
 
-        // 새 시뮬에 적어 둔 배치대로 유닛을 넣는다(유닛 번호 = 칸 번호). 능력치는 지금 인스펙터 값을 읽는다.
+        // 새 시뮬에 적어 둔 배치대로 유닛을 넣는다(유닛 번호 = 칸 번호). 능력치는 지금 캐릭터 데이터 · 인스펙터 값을 읽는다.
         private void StartNewBattle()
         {
-            _simulation = new BattleSimulation(_rules, _targetSelector);
+            _simulation = new BattleSimulation(_rules, _targetSelector, _heavyRules);
             Outcome = BattleOutcome.Ongoing;
+
+            var characterData = _characterData?.Load() ?? CharacterDataTable.Empty;
 
             for (int i = 0; i < _characters.Count; i++)
             {
@@ -192,6 +202,16 @@ namespace Managers
                 var character = _characters[i];
                 var statsSettings = character != null ? character.BattleStats : null;
                 var stats = (statsSettings ?? new BattleStatsSettings()).ToBattleUnitStats();
+
+                // Data Id 가 있으면 데이터의 값이 앞서고, 데이터의 빈 칸만 인스펙터 값을 쓴다.
+                string dataId = character != null ? character.DataId : null;
+                if (!string.IsNullOrEmpty(dataId))
+                {
+                    if (characterData.TryResolveBattleStats(dataId, stats, out var resolvedStats))
+                        stats = resolvedStats;
+                    else
+                        Debug.LogWarning($"[BattleManager] {character.name}: 캐릭터 데이터에 id '{dataId}' 가 없어 인스펙터 능력치를 씁니다.");
+                }
 
                 int unitId = _simulation.AddUnit(_teams[i], _startPositions[i], stats);
                 Debug.Assert(unitId == i, "[BattleManager] 유닛 번호와 캐릭터 칸 번호가 어긋났습니다.");
@@ -260,7 +280,7 @@ namespace Managers
             for (int unitId = 0; unitId < _presenters.Count; unitId++)
             {
                 if (_simulation.TryGetUnit(unitId, out var unit))
-                    _presenters[unitId].Present(unit);
+                    _presenters[unitId].Present(unit, _simulation.CurrentTick);
             }
         }
 
@@ -276,6 +296,18 @@ namespace Managers
 
                 case BattleEventKind.Down:
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.TargetId)} 전투 불능 (마지막 타격: {GetCharacterName(battleEvent.SourceId)})");
+                    break;
+
+                case BattleEventKind.HeavyStart:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 강공격 예고 → {GetCharacterName(battleEvent.TargetId)} ({battleEvent.Value}틱 뒤)");
+                    break;
+
+                case BattleEventKind.Block:
+                case BattleEventKind.Dash:
+                case BattleEventKind.Guarded:
+                case BattleEventKind.Parried:
+                case BattleEventKind.Evaded:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} {battleEvent.Kind} ← {GetCharacterName(battleEvent.TargetId)} (값 {battleEvent.Value})");
                     break;
             }
         }

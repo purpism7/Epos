@@ -45,6 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 196f62306d9744664bf5dd3336e8a888, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Characters.PlayerCharacter
+  dataId: fighter
   artFacing: 0
   battleStats:
     maxHp: 338
