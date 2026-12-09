@@ -1,7 +1,7 @@
 // 싸움 유닛(SD 점 그림)의 파츠 자리와 서 있는 동작(숨쉬기)을 셈하는 순수 코드 — 유니티를 모른다(시험하기 쉽게 · 표현 전용).
 // 🔵 제제 2026-12-09: 팔은 그리지 않고 손이 따로 붙는다 · 무기는 몸 그림에 넣지 않고 따로 가진다(12-07) · 초상화에서는 머리 꼴 · 머리 색만 따라온다.
 // 그래서 파츠는 여섯: 몸(팔 없음) · 머리 · 검 · 오른손 · 왼손 · 방패. 자리의 단위는 «그림의 점 한 칸», 기준은 발밑 가운데(x 오른쪽 · y 위).
-// 🔵 제제 2026-12-09(둘째): 비율 = 머리 3 : 몸 1 · 키 = 24줄쯤(본보기처럼 줄임 — 앞의 54줄쯤을 갈음). 아래 자리 값은 전부 ⚑ 출발값이다(24줄쯤 그림에 맞춘 것).
+// 🔵 제제 2026-12-09(셋째): 16칸 틀의 라디아 그림이 통과 — 한 캐릭터 = 16 x 16칸(머리 11줄 · 몸 4줄 · 발 1줄 · `Docs/30_캐릭터DB/06_SD-점그림-형태-원리-한장.md`). 아래 자리 값은 전부 ⚑ 출발값이다(16칸 그림에 맞춘 것).
 using System;
 
 namespace Epos.SdUnit
@@ -31,13 +31,13 @@ namespace Epos.SdUnit
     {
         public const int PartCount = 6;
         // 머리 그림의 아랫부분(늘어진 머리칼 · 턱 선)이 몸 윗줄과 겹치는 칸 수 ⚑
-        public const int NeckOverlap = 3;
+        public const int NeckOverlap = 0;
         // 손이 몸 옆에서 떨어진 칸 수와, 머리가 클 때 손이 얼굴을 가리지 않게 하는 가장 가까운 거리 ⚑
-        public const int HandGap = 3, HandMinX = 10;
+        public const int HandGap = 3, HandMinX = 8;
         // 몸 그림의 가운데가 머리 그림의 가운데에서 옆으로 어긋난 칸 수(그림에 딸린 값) ⚑
         public const int BodyDx = -1;
         // 검을 쥐는 자리(검 그림의 아래에서 몇 칸) · 방패 가운데가 손보다 올라간 칸 수 ⚑
-        public const int SwordGrip = 2, ShieldLift = 2;
+        public const int SwordGrip = 2, ShieldLift = 1;
         // 숨쉬기 한 바퀴 = 8박 · 한 박의 길이(초) ⚑
         public const int IdleBeats = 8;
         public const float IdleBeatSeconds = 0.15f;

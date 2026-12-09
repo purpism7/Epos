@@ -46,10 +46,10 @@ namespace Epos.SdUnit.EditorTools
             camera.orthographic = true; camera.orthographicSize = 20f; camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(0.24f, 0.39f, 0.27f);
             cameraObject.transform.position = new Vector3(0, 0, -10);
 
-            Unit("큰것", "body", 1.0f, new Vector3(-16f, -14f, 0f), material);
-            Unit("전투크기-1", "body", 0.22f, new Vector3(12f, -3f, 0f), material);
-            Unit("전투크기-2", "body", 0.22f, new Vector3(20f, -6f, 0f), material);
-            Unit("전투크기-3", "body", 0.22f, new Vector3(28f, -3f, 0f), material);
+            Unit("큰것", "body", 1.6f, new Vector3(-16f, -13f, 0f), material);
+            Unit("전투크기-1", "body", 0.38f, new Vector3(12f, -3f, 0f), material);
+            Unit("전투크기-2", "body", 0.38f, new Vector3(20f, -6f, 0f), material);
+            Unit("전투크기-3", "body", 0.38f, new Vector3(28f, -3f, 0f), material);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();

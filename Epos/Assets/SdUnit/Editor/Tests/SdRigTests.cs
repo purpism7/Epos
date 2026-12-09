@@ -22,11 +22,12 @@ namespace Epos.SdUnit.Tests
         }
 
         [Test]
-        public void 비율은_머리_3대1에_가깝고_키는_24줄쯤이다()
+        public void 키는_16칸이고_머리가_몸의_두_배를_넘는다()
         {
             SdSizes s = Sizes("body");
-            Assert.That(SdRig.HeadToBody(s), Is.InRange(2.5f, 3.5f));
-            Assert.That(s.BodyH + s.HeadH - SdRig.NeckOverlap, Is.InRange(22, 30));
+            Assert.That(SdRig.HeadToBody(s), Is.InRange(2.0f, 3.5f));
+            Assert.That(s.BodyH + s.HeadH - SdRig.NeckOverlap, Is.InRange(14, 16));
+            Assert.LessOrEqual(s.HeadW, 16); Assert.Less(s.BodyW, s.HeadW);   // 몸은 머리보다 좁다
         }
 
         [Test]
