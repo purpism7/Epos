@@ -12,7 +12,7 @@ namespace Epos.SdUnit.Tests
         [Test]
         public void 파츠_그림_여섯이_따로_읽힌다()
         {
-            foreach (string name in new[] { "head", "body2", "body3", "hand", "sword", "shield" })
+            foreach (string name in new[] { "head", "body", "hand", "sword", "shield" })
             {
                 var texture = SdUnitView.LoadPart("Radia", name);
                 Assert.IsNotNull(texture, name);
@@ -22,16 +22,17 @@ namespace Epos.SdUnit.Tests
         }
 
         [Test]
-        public void 두_몸의_비율은_머리_2대1과_3대1에_가깝다()
+        public void 비율은_머리_3대1에_가깝고_키는_24줄쯤이다()
         {
-            Assert.AreEqual(2f, SdRig.HeadToBody(Sizes("body2")), 0.35f);
-            Assert.AreEqual(3f, SdRig.HeadToBody(Sizes("body3")), 0.35f);
+            SdSizes s = Sizes("body");
+            Assert.That(SdRig.HeadToBody(s), Is.InRange(2.5f, 3.5f));
+            Assert.That(s.BodyH + s.HeadH - SdRig.NeckOverlap, Is.InRange(22, 30));
         }
 
         [Test]
         public void 몸은_숨쉬는_동안_움직이지_않고_발이_땅에_있다()
         {
-            foreach (string body in new[] { "body2", "body3" })
+            foreach (string body in new[] { "body" })
                 for (int beat = 0; beat < SdRig.IdleBeats; beat++)
                 {
                     SdPlace place = SdRig.Layout(Sizes(body), SdRig.Idle(beat))[(int)SdPart.Body];
@@ -64,7 +65,7 @@ namespace Epos.SdUnit.Tests
         [Test]
         public void 무기와_방패는_손을_따라_움직이고_손보다_뒤_앞에_그려진다()
         {
-            SdSizes s = Sizes("body2");
+            SdSizes s = Sizes("body");
             SdPlace[] up = SdRig.Layout(s, new SdIdlePose()), down = SdRig.Layout(s, new SdIdlePose { HandDown = 1 });
             foreach (SdPart part in new[] { SdPart.Sword, SdPart.RightHand, SdPart.LeftHand, SdPart.Shield })
                 Assert.AreEqual(up[(int)part].Y - 1, down[(int)part].Y, part.ToString());
@@ -79,7 +80,7 @@ namespace Epos.SdUnit.Tests
         [Test]
         public void 손은_몸_밖에_떨어져_있고_좌우가_마주_본다()
         {
-            foreach (string body in new[] { "body2", "body3" })
+            foreach (string body in new[] { "body" })
             {
                 SdSizes s = Sizes(body);
                 SdPlace[] places = SdRig.Layout(s, new SdIdlePose());
@@ -93,7 +94,7 @@ namespace Epos.SdUnit.Tests
         [Test]
         public void 숨쉴_때도_방패와_몸은_땅_아래로_한_칸_넘게_내려가지_않는다()
         {
-            foreach (string body in new[] { "body2", "body3" })
+            foreach (string body in new[] { "body" })
                 for (int beat = 0; beat < SdRig.IdleBeats; beat++)
                     foreach (SdPlace place in SdRig.Layout(Sizes(body), SdRig.Idle(beat)))
                         Assert.GreaterOrEqual(place.Y, -1, body + " 박 " + beat);

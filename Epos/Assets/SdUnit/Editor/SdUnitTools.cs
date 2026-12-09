@@ -1,4 +1,4 @@
-// 싸움 유닛(SD 점 그림) 시험 장면을 만든다 — 두 비율(머리 2 : 몸 1 · 머리 3 : 몸 1)을 크게 한 쌍, 전투 화면 크기로 한 쌍 나란히 세운다.
+// 싸움 유닛(SD 점 그림) 시험 장면을 만든다 — 크게 하나, 전투 화면 크기(⚑ 짐작)로 셋을 세운다.
 // 쓰는 법: 메뉴 Epos → SD 유닛 → 시험 장면 다시 만들기
 //          Unity -batchmode -projectPath <프로젝트> -executeMethod Epos.SdUnit.EditorTools.SdUnitTools.BuildScene
 using System;
@@ -46,12 +46,10 @@ namespace Epos.SdUnit.EditorTools
             camera.orthographic = true; camera.orthographicSize = 20f; camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(0.24f, 0.39f, 0.27f);
             cameraObject.transform.position = new Vector3(0, 0, -10);
 
-            Unit("큰것-머리2몸1", "body2", 0.5f, new Vector3(-22f, -10f, 0f), material);
-            Unit("큰것-머리3몸1", "body3", 0.5f, new Vector3(4f, -10f, 0f), material);
-            Unit("전투크기-머리2몸1", "body2", 0.11f, new Vector3(20f, -2f, 0f), material);
-            Unit("전투크기-머리3몸1", "body3", 0.11f, new Vector3(29f, -2f, 0f), material);
-            Label("2 : 1", new Vector3(-22f, -12f, 0f)); Label("3 : 1", new Vector3(4f, -12f, 0f));
-            Label("2 : 1", new Vector3(20f, -4f, 0f)); Label("3 : 1", new Vector3(29f, -4f, 0f));
+            Unit("큰것", "body", 1.0f, new Vector3(-16f, -14f, 0f), material);
+            Unit("전투크기-1", "body", 0.22f, new Vector3(12f, -3f, 0f), material);
+            Unit("전투크기-2", "body", 0.22f, new Vector3(20f, -6f, 0f), material);
+            Unit("전투크기-3", "body", 0.22f, new Vector3(28f, -3f, 0f), material);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -65,16 +63,6 @@ namespace Epos.SdUnit.EditorTools
             var view = unit.AddComponent<SdUnitView>();
             view.body = body; view.pixelSize = pixelSize; view.material = material;
             view.enabled = false; view.enabled = true;   // 값을 넣은 뒤에 다시 세운다
-        }
-
-        private static void Label(string text, Vector3 position)
-        {
-            var label = new GameObject("글-" + text);
-            label.transform.position = position;
-            var mesh = label.AddComponent<TextMesh>();
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            mesh.font = font; mesh.text = text; mesh.fontSize = 64; mesh.characterSize = 0.25f; mesh.anchor = TextAnchor.UpperCenter; mesh.color = Color.white;
-            label.GetComponent<MeshRenderer>().sharedMaterial = font.material;
         }
     }
 }

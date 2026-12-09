@@ -8,7 +8,7 @@ namespace Epos.SdUnit
     public sealed class SdUnitView : MonoBehaviour
     {
         [Tooltip("파츠 그림 폴더(Resources/SdUnit/ 아래)")] public string character = "Radia";
-        [Tooltip("몸 그림 이름 — body2 = 머리 2 : 몸 1 · body3 = 머리 3 : 몸 1")] public string body = "body2";
+        [Tooltip("몸 그림 이름")] public string body = "body";
         [Tooltip("그림의 점 한 칸이 장면에서 차지하는 길이")] public float pixelSize = 0.3f;
         [Tooltip("그림에 쓸 재질(비우면 기본)")] public Material material;
 

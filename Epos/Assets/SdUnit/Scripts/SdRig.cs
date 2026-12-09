@@ -1,7 +1,7 @@
 // 싸움 유닛(SD 점 그림)의 파츠 자리와 서 있는 동작(숨쉬기)을 셈하는 순수 코드 — 유니티를 모른다(시험하기 쉽게 · 표현 전용).
 // 🔵 제제 2026-12-09: 팔은 그리지 않고 손이 따로 붙는다 · 무기는 몸 그림에 넣지 않고 따로 가진다(12-07) · 초상화에서는 머리 꼴 · 머리 색만 따라온다.
 // 그래서 파츠는 여섯: 몸(팔 없음) · 머리 · 검 · 오른손 · 왼손 · 방패. 자리의 단위는 «그림의 점 한 칸», 기준은 발밑 가운데(x 오른쪽 · y 위).
-// 값은 전부 ⚑ 출발값이다(비율은 제제가 두 꼴을 나란히 보고 고른다).
+// 🔵 제제 2026-12-09(둘째): 비율 = 머리 3 : 몸 1 · 키 = 24줄쯤(본보기처럼 줄임 — 앞의 54줄쯤을 갈음). 아래 자리 값은 전부 ⚑ 출발값이다(24줄쯤 그림에 맞춘 것).
 using System;
 
 namespace Epos.SdUnit
@@ -31,11 +31,13 @@ namespace Epos.SdUnit
     {
         public const int PartCount = 6;
         // 머리 그림의 아랫부분(늘어진 머리칼 · 턱 선)이 몸 윗줄과 겹치는 칸 수 ⚑
-        public const int NeckOverlap = 5;
+        public const int NeckOverlap = 3;
         // 손이 몸 옆에서 떨어진 칸 수와, 머리가 클 때 손이 얼굴을 가리지 않게 하는 가장 가까운 거리 ⚑
-        public const int HandGap = 6, HandMinX = 14;
+        public const int HandGap = 3, HandMinX = 10;
+        // 몸 그림의 가운데가 머리 그림의 가운데에서 옆으로 어긋난 칸 수(그림에 딸린 값) ⚑
+        public const int BodyDx = -1;
         // 검을 쥐는 자리(검 그림의 아래에서 몇 칸) · 방패 가운데가 손보다 올라간 칸 수 ⚑
-        public const int SwordGrip = 4, ShieldLift = 4;
+        public const int SwordGrip = 2, ShieldLift = 2;
         // 숨쉬기 한 바퀴 = 8박 · 한 박의 길이(초) ⚑
         public const int IdleBeats = 8;
         public const float IdleBeatSeconds = 0.15f;
@@ -46,13 +48,13 @@ namespace Epos.SdUnit
             var places = new SdPlace[PartCount];
             int handX = Math.Max(s.BodyW / 2 + HandGap, HandMinX);
             int handY = s.BodyH / 2 - pose.HandDown;
-            places[(int)SdPart.Body] = new SdPlace(-s.BodyW / 2, 0, s.BodyW, s.BodyH, 0);
+            places[(int)SdPart.Body] = new SdPlace(-s.BodyW / 2 + BodyDx, 0, s.BodyW, s.BodyH, 0);
             places[(int)SdPart.Head] = new SdPlace(-s.HeadW / 2, s.BodyH - NeckOverlap - pose.HeadDown, s.HeadW, s.HeadH, 1);
-            places[(int)SdPart.Sword] = new SdPlace(-handX - s.SwordW / 2, handY - SwordGrip, s.SwordW, s.SwordH, 2);
-            places[(int)SdPart.RightHand] = new SdPlace(-handX - s.HandW / 2, handY - s.HandH / 2, s.HandW, s.HandH, 3);
-            places[(int)SdPart.LeftHand] = new SdPlace(handX - s.HandW / 2, handY - s.HandH / 2, s.HandW, s.HandH, 4);
+            places[(int)SdPart.Sword] = new SdPlace(-handX + BodyDx - s.SwordW / 2, handY - SwordGrip, s.SwordW, s.SwordH, 2);
+            places[(int)SdPart.RightHand] = new SdPlace(-handX + BodyDx - s.HandW / 2, handY - s.HandH / 2, s.HandW, s.HandH, 3);
+            places[(int)SdPart.LeftHand] = new SdPlace(handX + BodyDx - s.HandW / 2, handY - s.HandH / 2, s.HandW, s.HandH, 4);
             int shieldY = Math.Max(0, s.BodyH / 2 + ShieldLift - s.ShieldH / 2) - pose.HandDown;
-            places[(int)SdPart.Shield] = new SdPlace(handX - s.ShieldW / 2, shieldY, s.ShieldW, s.ShieldH, 5);
+            places[(int)SdPart.Shield] = new SdPlace(handX + BodyDx - s.ShieldW / 2, shieldY, s.ShieldW, s.ShieldH, 5);
             return places;
         }
 
