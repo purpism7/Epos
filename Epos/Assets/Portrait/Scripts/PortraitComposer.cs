@@ -28,6 +28,11 @@ namespace Epos.Portrait
         private int[] faceTint; private int faceTintY;
         private int[] eyeLine, browColor;
         private Img browImage; private double[] eyePlace;
+        // 표정이 바뀌어도 그대로인 층은 한 번 얹어 두고 다시 쓴다(갈래마다 마지막 한 벌만 — 값이 바뀌면 그 층만 새로 얹는다). 결과 그림은 두지 않을 때와 같다.
+        private string underKey, clothKey, topKey, sideKey, frontKey, faceKey, eyeKey;
+        private Img underImg, clothImg, teamImg, topImg, sideLeft, sideRight, frontImg, faceImg, eyeImg;
+        private bool[] topAlpha, faceLight, eyeSeen; private int eyeDy;
+        private static double[] baseTriangle;
 
         public PortraitComposer(PartStore store) { this.store = store; }
 
@@ -36,41 +41,69 @@ namespace Epos.Portrait
         {
             spec = s; parts = new Dictionary<string, Img>(); browImage = null; eyePlace = null;
             hair = HairColors(s.HairColor);
-            var o = new Img(S, S);
-            for (int i = 0; i < S * S; i++) { o.D[i * 4] = (byte)s.Background[0]; o.D[i * 4 + 1] = (byte)s.Background[1]; o.D[i * 4 + 2] = (byte)s.Background[2]; o.D[i * 4 + 3] = 255; }
-            Img g;
-            if ((g = HairLayer("뒤", s.Back)) != null) Over(o, g);
-            if ((g = HairLayer("묶음", s.Tie)) != null) Over(o, g);
+            string hk = Key(hair["바탕"]) + Key(hair["결"]) + Key(hair["광택"]) + Key(hair["외곽선"]);
+            string k = Key(s.Background) + s.Back + "|" + s.Tie + "|" + hk;
+            if (k != underKey)          // 바탕 + 뒷머리 + 묶음
+            {
+                var u = new Img(S, S);
+                for (int i = 0; i < S * S; i++) { u.D[i * 4] = (byte)s.Background[0]; u.D[i * 4 + 1] = (byte)s.Background[1]; u.D[i * 4 + 2] = (byte)s.Background[2]; u.D[i * 4 + 3] = 255; }
+                Img g;
+                if ((g = HairLayer("뒤", s.Back)) != null) Over(u, g);
+                if ((g = HairLayer("묶음", s.Tie)) != null) Over(u, g);
+                underImg = u; underKey = k;
+            }
+            Img o = underImg.Clone();
             SetExpression();
             Img face = Face(); Over(o, face);
-            bool[] skin = Alpha(face);
             if (s.Clothes) Clothes(o);
-            Img top = HairLayer("윗", s.Top);
-            if (top != null)
+            k = s.Top + "|" + hk;
+            if (k != topKey) { topImg = HairLayer("윗", s.Top); topAlpha = topImg != null ? Alpha(topImg) : null; topKey = k; }
+            if (topImg != null)
             {
-                Over(o, top); bool[] ta = Alpha(top);
+                Over(o, topImg); bool[] ta = topAlpha; byte[] fd = face.D;
                 int[] c = hair["외곽선"];          // 윗머리 밖으로 나온 맨머리 테두리를 머리 외곽선 색으로 덮는다
                 for (int y = 0; y < 560; y++)
                     for (int x = 0; x < S; x++)
                     {
                         int i = y * S + x;
-                        if (!skin[i] || ta[i]) continue;
-                        bool near = !skin[Wrap(y - 8) * S + x] || !skin[Wrap(y + 8) * S + x] || !skin[y * S + Wrap(x - 8)] || !skin[y * S + Wrap(x + 8)];
+                        if (fd[i * 4 + 3] == 0 || ta[i]) continue;
+                        bool near = fd[(Wrap(y - 8) * S + x) * 4 + 3] == 0 || fd[(Wrap(y + 8) * S + x) * 4 + 3] == 0 || fd[(y * S + Wrap(x - 8)) * 4 + 3] == 0 || fd[(y * S + Wrap(x + 8)) * 4 + 3] == 0;
                         if (near) { o.D[i * 4] = (byte)c[0]; o.D[i * 4 + 1] = (byte)c[1]; o.D[i * 4 + 2] = (byte)c[2]; o.D[i * 4 + 3] = 255; }
                     }
             }
-            if ((g = HairLayer("옆", s.Side)) != null)
+            k = s.Side + "|" + hk;
+            if (k != sideKey)
             {
-                long r = 0, l = 0;
-                for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { int a = g.D[(y * S + x) * 4 + 3]; if (x >= 627) r += a; else l += a; }
-                Img flipped = FlipX(g); Img left = r >= l ? flipped : g, right = r >= l ? g : flipped;
-                if (s.SideWhich == "양쪽" || s.SideWhich == "왼쪽만") Over(o, left);
-                if (s.SideWhich == "양쪽" || s.SideWhich == "오른쪽만") Over(o, right);
+                Img g = HairLayer("옆", s.Side); sideLeft = sideRight = null;
+                if (g != null)
+                {
+                    long r = 0, l = 0;
+                    for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { int a = g.D[(y * S + x) * 4 + 3]; if (x >= 627) r += a; else l += a; }
+                    Img flipped = FlipX(g); sideLeft = r >= l ? flipped : g; sideRight = r >= l ? g : flipped;
+                }
+                sideKey = k;
             }
-            if ((g = HairLayer("앞", s.Front)) != null) Over(o, g);
+            if (sideLeft != null)
+            {
+                if (s.SideWhich == "양쪽" || s.SideWhich == "왼쪽만") Over(o, sideLeft);
+                if (s.SideWhich == "양쪽" || s.SideWhich == "오른쪽만") Over(o, sideRight);
+            }
+            k = s.Front + "|" + hk;
+            if (k != frontKey) { frontImg = HairLayer("앞", s.Front); frontKey = k; }
+            if (frontImg != null) Over(o, frontImg);
             parts = null; browImage = null;
             return Snap(o);
         }
+
+        /// <summary>얹어 둔 층을 모두 버린다(메모리를 돌려받을 때).</summary>
+        public void ClearCache()
+        {
+            underKey = clothKey = topKey = sideKey = frontKey = faceKey = eyeKey = null;
+            underImg = clothImg = teamImg = topImg = sideLeft = sideRight = frontImg = faceImg = eyeImg = null; topAlpha = faceLight = eyeSeen = null;
+        }
+
+        private static string Key(int[] c) { return c == null ? "-;" : string.Join(",", c) + ";"; }
+        private static string Key(double[] c) { if (c == null) return "-;"; var b = new System.Text.StringBuilder(); foreach (double v in c) b.Append(v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(','); return b.Append(';').ToString(); }
 
         // ───────── 머리 ─────────
         private static Dictionary<string, int[]> HairColors(int[] b)
@@ -217,24 +250,32 @@ namespace Epos.Portrait
 
         private Img Face()
         {
-            double[] sk = spec.Skin; var o = new Img(S, S);
-            int[] line = spec.SkinLine != null ? SkinTone(spec.SkinLine) : null;
-            foreach (string f in new[] { "파츠-귀-맞춤", "파츠-얼굴형-기준" })
+            double[] sk = spec.Skin;
+            string fk = spec.Eye + "|" + noseKey + "|" + Key(sk) + Key(spec.SkinLine);
+            if (fk != faceKey)          // 귀 · 얼굴형 · 볼터치 · 코 — 표정이 바뀌어도 그대로
             {
-                Img src = Part(F(f)); Img g = Tint(src, sk);
-                if (line != null)
+                var f0 = new Img(S, S); var light = new bool[S * S];
+                int[] line = spec.SkinLine != null ? SkinTone(spec.SkinLine) : null;
+                foreach (string f in new[] { "파츠-귀-맞춤", "파츠-얼굴형-기준" })
+                {
+                    Img src = Part(F(f)); Img g = Tint(src, sk);
                     for (int i = 0; i < S * S; i++)
-                        if (src.D[i * 4 + 3] > 0 && src.D[i * 4] + src.D[i * 4 + 1] + src.D[i * 4 + 2] <= 300) { g.D[i * 4] = (byte)line[0]; g.D[i * 4 + 1] = (byte)line[1]; g.D[i * 4 + 2] = (byte)line[2]; }
-                Over(o, g);
+                    {
+                        if (src.D[i * 4 + 3] == 0) continue;
+                        if (src.D[i * 4] + src.D[i * 4 + 1] + src.D[i * 4 + 2] > 300) light[i] = true;
+                        else if (line != null) { g.D[i * 4] = (byte)line[0]; g.D[i * 4 + 1] = (byte)line[1]; g.D[i * 4 + 2] = (byte)line[2]; }
+                    }
+                    Over(f0, g);
+                }
+                Over(f0, Flat(Alpha(Part(F("파츠-볼터치-밑바탕"))), new[] { PyRound(250 * sk[0]), PyRound(198 * sk[1]), PyRound(182 * sk[2]) }, 255));
+                Over(f0, Flat(Alpha(Part(F("파츠-볼터치-빗금"))), new[] { PyRound(246 * sk[0]), PyRound(164 * sk[1]), PyRound(150 * sk[2]) }, 255));
+                Over(f0, Tint(Part(noseKey ?? F("파츠-코-라디아")), sk));
+                faceImg = f0; faceLight = light; faceKey = fk;
             }
-            Over(o, Flat(Alpha(Part(F("파츠-볼터치-밑바탕"))), new[] { PyRound(250 * sk[0]), PyRound(198 * sk[1]), PyRound(182 * sk[2]) }, 255));
-            Over(o, Flat(Alpha(Part(F("파츠-볼터치-빗금"))), new[] { PyRound(246 * sk[0]), PyRound(164 * sk[1]), PyRound(150 * sk[2]) }, 255));
-            Over(o, Tint(Part(noseKey ?? F("파츠-코-라디아")), sk));
+            Img o = faceImg.Clone();
             if (faceTint != null)        // 표정의 안색 — 곱으로 물들인다 · 눈 아래에서 단계로 옅어진다
             {
-                var m = new bool[S * S];
-                foreach (string f in new[] { "파츠-귀-맞춤", "파츠-얼굴형-기준" })
-                { Img q = Part(F(f)); for (int i = 0; i < S * S; i++) if (q.D[i * 4 + 3] > 0 && q.D[i * 4] + q.D[i * 4 + 1] + q.D[i * 4 + 2] > 300) m[i] = true; }
+                bool[] m = faceLight;
                 for (int y = 0; y < S; y++)
                 {
                     double k = Math.Min(1, Math.Max(0, 1 - Math.Max(Math.Ceiling((y - faceTintY) / 12.0), 0) / 6));
@@ -249,10 +290,10 @@ namespace Epos.Portrait
             Img mouth = Part(mouthKey ?? F("파츠-입-라디아"));
             if (spec.MouthFollow != 0)   // 입도 피부색을 조금 따른다(이 · 입 안의 흰 점은 그대로)
             {
-                mouth = mouth.Clone();
-                double[] mul = { 1 - spec.MouthFollow * (1 - sk[0]), 1 - spec.MouthFollow * (1 - sk[1]), 1 - spec.MouthFollow * (1 - sk[2]) };
+                                double[] mul = { 1 - spec.MouthFollow * (1 - sk[0]), 1 - spec.MouthFollow * (1 - sk[1]), 1 - spec.MouthFollow * (1 - sk[2]) };
                 for (int i = 0; i < S * S; i++)
                 {
+                    if (mouth.D[i * 4 + 3] == 0) continue;
                     int r = mouth.D[i * 4], g = mouth.D[i * 4 + 1], b = mouth.D[i * 4 + 2];
                     if (Math.Min(r, Math.Min(g, b)) > 215) continue;
                     mouth.D[i * 4] = Clip(PyRound(r * mul[0])); mouth.D[i * 4 + 1] = Clip(PyRound(g * mul[1])); mouth.D[i * 4 + 2] = Clip(PyRound(b * mul[2]));
@@ -335,40 +376,47 @@ namespace Epos.Portrait
                 if (!wink) return Brow(o, v);
                 closed = o;
             }
-            var res = new Img(S, S); int[] white = eyeCol["공막"];
-            for (int i = 0; i < S * S; i++) { res.D[i * 4] = (byte)white[0]; res.D[i * 4 + 1] = (byte)white[1]; res.D[i * 4 + 2] = (byte)white[2]; res.D[i * 4 + 3] = (byte)(op[i] ? 255 : 0); }
-            double k = v.Scale * pupilScale; int dy = v.Dy, dx = 0;
-            if (pupilScale != 1)         // 작아진 눈동자는 눈 안에 보이는 자리로 옮긴다
+            int dy, dx = 0; Img res; bool[] seen;
+            string ek = spec.Eye + "|" + spec.Iris + "|" + spec.Pupil + "|" + spec.Pattern + "|" + spec.Glint + "|" + pupilScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + whiteEye + "|" + Key(spec.Skin);
+            if (ek != eyeKey)           // 흰자 · 눈동자 · 상단 그림자 · 하이라이트 — 눈동자 크기가 같은 표정끼리는 그대로
             {
-                int yt = int.MaxValue, yb = -1;
-                for (int y = 0; y < S; y++) for (int x = Half; x < S; x++) if (op[y * S + x]) { if (y < yt) yt = y; if (y > yb) yb = y; }
-                double hh = yb - yt;
-                dy = (int)(Math.Round((Math.Min(Math.Max(CY + dy, yt + hh * 0.35), yb - hh * 0.35) - CY) / 3, MidpointRounding.ToEven) * 3);
-            }
-            Img ir = Resize(Iris(false), k); var lay = new Img(S, S);
-            foreach (int cx in new[] { CX, S - CX }) OverAt(lay, ir, cx - ir.W / 2 + dx, CY - ir.H / 2 + dy);
-            var seen = new bool[S * S];
-            for (int i = 0; i < S * S; i++) { if (!op[i] || whiteEye) lay.D[i * 4 + 3] = 0; seen[i] = lay.D[i * 4 + 3] > 0; }
-            Over(res, lay);
-            {                           // 상단 그림자 — 눈 안의 틀 윗선을 따라 고정, 눈동자 위에만 드리운다
-                int[] c = eyeCol["상단그림자"]; var sh = new Img(S, S);
-                for (int x = 0; x < S; x++)
+                res = new Img(S, S); int[] white = eyeCol["공막"];
+                for (int i = 0; i < S * S; i++) { res.D[i * 4] = (byte)white[0]; res.D[i * 4 + 1] = (byte)white[1]; res.D[i * 4 + 2] = (byte)white[2]; res.D[i * 4 + 3] = (byte)(op[i] ? 255 : 0); }
+                double k = v.Scale * pupilScale; dy = v.Dy;
+                if (pupilScale != 1)         // 작아진 눈동자는 눈 안에 보이는 자리로 옮긴다
                 {
-                    int top = S; for (int y = 0; y < S; y++) if (op[y * S + x]) { top = y; break; }
-                    for (int y = top; y < Math.Min(S, top + 16); y++)
-                    {
-                        int i = y * S + x; if (!op[i] || !seen[i]) continue;
-                        sh.D[i * 4] = (byte)c[0]; sh.D[i * 4 + 1] = (byte)c[1]; sh.D[i * 4 + 2] = (byte)c[2]; sh.D[i * 4 + 3] = (byte)c[3];
-                    }
+                    int yt = int.MaxValue, yb = -1;
+                    for (int y = 0; y < S; y++) for (int x = Half; x < S; x++) if (op[y * S + x]) { if (y < yt) yt = y; if (y > yb) yb = y; }
+                    double hh = yb - yt;
+                    dy = (int)(Math.Round((Math.Min(Math.Max(CY + dy, yt + hh * 0.35), yb - hh * 0.35) - CY) / 3, MidpointRounding.ToEven) * 3);
                 }
-                Over(res, sh);
+                Img ir = Resize(Iris(false), k); var lay = new Img(S, S);
+                foreach (int cx in new[] { CX, S - CX }) OverAt(lay, ir, cx - ir.W / 2 + dx, CY - ir.H / 2 + dy);
+                seen = new bool[S * S];
+                for (int i = 0; i < S * S; i++) { if (!op[i] || whiteEye) lay.D[i * 4 + 3] = 0; seen[i] = lay.D[i * 4 + 3] > 0; }
+                Over(res, lay);
+                {                           // 상단 그림자 — 눈 안의 틀 윗선을 따라 고정, 눈동자 위에만 드리운다
+                    int[] c = eyeCol["상단그림자"]; var sh = new Img(S, S);
+                    for (int x = 0; x < S; x++)
+                    {
+                        int top = S; for (int y = 0; y < S; y++) if (op[y * S + x]) { top = y; break; }
+                        for (int y = top; y < Math.Min(S, top + 16); y++)
+                        {
+                            int i = y * S + x; if (!op[i] || !seen[i]) continue;
+                            sh.D[i * 4] = (byte)c[0]; sh.D[i * 4 + 1] = (byte)c[1]; sh.D[i * 4 + 2] = (byte)c[2]; sh.D[i * 4 + 3] = (byte)c[3];
+                        }
+                    }
+                    Over(res, sh);
+                }
+                {                           // 하이라이트는 그림자보다 위
+                    Img hi = Resize(Iris(true), k); var l2 = new Img(S, S);
+                    foreach (int cx in new[] { CX, S - CX }) OverAt(l2, hi, cx - hi.W / 2 + dx, CY - hi.H / 2 + dy);
+                    for (int i = 0; i < S * S; i++) if (!op[i] || whiteEye) l2.D[i * 4 + 3] = 0;
+                    Over(res, l2);
+                }
+                eyeImg = res; eyeSeen = seen; eyeDy = dy; eyeKey = ek;
             }
-            {                           // 하이라이트는 그림자보다 위
-                Img hi = Resize(Iris(true), k); var l2 = new Img(S, S);
-                foreach (int cx in new[] { CX, S - CX }) OverAt(l2, hi, cx - hi.W / 2 + dx, CY - hi.H / 2 + dy);
-                for (int i = 0; i < S * S; i++) if (!op[i] || whiteEye) l2.D[i * 4 + 3] = 0;
-                Over(res, l2);
-            }
+            res = eyeImg.Clone(); seen = eyeSeen; dy = eyeDy;
             if (inEyeKey != null) InEye(res, op, seen, dx, dy);
             if (pressed.HasValue) return Pressed(res, op, v);
             Lid(res, true, true, op, v.LidX, v.LidY);
@@ -578,7 +626,7 @@ namespace Epos.Portrait
         private bool[] ShadowShape(out double k)
         {
             EyeValues v = store.Eye(spec.Eye); Img br = BrowImage(v);
-            double[] t = Triangle(Alpha(Part(F("파츠-눈안-틀"))), br), t0 = Triangle(Alpha(Part("얼굴/파츠-눈안-틀")), Part("얼굴/파츠-눈썹-대칭"));
+            double[] t = Triangle(Alpha(Part(F("파츠-눈안-틀"))), br), t0 = baseTriangle ?? (baseTriangle = Triangle(Alpha(Part("얼굴/파츠-눈안-틀")), Part("얼굴/파츠-눈썹-대칭")));
             int w3 = S / 3; var small = new bool[w3 * w3];
             FillPolygon(small, w3, new[] { (int)(t[0] / 3), (int)(t[2] / 3), (int)(t[4] / 3) }, new[] { (int)(t[1] / 3), (int)(t[3] / 3), (int)(t[5] / 3) });
             var m = new bool[S * S];
@@ -638,6 +686,12 @@ namespace Epos.Portrait
         // ───────── 옷 ─────────
         private void Clothes(Img o)
         {
+            string ck = Key(spec.TeamColor) + Key(spec.ClothLine);
+            if (ck != clothKey) BuildClothes(ck);
+            Over(o, clothImg); Over(o, teamImg);
+        }
+        private void BuildClothes(string ck)
+        {
             Img cl = Part("옷/파이터/옷").Clone(); Img tm = Part("옷/파이터/팀색-틀"); int[] team = spec.TeamColor;
             if (spec.ClothLine != null)     // 옷의 검은 선 → 바로 옆 옷 색의 어두운 톤 — 팀 색 자리는 팀 색에서
             {
@@ -687,7 +741,6 @@ namespace Epos.Portrait
                         }
                 }
             }
-            Over(o, cl);
             var t = new Img(S, S);
             for (int i = 0; i < S * S; i++)
             {
@@ -696,7 +749,7 @@ namespace Epos.Portrait
                 for (int c = 0; c < 3; c++) t.D[i * 4 + c] = (byte)Math.Min(Math.Max(mean * team[c], 0), 255);
                 t.D[i * 4 + 3] = tm.D[i * 4 + 3];
             }
-            Over(o, t);
+            clothImg = cl; teamImg = t; clothKey = ck;
         }
 
         // ───────── 마지막 맞춤 ─────────
@@ -707,6 +760,9 @@ namespace Epos.Portrait
             for (int cy = 0; cy < N; cy++)
                 for (int cx = 0; cx < N; cx++)
                 {
+                    int p0 = ((1 + cy * 2) * S + 1 + cx * 2) * 4, p1 = p0 + S * 4; byte[] sd = a.D;
+                    if (sd[p0] == sd[p0 + 4] && sd[p0 + 1] == sd[p0 + 5] && sd[p0 + 2] == sd[p0 + 6] && sd[p0] == sd[p1] && sd[p0 + 1] == sd[p1 + 1] && sd[p0 + 2] == sd[p1 + 2] && sd[p0] == sd[p1 + 4] && sd[p0 + 1] == sd[p1 + 5] && sd[p0 + 2] == sd[p1 + 6])
+                    { int q = (cy * N + cx) * 4; o.D[q] = sd[p0]; o.D[q + 1] = sd[p0 + 1]; o.D[q + 2] = sd[p0 + 2]; o.D[q + 3] = 255; continue; }
                     double mr = 0, mg = 0, mb = 0;
                     for (int k = 0; k < 4; k++)
                     {
@@ -753,12 +809,14 @@ namespace Epos.Portrait
         private static Img FlipX(Img a)
         {
             var o = new Img(a.W, a.H);
-            for (int y = 0; y < a.H; y++) for (int x = 0; x < a.W; x++) Buffer.BlockCopy(a.D, (y * a.W + a.W - 1 - x) * 4, o.D, (y * a.W + x) * 4, 4);
+            byte[] d = a.D, e = o.D;
+            for (int y = 0; y < a.H; y++) for (int x = 0; x < a.W; x++) { int si = (y * a.W + a.W - 1 - x) * 4, di = (y * a.W + x) * 4; e[di] = d[si]; e[di + 1] = d[si + 1]; e[di + 2] = d[si + 2]; e[di + 3] = d[si + 3]; }
             return o;
         }
         private static void Mirror(Img a)      // 왼쪽 반 ← 오른쪽 반의 거울
         {
-            for (int y = 0; y < S; y++) for (int x = 0; x < Half; x++) Buffer.BlockCopy(a.D, (y * S + S - 1 - x) * 4, a.D, (y * S + x) * 4, 4);
+            byte[] d = a.D;
+            for (int y = 0; y < S; y++) for (int x = 0; x < Half; x++) { int si = (y * S + S - 1 - x) * 4, di = (y * S + x) * 4; d[di] = d[si]; d[di + 1] = d[si + 1]; d[di + 2] = d[si + 2]; d[di + 3] = d[si + 3]; }
         }
         private static Img Resize(Img a, double k) { return k == 1 ? a : ResizeTo(a, PyRound(a.W * k), PyRound(a.H * k)); }
         private static Img ResizeTo(Img a, int w, int h)       // 가장 가까운 점으로
@@ -776,13 +834,25 @@ namespace Epos.Portrait
             double ang = -(deg % 360.0) * Math.PI / 180, ca = Math.Round(Math.Cos(ang), 15), sa = Math.Round(Math.Sin(ang), 15);
             double m0 = ca, m1 = sa, m3 = -sa, m4 = ca;
             double m2 = m0 * (-cx - tx) + m1 * (-cy - ty) + cx, m5 = m3 * (-cx - tx) + m4 * (-cy - ty) + cy;
-            var o = new Img(a.W, a.H);
-            for (int y = 0; y < a.H; y++)
-                for (int x = 0; x < a.W; x++)
+            var o = new Img(a.W, a.H); byte[] ad = a.D, od = o.D;
+            int bx0 = a.W, bx1 = -1, by0 = a.H, by1 = -1;
+            for (int y = 0; y < a.H; y++) for (int x = 0; x < a.W; x++) if (ad[(y * a.W + x) * 4 + 3] != 0) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+            if (bx1 < 0) return o;
+            double lx = double.MaxValue, hx = double.MinValue, ly = double.MaxValue, hy = double.MinValue;
+            for (int q = 0; q < 4; q++)
+            {
+                double u = (q % 2 == 0 ? bx0 : bx1 + 1) - m2, w = (q / 2 == 0 ? by0 : by1 + 1) - m5, fx = m0 * u - m1 * w, fy = m1 * u + m0 * w;
+                if (fx < lx) lx = fx; if (fx > hx) hx = fx; if (fy < ly) ly = fy; if (fy > hy) hy = fy;
+            }
+            int dx0 = Math.Max(0, (int)Math.Floor(lx) - 3), dx1 = Math.Min(a.W - 1, (int)Math.Ceiling(hx) + 3), dy0 = Math.Max(0, (int)Math.Floor(ly) - 3), dy1 = Math.Min(a.H - 1, (int)Math.Ceiling(hy) + 3);
+            for (int y = dy0; y <= dy1; y++)
+                for (int x = dx0; x <= dx1; x++)
                 {
                     double xin = m0 * (x + 0.5) + m1 * (y + 0.5) + m2, yin = m3 * (x + 0.5) + m4 * (y + 0.5) + m5;
                     if (xin < 0 || yin < 0) continue; int sx = (int)xin, sy = (int)yin; if (sx >= a.W || sy >= a.H) continue;
-                    Buffer.BlockCopy(a.D, (sy * a.W + sx) * 4, o.D, (y * a.W + x) * 4, 4);
+                    int si = (sy * a.W + sx) * 4, di = (y * a.W + x) * 4;
+                    if (ad[si + 3] == 0) continue;
+                    od[di] = ad[si]; od[di + 1] = ad[si + 1]; od[di + 2] = ad[si + 2]; od[di + 3] = ad[si + 3];
                 }
             return o;
         }
