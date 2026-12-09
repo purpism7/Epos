@@ -17,6 +17,12 @@ namespace Epos.Portrait.EditorTools
         [MenuItem("Epos/초상화/시험 장면 다시 만들기")]
         public static void BuildSceneMenu() { Build(); }
 
+        [MenuItem("Epos/초상화/3대3 전투 장면 열기")]
+        public static void OpenBattleScene() { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene("Assets/1_Scenes/Battle3v3Scene.unity"); }
+
+        [MenuItem("Epos/초상화/초상화 시험 장면 열기")]
+        public static void OpenTestScene() { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene("Assets/Portrait/Scenes/PortraitTest.unity"); }
+
         public static void BuildScene()
         {
             try { Build(); EditorApplication.Exit(0); }

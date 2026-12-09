@@ -91,5 +91,42 @@ namespace Epos.Portrait.Tests
             Assert.Throws<System.ArgumentException>(() => Make("가", "기쁨1", s => s.Mouth = "도톰한입"));
             Assert.DoesNotThrow(() => Make("가", null, s => s.Mouth = "도톰한입"));
         }
+
+        [Test]
+        public void 층을_얹어_두어도_새로_얹은_것과_같다()
+        {
+            PortraitComposer kept = Composer();          // 같은 얹는 이로 인물 · 표정을 오가며(얹어 둔 층을 다시 씀)
+            foreach (string preset in new[] { "가", "다", "가", "라" })
+                foreach (string expression in new[] { "기쁨1", "화남7", null, "그밖6", "덧3" })
+                {
+                    PortraitSpec a = PortraitPresets.Make(preset); a.Expression = expression;
+                    Assert.AreEqual(Print(Make(preset, expression)), Print(kept.Compose(a)), preset + " " + expression);
+                }
+        }
+
+        [Test]
+        public void 전투_화면의_여섯_유닛은_표정_다섯이_모두_얹히고_서로_다르다()
+        {
+            PortraitComposer composer = Composer(); var seen = new System.Collections.Generic.HashSet<ulong>();
+            foreach (var team in new[] { Battles.Simulation.BattleTeam.Ally, Battles.Simulation.BattleTeam.Enemy })
+                for (int i = 0; i < 6; i++)
+                    foreach (string expression in new[] { null, "화남3", "슬픔3", "슬픔4", "기쁨4" })
+                    {
+                        PortraitSpec spec = PortraitBattleHud.SpecFor(i, team); spec.Expression = expression;
+                        Assert.IsTrue(seen.Add(Print(composer.Compose(spec))), team + " " + i + " " + expression);
+                    }
+        }
+
+        [Test]
+        public void 반으로_줄이면_줄이_뒤집히고_평균이_된다()
+        {
+            var img = new Img(4, 4);
+            for (int i = 0; i < 16; i++) { img.D[i * 4] = (byte)(i < 8 ? 10 : 200); img.D[i * 4 + 3] = 255; }
+            img.D[0] = 30;                                  // 맨 위 왼쪽 칸만 다르게: (30 + 10 + 10 + 10 + 2) / 4 = 15
+            byte[] half = PortraitBattleHud.Halve(img);
+            Assert.AreEqual(2 * 2 * 4, half.Length);
+            Assert.AreEqual(200, half[0]);                  // 아래 줄이 먼저
+            Assert.AreEqual(15, half[2 * 4]); Assert.AreEqual(10, half[3 * 4]);
+        }
     }
 }
