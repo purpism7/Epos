@@ -27,7 +27,9 @@ namespace Epos.SdUnit.Tests
             SdSizes s = Sizes("body");
             Assert.That(SdRig.HeadToBody(s), Is.InRange(2.0f, 3.5f));
             Assert.That(s.BodyH + s.HeadH - SdRig.NeckOverlap, Is.InRange(14, 16));
-            Assert.LessOrEqual(s.HeadW, 16); Assert.Less(s.BodyW, s.HeadW);   // 몸은 머리보다 좁다
+            Assert.LessOrEqual(s.HeadW, 20);   // 묶은 머리가 오른쪽으로 삐져나올 수 있다
+            Assert.Greater(s.SwordH, s.BodyH * 2);   // 🔵 제제 12-09: 클래스가 읽히게 무기는 크게
+            Assert.Less(s.BodyW, s.HeadW);   // 몸은 머리보다 좁다
         }
 
         [Test]

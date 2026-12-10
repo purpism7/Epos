@@ -33,9 +33,11 @@ namespace Epos.SdUnit
         // 머리 그림의 아랫부분(늘어진 머리칼 · 턱 선)이 몸 윗줄과 겹치는 칸 수 ⚑
         public const int NeckOverlap = 0;
         // 손이 몸 옆에서 떨어진 칸 수와, 머리가 클 때 손이 얼굴을 가리지 않게 하는 가장 가까운 거리 ⚑
-        public const int HandGap = 3, HandMinX = 8;
+        public const int HandGap = 3, HandMinX = 11;   // ⚑ 12-09 넷째: 무기를 키워 손을 더 바깥으로(8 → 11)
         // 몸 그림의 가운데가 머리 그림의 가운데에서 옆으로 어긋난 칸 수(그림에 딸린 값) ⚑
         public const int BodyDx = -1;
+        // ⚑ 머리 그림의 왼쪽 끝에서 몸 가운데까지의 칸 수 — 묶은 머리가 오른쪽으로 길어져도 얼굴 자리가 밀리지 않게 고정한다(제제 12-09 «헤어 파츠를 키운다»).
+        public const int HeadLeft = 8;
         // 검을 쥐는 자리(검 그림의 아래에서 몇 칸) · 방패 가운데가 손보다 올라간 칸 수 ⚑
         public const int SwordGrip = 2, ShieldLift = 1;
         // 숨쉬기 한 바퀴 = 8박 · 한 박의 길이(초) ⚑
@@ -49,7 +51,7 @@ namespace Epos.SdUnit
             int handX = Math.Max(s.BodyW / 2 + HandGap, HandMinX);
             int handY = s.BodyH / 2 - pose.HandDown;
             places[(int)SdPart.Body] = new SdPlace(-s.BodyW / 2 + BodyDx, 0, s.BodyW, s.BodyH, 0);
-            places[(int)SdPart.Head] = new SdPlace(-s.HeadW / 2, s.BodyH - NeckOverlap - pose.HeadDown, s.HeadW, s.HeadH, 1);
+            places[(int)SdPart.Head] = new SdPlace(-HeadLeft, s.BodyH - NeckOverlap - pose.HeadDown, s.HeadW, s.HeadH, 1);
             places[(int)SdPart.Sword] = new SdPlace(-handX + BodyDx - s.SwordW / 2, handY - SwordGrip, s.SwordW, s.SwordH, 2);
             places[(int)SdPart.RightHand] = new SdPlace(-handX + BodyDx - s.HandW / 2, handY - s.HandH / 2, s.HandW, s.HandH, 3);
             places[(int)SdPart.LeftHand] = new SdPlace(handX + BodyDx - s.HandW / 2, handY - s.HandH / 2, s.HandW, s.HandH, 4);
