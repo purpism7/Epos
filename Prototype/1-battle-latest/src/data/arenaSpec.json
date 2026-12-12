@@ -1,0 +1,460 @@
+{
+  "_source": {
+    "이 파일 (명세 맞춤 덮개 — 2026-11-16 밤샘 시험판)": "arena.json → arenaBonds.json(시연 덮개) 위에 한 번 더 덮는다(src/game/arenaRules.ts ARENA_SPEC · arenaSpecRules). 화면(arenaApp)만 기본으로 덮고 주소 ?spec=0 = 덮개 없이(옛 시연 판). 옛 Node 시험·골든·밸런스 도구는 이 덮개를 모른다(옛 골든 불변). 덮은 판의 골든 = tests/fixtures/golden-spec.json(tests/arenaSpec.test.ts). 정본(읽기만): 판단 6단계 명세 · 호응·연계 판정 명세 · 능력치 7층 5절 · 클래스 한 장 4절 · 밸런스 기준 2-9 · 아트전달 캐릭터 3종(Epos/Docs). 값은 전부 ⚑(시험값) — 참고 자료 수치를 쓰지 않았다.",
+    "arena.retreat.baseHp 0.15": "🔵 제제 답 2026-11-12 ⑧-3 가 «누구나 아주 낮은 체력에서 잠깐 물러서고 ‹후퇴 거부›만 버틴다» · 15% 는 ⚑(판단 명세 2-6 · ④ baseHp). 옛 0 = 위험 회피만 물러섬.",
+    "arena.missions": "🔵 제제 답 ⑧-2 가 «임무 구역을 벗어나지 않는다»(판단 명세 2-3 · 2-5). 키 = 팀 전술 화면(arenaTactics.json missions)의 임무 이름을 빌림. 값 ⚑: lineGuard(라인 가드) = 배치 자리 둘레 3.0 · 구역 밖 추격 없음 / marksman(사수) = 배치 자리 둘레 2.0 + 사거리 · 추격 없음 / guardians(수호대) · vanguard(선봉장) · assault(돌격대) = 구역 없음(전장 전체 — 보호 우선은 약한 아군을 따라다니므로 배치 자리 구역을 걸지 않음). wAdd 없음(임무의 표적 우선순위는 미정 — 명세 «값은 미정»). ⚠ 2차(2026-11-16): 팀 전술 화면의 임무 12개가 모두 전투에 들어가게 나머지 7개를 더함(⚑ — 화면 한 줄 설명에서 읽음): 척후·별동대·척후대 = 구역 없음(돌아 들어가거나 견제 — 쫓아감) · 엄호대·사격 조율관·지원 = 배치 자리 둘레 4.0 + 추격 없음(뒤에서 거리를 둠) · 후위 요격 = 둘레 3.0 + 추격 없음(«뒷줄까지 온 적만»). 임무의 표적 우선순위(wAdd)는 여전히 미정(아침 결정 목록).",
+    "arena.affinity": "🔵 원칙(제제 2026-11-16 — 클래스 한 장 §4 · 밸런스 기준 2-9): 보병 > 궁병 > 창병 > 보병 · 세 변 같은 세기 · 교전권 안에서만 판단에 기여 · 위·아래 한계. ⚑ 출발값 우위 0.65 · 열위 0.35 · 중립 0.5 = «표적을 고르는 판단의 세기»(피해 배율 아님 — 피해식은 손대지 않음). ⚑ 교전권 = 맞붙음(근접 사거리 긴 쪽 + 두 반경 + 0.1) · 원거리 기사는 내 사거리 안. 가중치 w 0.6 ⚑(기본 거리 1.0 보다 작게 — «한 축이 판단을 지배하지 않게»). ⚠ 2026-11-16 밤 실측: w 0.6 → 1.0 — 0.6 이면 상성 켬/끔의 표적 선택 차이가 거의 없었다(기본 편성 시드 1~30 · 교전권 안 병종 섞인 후보에서 유리 병종 고른 비율 창→보 32/111 대 30/116). 1.0(= 기본 거리 축과 같은 크기 — 그 위로는 «한 축이 지배») · 1.5 면 궁→창 18/18 로 거의 늘 고름. 표 = 02_시스템설계/밸런스-시험-2026-11-16.md.",
+    "arena.teams": "아군 3 = 아트전달 캐릭터 3종(2026-11-12 — 클래스·무기 🔵 · 성향 ⚑ 제안 그대로): 포치(랜서·장창 · 보호 우선 · 수호대) · 라디아 애버하트(파이터·빅 쉴드+롱소드 · 라인 고수 · 라인 가드) · 노르테(아처·장궁 · 후방 유지 · 사수). 적 3 = 성향이 서로 다르고 아군과도 다른 3명 ⚑: 적 기사 A(파이터 · 결투 선호 · 선봉장) · 적 기사 B(랜서 · 전방 돌파 · 돌격대) · 적 기사 C(아처 · 위험 회피 · 사수). 같은 병종 셋씩이라 상성 고리 세 변이 모두 생긴다.",
+    "unitTypes (6명 능력치 ⚑)": "능력치 7층 5절 «필수» 묶음만: 1층 체력(hp)·물리 공격(atk)·이동력(speed)·행동 속도(atkIntervalSec — 작을수록 빠름)는 v0 칸 그대로 쓴다 · 마법 공격·물리/마법 방어(stats.mAtk·pDef·mDef)는 v0 피해식에 항이 없어 값만 채움(식을 새로 만들지 않음) · 2층 판단력(stats.judgment 1~20 🔵 눈금)은 액티브 아낌 식이 읽는다. 근거 = 클래스 성격 한 줄(02_시스템설계/능력치-6명분-가데이터-2026-11-16.md 표). 무기 동작·궁극기는 v0 것을 빌림: 파이터 = 검·방패 동작 + 내려찍기(smash) · 랜서 = 창 동작 + 관통 돌진(lanceCharge) · 아처 = 화살(rules.json archer 의 projectile 그대로) + 새 궁극기 화살비(arrowRain — 범위 타격, 내려찍기 틀 재사용). · 방어술 guardArt(2026-11-30 · 항목 정의 3-52 🔵 제제 «라디아 15 · 포치 10 · 노르테 8» · 막기 문턱 12 뒤): 라디아만 막고 패링 · 포치 · 노르테는 안 막음. 적 기사 A(검 · 방패) 15 ⚑(팀장 기울기 — 라디아와 맞대기 · 적 창 · 궁수는 10 그대로 = 안 막음). 다른 능력치 그대로 · 방어술은 막기 규칙(rules.block)이 있는 판에서만 쓰임(명세 판 기본 · 골든엔 막기 없음).",
+    "deputySkillsAdd (게임 층이 rules.deputy.skills 끝에 덧붙임)": "arrowRain(화살비) ⚑ = 범위 타격 · 반경 1.8 · 피해 24 · 체간 18 · 밀침 1.0 — 내려찍기(30/30/3.4)보다 약하고 넓게(멀리서 쏨). 궁극기 분류 = 타격형(호응 = 따라 찍기).",
+    "arena.combo": "simul true = 호응 명세 «어긋난 곳» 6(같은 틱 동시 — 따라 찍기 표적을 A 타격 전에 모음) · 7(범위 표적 id 오름차순)을 명세대로. 짝(bonds) = 인물 키(어긋난 곳 1 — 인물마다 종류가 하나라 인물 = 종류): 라디아 × 포치 · 포치 × 노르테 · 라디아 × 노르테 모두 켜짐 · 범용(특화 짝 없음 — 이 인물들의 특화 짝·이름은 제제 몫 → 아침 결정 목록). 라디아 × 노르테 near 4.5 ⚑(노르테는 뒤에 선다 — v0 검×마법 4.0 과 같은 까닭). 상한 2 · 적은 호응 안 함 · 물러섬·준비 중에도 호응 = v0 그대로(🔵 2026-11-16).",
+    "arena.skill": "judgeReserve true = 판단 명세 4-3·4-4 아낌 식(판단력/20 🔵 눈금). reserveK 1.0 · activeValue 30 ⚑(명세 ④). enemy true ⚑ = 적도 액티브를 쓴다 — 판단 명세는 모든 기사에 같은 판단을 적는다(적만 빼는 것은 호응뿐 🔵 «적은 호응하지 않는다»). 이름은 arenaText.json skills.",
+    "arena.judgeSpec": "판단 명세 ④ · ⑥ 의 «새 값» 그대로(⚑ — 손 계산 시험을 세우려는 임시값, 밸런스 정답 아님): 점수 눈금 100 · 액티브 30 · 궁극기 60 · 후퇴 100 · 종류 동점 순서 retreat > ult > active > attack > chase > stay · chase 성향 가산 +25(전방 돌파 늘 · 추격 집착은 표적이 물러서는 중일 때). 아레나 시뮬은 이 칸을 읽지 않는다(순수 명세 구현 src/sim/judge.ts 만 — v0 엔 chase 후보·점수 눈금이 없다)."
+  },
+  "deputySkillsAdd": [
+    {
+      "id": "arrowRain",
+      "name": "화살비",
+      "cost": 50,
+      "radius": 1.8,
+      "dmg": 24,
+      "postureDmg": 18,
+      "knockback": 1.0,
+      "windupSec": 0.4,
+      "chargeSec": 2.0,
+      "commandRange": 8,
+      "range": 8,
+      "airborneSec": 0.4,
+      "airborneMaxMass": 2,
+      "desc": "궁수가 표적 둘레에 화살을 퍼붓는다"
+    }
+  ],
+  "arena": {
+    "teamSize": 3,
+    "retreat": {
+      "baseHp": 0.15
+    },
+    "missions": {
+      "vanguard": {
+        "leash": null,
+        "chase": true
+      },
+      "assault": {
+        "leash": null,
+        "chase": true
+      },
+      "lineGuard": {
+        "leash": 3.0,
+        "chase": false
+      },
+      "guardians": {
+        "leash": null,
+        "chase": true
+      },
+      "marksman": {
+        "leash": 4.0,
+        "chase": false
+      },
+      "scout": {
+        "leash": null,
+        "chase": true
+      },
+      "detached": {
+        "leash": null,
+        "chase": true
+      },
+      "scoutParty": {
+        "leash": null,
+        "chase": true
+      },
+      "coverParty": {
+        "leash": 4.0,
+        "chase": false
+      },
+      "fireCoordinator": {
+        "leash": 4.0,
+        "chase": false
+      },
+      "support": {
+        "leash": 4.0,
+        "chase": false
+      },
+      "rearIntercept": {
+        "leash": 3.0,
+        "chase": false
+      }
+    },
+    "affinity": {
+      "enabled": true,
+      "w": 1.0,
+      "adv": 0.65,
+      "dis": 0.35,
+      "neutral": 0.5,
+      "beats": {
+        "infantry": "archer",
+        "archer": "lancer",
+        "lancer": "infantry"
+      }
+    },
+    "teams": [
+      [
+        {
+          "type": "pochi",
+          "name": "포치",
+          "disp": "protect",
+          "row": "front",
+          "mission": "guardians"
+        },
+        {
+          "type": "radia",
+          "name": "라디아",
+          "disp": "holdLine",
+          "row": "front",
+          "mission": "lineGuard"
+        },
+        {
+          "type": "norte",
+          "name": "노르테",
+          "disp": "rearguard",
+          "row": "back",
+          "mission": "marksman"
+        }
+      ],
+      [
+        {
+          "type": "foeFighter",
+          "name": "적 기사 A",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard"
+        },
+        {
+          "type": "foeLancer",
+          "name": "적 기사 B",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 기사 C",
+          "disp": "evasive",
+          "row": "back"
+        }
+      ]
+    ],
+    "combo": {
+      "simul": true,
+      "ultKinds": {
+        "smash": "strike",
+        "lanceCharge": "strike",
+        "barrier": "protect",
+        "arrowRain": "strike"
+      },
+      "bonds": [
+        {
+          "a": "radia",
+          "b": "pochi",
+          "on": true
+        },
+        {
+          "a": "pochi",
+          "b": "norte",
+          "on": true
+        },
+        {
+          "a": "radia",
+          "b": "norte",
+          "on": true,
+          "near": 4.5
+        }
+      ]
+    },
+    "skill": {
+      "judgeReserve": true,
+      "reserveK": 1.0,
+      "activeValue": 30,
+      "enemy": true,
+      "defs": {
+        "pochi": {
+          "id": "pierce",
+          "cooldownSec": 6,
+          "range": 2.4,
+          "dmg": 14,
+          "postureDmg": 6,
+          "knockback": 0.6
+        },
+        "radia": {
+          "id": "shieldBash",
+          "cooldownSec": 6,
+          "range": 1.9,
+          "dmg": 8,
+          "postureDmg": 14,
+          "knockback": 1.2
+        },
+        "norte": {
+          "id": "aimedShot",
+          "cooldownSec": 7,
+          "range": 5.5,
+          "dmg": 12,
+          "postureDmg": 4,
+          "knockback": 0
+        },
+        "foeFighter": {
+          "id": "shieldBash",
+          "cooldownSec": 6,
+          "range": 1.9,
+          "dmg": 8,
+          "postureDmg": 14,
+          "knockback": 1.2
+        },
+        "foeLancer": {
+          "id": "pierce",
+          "cooldownSec": 6,
+          "range": 2.4,
+          "dmg": 14,
+          "postureDmg": 6,
+          "knockback": 0.6
+        },
+        "foeArcher": {
+          "id": "aimedShot",
+          "cooldownSec": 7,
+          "range": 5.5,
+          "dmg": 12,
+          "postureDmg": 4,
+          "knockback": 0
+        }
+      }
+    },
+    "judgeSpec": {
+      "scale": 100,
+      "activeValue": 30,
+      "ultValue": 60,
+      "retreatScore": 100,
+      "kindOrder": [
+        "retreat",
+        "ult",
+        "active",
+        "attack",
+        "chase",
+        "stay"
+      ],
+      "trait": {
+        "breakthrough": {
+          "chase": 25
+        },
+        "pursuit": {
+          "chaseFleeing": 25
+        }
+      }
+    }
+  },
+  "unitTypes": {
+    "pochi": {
+      "role": "knight",
+      "branch": "lancer",
+      "stats": {
+        "judgment": 8,
+        "mAtk": 4,
+        "pDef": 8,
+        "mDef": 8,
+        "guardArt": 10
+      },
+      "hp": 300,
+      "posture": 55,
+      "atk": 14,
+      "postureDmg": 10,
+      "atkIntervalSec": 1.2,
+      "atkWindupSec": 0.3,
+      "range": 1.4,
+      "speed": 2.0,
+      "radius": 0.4,
+      "mass": 3,
+      "aggroRange": 6,
+      "shape": "knight",
+      "size": [
+        0.85,
+        1.05
+      ],
+      "showBars": true,
+      "knockback": 1.0,
+      "weapon": "enemyLance",
+      "cls": "lance",
+      "enemyUlt": "lanceCharge"
+    },
+    "radia": {
+      "role": "knight",
+      "branch": "infantry",
+      "stats": {
+        "judgment": 16,
+        "mAtk": 4,
+        "pDef": 16,
+        "mDef": 10,
+        "guardArt": 15
+      },
+      "hp": 380,
+      "posture": 70,
+      "atk": 13,
+      "postureDmg": 10,
+      "atkIntervalSec": 1.3,
+      "atkWindupSec": 0.35,
+      "range": 0.9,
+      "speed": 1.6,
+      "radius": 0.45,
+      "mass": 5,
+      "aggroRange": 6,
+      "shape": "knight",
+      "size": [
+        1.0,
+        1.25
+      ],
+      "showBars": true,
+      "knockback": 1.5,
+      "weapon": "enemySwordShield",
+      "cls": "swordShield",
+      "enemyUlt": "smash"
+    },
+    "norte": {
+      "role": "knight",
+      "branch": "archer",
+      "stats": {
+        "judgment": 12,
+        "mAtk": 6,
+        "pDef": 6,
+        "mDef": 10,
+        "guardArt": 8
+      },
+      "hp": 240,
+      "posture": 50,
+      "atk": 12,
+      "postureDmg": 4,
+      "atkIntervalSec": 1.6,
+      "atkWindupSec": 0.5,
+      "range": 5.0,
+      "speed": 2.0,
+      "radius": 0.4,
+      "mass": 3,
+      "aggroRange": 7,
+      "shape": "archer",
+      "size": [
+        0.9,
+        1.2
+      ],
+      "showBars": true,
+      "knockback": 0.3,
+      "cls": "archer",
+      "enemyUlt": "arrowRain",
+      "projectile": {
+        "directSpeed": 16,
+        "lobSpeed": 3.5,
+        "hitRadius": 0.2,
+        "scatterDirect": 0.15,
+        "scatterLob": 1.5,
+        "blockWidth": 0.5,
+        "areaRadius": 2.0
+      }
+    },
+    "foeFighter": {
+      "role": "knight",
+      "branch": "infantry",
+      "stats": {
+        "judgment": 10,
+        "mAtk": 4,
+        "pDef": 14,
+        "mDef": 8,
+        "guardArt": 15
+      },
+      "hp": 360,
+      "posture": 65,
+      "atk": 14,
+      "postureDmg": 10,
+      "atkIntervalSec": 1.25,
+      "atkWindupSec": 0.35,
+      "range": 0.9,
+      "speed": 1.7,
+      "radius": 0.45,
+      "mass": 4,
+      "aggroRange": 6,
+      "shape": "knight",
+      "size": [
+        1.0,
+        1.25
+      ],
+      "showBars": true,
+      "knockback": 1.5,
+      "weapon": "enemySwordShield",
+      "cls": "swordShield",
+      "enemyUlt": "smash"
+    },
+    "foeLancer": {
+      "role": "knight",
+      "branch": "lancer",
+      "stats": {
+        "judgment": 10,
+        "mAtk": 4,
+        "pDef": 10,
+        "mDef": 8
+      },
+      "hp": 310,
+      "posture": 60,
+      "atk": 14,
+      "postureDmg": 10,
+      "atkIntervalSec": 1.2,
+      "atkWindupSec": 0.3,
+      "range": 1.4,
+      "speed": 1.9,
+      "radius": 0.45,
+      "mass": 4,
+      "aggroRange": 6,
+      "shape": "knight",
+      "size": [
+        1.0,
+        1.25
+      ],
+      "showBars": true,
+      "knockback": 1.0,
+      "weapon": "enemyLance",
+      "cls": "lance",
+      "enemyUlt": "lanceCharge"
+    },
+    "foeArcher": {
+      "role": "knight",
+      "branch": "archer",
+      "stats": {
+        "judgment": 10,
+        "mAtk": 6,
+        "pDef": 6,
+        "mDef": 10
+      },
+      "hp": 240,
+      "posture": 50,
+      "atk": 12,
+      "postureDmg": 4,
+      "atkIntervalSec": 1.6,
+      "atkWindupSec": 0.5,
+      "range": 5.0,
+      "speed": 2.0,
+      "radius": 0.4,
+      "mass": 3,
+      "aggroRange": 7,
+      "shape": "archer",
+      "size": [
+        0.9,
+        1.2
+      ],
+      "showBars": true,
+      "knockback": 0.3,
+      "cls": "archer",
+      "enemyUlt": "arrowRain",
+      "projectile": {
+        "directSpeed": 16,
+        "lobSpeed": 3.5,
+        "hitRadius": 0.2,
+        "scatterDirect": 0.15,
+        "scatterLob": 1.5,
+        "blockWidth": 0.5,
+        "areaRadius": 2.0
+      }
+    }
+  }
+}

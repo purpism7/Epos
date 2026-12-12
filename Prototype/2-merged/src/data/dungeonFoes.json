@@ -1,0 +1,637 @@
+{
+  "_source": [
+    "추측판 2단계(2026-11-16 밤 — 제제 «여러 판을 하면서 플레이할 만한 게임으로») — 전부 ⚑. 던전 칸마다 «어떤 무리가 나오나»를 판(던전 한 바퀴) 번호와 칸 번호로 고른다(같은 판 번호 = 같은 무리 — 결정론).",
+    "무리마다 «세팅으로 풀 거리»가 다르게: 몰려오는 무리(앞에서 막기) · 뒤를 노리는 무리(뒷줄 지키기) · 쏘는 무리(먼저 다가가 끊기) · 큰 놈(모아 치기) · 적 기사(성향이 판마다 다름). 수치는 도구 tools/dungeonTune.ts 로 재서 잡은 임시값.",
+    "잡몹 궁수·큰 놈 = 있던 종류(적 아처·잡몹)의 사본에 체력·공격만 바꾼 것(types.from). 스테이지가 오르면 무리에 하나씩 더한다(stageExtra — 최대 2). 긴장을 위해 어렵게 하는 것이 아니라 «세팅을 다시 볼 까닭»으로.",
+    "[전투] 다듬기 2차(2026-11-16 — 검수 «스테이지 1은 무엇을 골라도 이긴다 · 공격형이 늘 답 · 한 판 11~19초») ⚑: 무리를 다시 짰다(재는 도구 tools/dungeonMatrix.ts — 세팅 6 × 시드). 졸개(mobGrunt) · 약탈꾼/추격꾼(mobRaider) · 방패병(mobShield) · 큰 놈(mobBrute 260 · 정예·보스 곁은 mobOgre 150) = 전부 있던 잡몹의 사본에 체력·공격·빠르기만 바꾼 것. 틀마다 «으뜸 방침»이 다르게: 몰려오는 무리·큰 놈 둘·쫓는 무리 = 공격형 · 뒤를 노리는 무리·쏘는 무리·궁수 떼·방패 뒤 궁수 = 방어형 · 방패 벽·보스와 방패 벽 = 유연형(시드에 따라 흔들린다 — 표는 02_시스템설계/전투-다듬기-보고). 연습 칸은 옛 그대로(지지 않는다). 스테이지 덧붙임 = 뒷줄 잡몹 하나까지(max 1 — 앞줄 옆에 하나만 더해도 공격형이 다시 늘 답이 됐다)."
+  ],
+  "types": {
+    "mobArcher": {
+      "from": "foeArcher",
+      "hp": 90,
+      "atk": 9,
+      "noUlt": true,
+      "monster": "mob",
+      "size": [
+        0.7,
+        0.85
+      ]
+    },
+    "mobBrute": {
+      "from": "mob",
+      "hp": 260,
+      "atk": 15,
+      "speed": 1.6,
+      "radius": 0.42,
+      "mass": 3,
+      "size": [
+        1.0,
+        1.15
+      ],
+      "posture": 60
+    },
+    "mobGrunt": {
+      "from": "mob",
+      "hp": 120,
+      "atk": 7
+    },
+    "mobRaider": {
+      "from": "mob",
+      "hp": 85,
+      "atk": 12,
+      "speed": 3.0
+    },
+    "mobShield": {
+      "from": "mob",
+      "hp": 300,
+      "atk": 8,
+      "speed": 1.5,
+      "mass": 4,
+      "radius": 0.42,
+      "size": [
+        0.95,
+        1.05
+      ],
+      "posture": 80
+    },
+    "mobOgre": {
+      "from": "mob",
+      "hp": 150,
+      "atk": 11,
+      "speed": 1.7,
+      "radius": 0.42,
+      "mass": 3,
+      "size": [
+        1.0,
+        1.15
+      ],
+      "posture": 60
+    }
+  },
+  "eliteDisps": [
+    "duel",
+    "breakthrough",
+    "pursuit",
+    "evasive",
+    "aoe",
+    "holdLine"
+  ],
+  "stageExtra": {
+    "max": 1,
+    "foe": {
+      "type": "mob",
+      "name": "잡몹",
+      "disp": "noRetreat",
+      "row": "back"
+    }
+  },
+  "templates": {
+    "practice": [
+      {
+        "key": "few",
+        "name": "흩어진 잡몹",
+        "tip": "연습 — 지지 않는다",
+        "foes": [
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            -2
+          ],
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            0
+          ],
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            2
+          ]
+        ]
+      }
+    ],
+    "battle": [
+      {
+        "key": "swarm",
+        "name": "몰려오는 무리",
+        "tip": "앞에서 먼저 치면 쉽다",
+        "foes": [
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            -3
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            -1
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            1
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            3
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "back",
+            0
+          ]
+        ]
+      },
+      {
+        "key": "raiders",
+        "name": "뒤를 노리는 무리",
+        "tip": "뒷줄을 지켜야 한다",
+        "foes": [
+          [
+            "mobRaider",
+            "약탈꾼",
+            "breakthrough",
+            "front",
+            -4
+          ],
+          [
+            "mobRaider",
+            "약탈꾼",
+            "breakthrough",
+            "front",
+            -2
+          ],
+          [
+            "mobRaider",
+            "약탈꾼",
+            "breakthrough",
+            "front",
+            2
+          ],
+          [
+            "mobRaider",
+            "약탈꾼",
+            "breakthrough",
+            "front",
+            4
+          ],
+          [
+            "mobBrute",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            0
+          ]
+        ]
+      },
+      {
+        "key": "shooters",
+        "name": "쏘는 무리",
+        "tip": "흩어지지 말고 버티자",
+        "foes": [
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            -3
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            -1
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            1
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            3
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            0
+          ]
+        ]
+      },
+      {
+        "key": "wall",
+        "name": "방패 벽",
+        "tip": "서두르지도 웅크리지도 말자",
+        "foes": [
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            -2
+          ],
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            0
+          ],
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            2
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            0
+          ]
+        ]
+      },
+      {
+        "key": "brutes",
+        "name": "큰 놈 둘",
+        "tip": "한 놈씩 모아 치자",
+        "foes": [
+          [
+            "mobBrute",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            -1.5
+          ],
+          [
+            "mobBrute",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            1.5
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            0
+          ]
+        ]
+      },
+      {
+        "key": "pack",
+        "name": "쫓는 무리",
+        "tip": "뒷줄이 혼자 떨어지면 물린다",
+        "foes": [
+          [
+            "mobRaider",
+            "추격꾼",
+            "pursuit",
+            "front",
+            -3
+          ],
+          [
+            "mobRaider",
+            "추격꾼",
+            "pursuit",
+            "front",
+            -1
+          ],
+          [
+            "mobRaider",
+            "추격꾼",
+            "pursuit",
+            "front",
+            1
+          ],
+          [
+            "mobRaider",
+            "추격꾼",
+            "pursuit",
+            "front",
+            3
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            0
+          ]
+        ]
+      },
+      {
+        "key": "volley",
+        "name": "궁수 떼",
+        "tip": "웅크려 버티며 다가가자",
+        "foes": [
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            -4
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            -2
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            0
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            2
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            4
+          ]
+        ]
+      }
+    ],
+    "elite": [
+      {
+        "key": "knights",
+        "name": "떠돌이 기사 둘",
+        "tip": "성향을 보고 맞서자",
+        "foes": [
+          [
+            "foeFighter",
+            "떠돌이 검사",
+            "@0",
+            "front",
+            -1.2
+          ],
+          [
+            "foeLancer",
+            "떠돌이 창수",
+            "@1",
+            "front",
+            1.2
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            3
+          ]
+        ]
+      },
+      {
+        "key": "hunter",
+        "name": "사냥꾼과 큰 놈",
+        "tip": "궁수를 먼저",
+        "foes": [
+          [
+            "foeArcher",
+            "떠돌이 궁수",
+            "@0",
+            "back",
+            0
+          ],
+          [
+            "mobOgre",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            -1.2
+          ],
+          [
+            "mobOgre",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            1.2
+          ]
+        ]
+      },
+      {
+        "key": "bulwark",
+        "name": "방패 뒤 궁수",
+        "tip": "무리하게 파고들지 말자",
+        "foes": [
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            -2
+          ],
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            0
+          ],
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            2
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            -2
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            2
+          ]
+        ]
+      }
+    ],
+    "boss": [
+      {
+        "key": "bossSwarm",
+        "name": "보스와 무리",
+        "tip": "",
+        "foes": [
+          [
+            "boss",
+            "보스",
+            "noRetreat",
+            "back",
+            0
+          ],
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            -3
+          ],
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            -1
+          ],
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            1
+          ],
+          [
+            "mob",
+            "잡몹",
+            "noRetreat",
+            "front",
+            3
+          ]
+        ]
+      },
+      {
+        "key": "bossGuard",
+        "name": "보스와 호위",
+        "tip": "",
+        "foes": [
+          [
+            "boss",
+            "보스",
+            "noRetreat",
+            "back",
+            0
+          ],
+          [
+            "mobOgre",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            -1.5
+          ],
+          [
+            "mobOgre",
+            "큰 놈",
+            "noRetreat",
+            "front",
+            1.5
+          ]
+        ]
+      },
+      {
+        "key": "bossArchers",
+        "name": "보스와 궁수",
+        "tip": "",
+        "foes": [
+          [
+            "boss",
+            "보스",
+            "noRetreat",
+            "front",
+            0
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            -2.5
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            2.5
+          ],
+          [
+            "mobGrunt",
+            "졸개",
+            "noRetreat",
+            "front",
+            2
+          ]
+        ]
+      },
+      {
+        "key": "bossWall",
+        "name": "보스와 방패 벽",
+        "tip": "",
+        "foes": [
+          [
+            "boss",
+            "보스",
+            "noRetreat",
+            "front",
+            0
+          ],
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            -2
+          ],
+          [
+            "mobShield",
+            "방패병",
+            "protect",
+            "front",
+            2
+          ],
+          [
+            "mobArcher",
+            "잡몹 궁수",
+            "rearguard",
+            "back",
+            0
+          ]
+        ]
+      }
+    ]
+  }
+}

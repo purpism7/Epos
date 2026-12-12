@@ -1,0 +1,20 @@
+PAL={'k':'#141019','h':'#f0cf78','H':'#b98a3a','s':'#f0c098','a':'#e6ecf2','m':'#a9b4c2','d':'#6b7688',
+     'b':'#4a7af0','B':'#2a4cc0','N':'#182c78','w':'#f4f7fa','p':'#33448c','.':None}
+ROWS=[
+".w....kkkkk.....",
+".kwk.khhhhhk....".replace(".kwk","kwk.",1),
+"kwk..khhhhHk....",
+".k...ksNsNsk....",
+".p..kkkssskkk...",
+".p.kbbkaaakbbk..",
+".pkbbaaamaaaBbk.",
+"aakbBkaamadkBBk.",
+".pkbBkammmdkBBk.",
+".pkbBkbbbBBkBNk.",
+".pkBBkabbBdkBNk.",
+".pkBBkabBBdkNNk.",
+".pkBNkakBkdkNNk.",
+".pkBNkakkkdkNNk.",
+".p.kkkak.kdkkk..",
+".w..kkkk.kkkk...",
+]

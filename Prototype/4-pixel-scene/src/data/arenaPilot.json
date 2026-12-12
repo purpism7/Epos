@@ -1,0 +1,17 @@
+{
+  "_source": [
+    "조작 스위치(추측판 2026-11-16) — 전부 ⚑ 임시. 근거: 확정 원리 «조작 기사 = 전투마다 한 명 · 손은 이동·대시·방어·스킬 · 기본 공격은 자동» + «자동이 재밌어진 뒤 조작»(그래서 기본 끔).",
+    "대시 = 긴 쿨(팀 합의 «매우 긴 쿨») · 방어 = 잠깐 피해를 줄임. 수치는 문서에 없음.",
+    "조작 다듬기(2026-11-16) — 출발값은 팀 문서 «게임-체감-노하우-한장» F절의 ⚑: bufferSec 0.12(대시·방어 선저장 100~150ms) · guard.graceSec 0.08(방어 관용 80ms).",
+    "⚑ 문서에 없는 값(클로드 추측): guard.perfectSec 0.25(누른 뒤 이 안에 막으면 «딱 맞춘 막기») · perfectMul 0.1 · perfectPostureMul 0 · perfectCooldownSec 2(쿨을 당겨 줌 — 때를 맞춘 보람) · hand.radius 3(손을 대는 동안·뗀 순간 노리는 적의 거리) · hand.holdSec 1.5(뗀 자리의 적과 싸우는 시간) · swap.cooldownSec 3.",
+    "skillByHand = false: 액티브를 손으로 누르게 할지는 팀 문서가 어긋난다(확정 원리 6절 «손은 이동·대시·방어·스킬» ↔ 스킬-연계 한 장 «플레이어 수동 사용 없음»). 정하지 않고 스위치만 둠(주소 ?pskill=1 로 켜 봄)."
+  ],
+  "enabled": true,
+  "slot": 0,
+  "dash": { "sec": 0.25, "speedMul": 3, "cooldownSec": 6 },
+  "guard": { "sec": 1.2, "dmgMul": 0.4, "cooldownSec": 5, "perfectSec": 0.25, "perfectMul": 0.1, "perfectPostureMul": 0, "perfectCooldownSec": 2, "graceSec": 0.08 },
+  "bufferSec": 0.12,
+  "hand": { "radius": 3, "holdSec": 1.5 },
+  "swap": { "enabled": true, "cooldownSec": 3 },
+  "skillByHand": false
+}

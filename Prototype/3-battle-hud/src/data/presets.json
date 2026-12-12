@@ -1,0 +1,140 @@
+{
+  "_설명": "튜닝 창 «미리 설정» 버튼. diff = 기본값과 다른 값만. 제제 스냅샷(2026-10-14)은 지금 기본값과 같으므로 빈 diff = 기본값으로 되돌림.",
+  "presets": [
+    {
+      "name": "제제 스냅샷(2026-10-14) = 지금 기본값",
+      "diff": {}
+    },
+    {
+      "name": "스냅샷 전 기본(Round 13)",
+      "diff": {
+        "deputy.count": 3,
+        "combat.soldierVsSoldierMul": 0.7,
+        "orders.move.spreadMul": 0.6,
+        "deputy.dispatch.leash": 3.0,
+        "deputy.skills.0.knockback": 3.2,
+        "view.airborneHeight": 2.05,
+        "view.weapon.shieldSize": 0.58,
+        "view.weapon.shieldTilt": 55,
+        "view.weapon.trailOpacity": 0.75,
+        "weapons.enemySwordShield.steps.sweep.windupSec": 1.0,
+        "weapons.enemySwordShield.steps.sweep.holdSec": 0.15,
+        "weapons.enemySwordShield.steps.sweep.activeSec": 0.09,
+        "weapons.enemySwordShield.steps.sweep.recoverSec": 1.1,
+        "weapons.enemySwordShield.steps.sweep.range": 1.9,
+        "weapons.enemySwordShield.steps.sweep.maxTargets": 3,
+        "weapons.enemySwordShield.steps.sweep.dmgMul": 1.3,
+        "weapons.enemySwordShield.steps.sweep.staggerSec": 0.5
+      }
+    },
+    {
+      "name": "부관 3명(Round 16 비교용)",
+      "diff": {
+        "deputy.count": 3
+      }
+    },
+    {
+      "name": "검·방패 단독(Round 25 기준 — 소서리스 없음)",
+      "diff": {
+        "deputy.count": 1,
+        "squads.8.leaders": 0
+      }
+    },
+    {
+      "name": "적 소서리스 격파 임무(Round 27 — 필수 격파)",
+      "diff": {
+        "mission.required.enemySorceress": 1
+      }
+    },
+    {
+      "name": "비대칭 전장(48시간 검증 — 위 줄 적 병사 46 · 아래 줄 22, 합 68 그대로)",
+      "diff": {
+        "squads.4.count": 46,
+        "squads.6.count": 22
+      }
+    },
+    {
+      "name": "비대칭 전장 · 반전(검증용 — 위 줄 적 병사 22 · 아래 줄 46)",
+      "diff": {
+        "squads.4.count": 22,
+        "squads.6.count": 46
+      }
+    },
+    {
+      "name": "Round 28 편성(소서리스 병사 없음 · 궁수 6 — 비교 기준선 · 창병 0)",
+      "diff": {
+        "squads.1.count": 6,
+        "squads.3.count": 6,
+        "squads.5.count": 6,
+        "squads.7.count": 6,
+        "squads.9.count": 0,
+        "squads.10.count": 0,
+        "squads.11.count": 0,
+        "squads.12.count": 0,
+        "squads.0.count": 34,
+        "squads.2.count": 34,
+        "squads.4.count": 34,
+        "squads.6.count": 34,
+        "squads.13.count": 0,
+        "squads.14.count": 0,
+        "squads.15.count": 0,
+        "squads.16.count": 0
+      }
+    },
+    {
+      "name": "창병 없는 편성(Round 11 기준선 — 줄마다 검·방패 34 · 창병 0)",
+      "diff": {
+        "squads.0.count": 34,
+        "squads.2.count": 34,
+        "squads.4.count": 34,
+        "squads.6.count": 34,
+        "squads.13.count": 0,
+        "squads.14.count": 0,
+        "squads.15.count": 0,
+        "squads.16.count": 0
+      }
+    },
+    {
+      "name": "양면 압박전(Round 21 B — 아래 줄 적 창병 분대가 가장자리를 돌아 아군 후열로 우회)",
+      "diff": {
+        "enemyAi.flank.enabled": 1,
+        "merit.enabled": 1
+      }
+    },
+    {
+      "name": "군세 0 종료 시연(Round 21 D — 보존율 40% 이하면 즉시 승패 + 패주 · 임계값은 시험값)",
+      "diff": {
+        "strength.collapse.enabled": 1,
+        "strength.collapse.threshold": 0.4,
+        "merit.enabled": 1
+      }
+    },
+    {
+      "name": "전장 1.4배(넓이 2배 — 22×12.4·줄 ±5.5·75초, 봇 10/0/0·55초 실측 · 기본은 2배 = 64×36)",
+      "diff": {
+        "battle.halfW": 22,
+        "battle.halfD": 12.4,
+        "battle.laneZ": 4.5,
+        "battle.durationSec": 75,
+        "squads.0.x": -12.38,
+        "squads.1.x": -16.5,
+        "squads.2.x": -12.38,
+        "squads.3.x": -16.5,
+        "squads.4.x": 12.38,
+        "squads.5.x": 16.5,
+        "squads.6.x": 12.38,
+        "squads.7.x": 16.5,
+        "squads.8.x": 15.81,
+        "squads.9.x": -14.44,
+        "squads.10.x": -14.44,
+        "squads.11.x": 14.44,
+        "squads.12.x": 14.44,
+        "squads.13.x": -12.38,
+        "squads.14.x": -12.38,
+        "squads.15.x": 12.38,
+        "squads.16.x": 12.38,
+        "squads.17.x": 15.81
+      }
+    }
+  ]
+}

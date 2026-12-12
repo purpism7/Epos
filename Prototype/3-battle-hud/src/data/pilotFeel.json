@@ -1,0 +1,22 @@
+{
+  "_source": [
+    "조작의 화면 값(조작 다듬기 2026-11-16) — 전부 ⚑ 임시 · 시뮬과 무관(화면만). 조작 전용 파일로 따로 둠(화면 값의 원래 자리 DEFAULT_VIEW 는 여럿이 쓰는 파일이라 건드리지 않음).",
+    "출발값 = 팀 문서 «게임-체감-노하우-한장»: 스틱 데드존 12% + 경계 재매핑 · 왼쪽 절반에서만 생김(F절) · 번쩍 70ms · 멈칫 60ms(F절 «막는 순간 흰 번쩍 + 짧은 정지 60ms») · 누름 반응 1프레임(B절) · 카메라 보간 0.1~0.15/프레임 ≒ smoothSec 0.13~0.18 · 앞서 보기 1~2칸(F절).",
+    "⚑ 문서에 없는 값(클로드 추측): 스틱 반지름(화면 높이 × radiusK, minR~maxR px) · 따라 움직이는 받침(follow) · camera.followK 0.3(옆) · followKz 0.5(앞뒤 — 먼 쪽 줄의 기사가 위쪽 띠에 가리지 않게 더 많이)(경기장 전체가 보이던 고정 화면에서 조작 기사 쪽으로 이만큼만 다가감 — 다 따라가면 다른 기사가 화면 밖으로) · camera.zoom 0.92 · 딱 맞춘 막기의 멈칫 0.09 · 고리 크기·색.",
+    "camera.lingerSec 1.5(⚑): 손을 뗀 뒤 이 시간이 지나면 카메라가 경기장 전체가 보이는 고정 화면으로 돌아간다 — 재미 기준 한 장 1-1 ①(기사가 성향대로 움직이는 것을 보는 맛)을 조작이 가리지 않게: 손을 떼면 세 기사가 다시 다 보인다. 0 = 손을 떼도 계속 따라감(옛 동작).",
+    "색: 흰색·하늘색만 쓴다(금색은 전술 선택·배너 몫 — 확정 원리 «1초 층»)."
+  ],
+  "stick": { "zone": 0.5, "radiusK": 0.17, "minR": 40, "maxR": 62, "dead": 0.12, "follow": true },
+  "press": { "popSec": 0.16, "popScale": 1.7, "denySec": 0.18 },
+  "ring": { "d": 1.5, "handW": 1, "idleAlpha": 0.45, "handAlpha": 1, "fadeSec": 0.35, "arrowDist": 1.05, "arrowSize": 0.42 },
+  "dash": { "trail": 5, "trailSec": 0.28, "stretch": 1.5 },
+  "guard": { "ringD": 1.9, "color": "#9fe0ff", "perfectColor": "#ffffff" },
+  "block": { "flashSec": 0.07, "stopSec": 0.06, "perfectStopSec": 0.09, "burstSec": 0.3, "burstD": 3.2, "perfectBurstD": 4.6, "minGapSec": 0.25, "sound": "parry", "perfectPitch": 1.35, "pitch": 0.9 },
+  "camera": { "on": true, "followK": 0.3, "followKz": 0.5, "zoom": 0.92, "lookAhead": 1.5, "smoothSec": 0.16, "lookSmoothSec": 0.35, "returnSec": 0.6, "lingerSec": 1.5 },
+  "text": {
+    "dash": "대시", "guard": "방어", "skill": "액티브", "cam": "화면 따라옴", "camOff": "화면 고정",
+    "hint": "왼쪽을 끌면 움직인다 · 손을 떼면 스스로 싸운다",
+    "pickHead": "직접 움직일 기사", "pickNone": "지켜보기", "pickOn": "조작 · {name}", "pickHint": "내 기사를 누르면 그 기사를 직접 움직인다(다시 누르면 지켜보기)",
+    "swapHint": "왼쪽 초상을 누르면 그 기사로 바꾼다"
+  }
+}

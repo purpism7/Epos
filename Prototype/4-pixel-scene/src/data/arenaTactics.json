@@ -1,0 +1,1016 @@
+{
+ "_source": {
+  "이 파일": "팀 전술 껍데기 화면(2026-11-03 회의용 — 02_시스템설계/v0-구현보고-화면.md 5단계)의 데이터: 열 4(최후열·후열·전열·최전열) × 칸 5 · 열마다 고를 수 있는 임무 3~4개 · 임무 설명·포커스·✓·–·공격성 범위(예시값) · 행동반경 칸 · 기본 자리 · 성향 ± 숫자와 툴팁 · 적 자리표시 · 팀 방침 · 틀 글. 화면에만 쓰이고 시뮬(src/sim · arena.json)엔 아무 영향이 없다(껍데기 — 골든 불변).",
+  "missions": "임무 목록·꼬리표 = 경험 대장 I-5e(2026-11-03 제제 답 — 볼트 확정 fix / 오늘 확정 today / 6월 보류 hold / 클로드 제안 new). 한 줄 설명·✓·– 문구 = 03_회의자료/2026-11-03-팀전술화면-v2.html 그대로, 모자란 것은 ⚑C(클로드가 짧게 지음). range = 공격성 범위 0~100 예시값(⚑C — 임무가 범위를 정한다는 모양만).",
+  "zone": "행동반경 칸 = 임무를 고르면 초록으로 칠하는 칸(FC26 전술 화면 꼴). 칸 하나 = [열, 칸] — «+0»·«-1» 처럼 부호가 있으면 자기 칸 기준 상대값, 숫자만 있으면 절대 자리(열 0 = 최후열 … 3 = 최전열 · 칸 0~4). ally = 아군 쪽, enemy = 적 쪽(열 번호는 적 진영의 같은 이름 열). 격자 밖은 버린다. 칸 목록 ⚑C(v2 html 과 같음 · 후위 요격 = 최후열 전부).",
+  "placeByType": "기본 편성 기사의 자리(⚑C): 검 기사 = 전열(라인 가드) · 창 기사 = 최전열(선봉장) · 마법 기사 = 후열(사수). 같은 열에 둘 이상이면 rowOrder 차례로 빈 칸.",
+  "dispBias": "성향 ± 숫자와 롤오버 툴팁(⚑C 예시값 — 대장 I-5b «± 숫자 + 툴팁»). {disp} = 규칙의 성향 이름 · {mission} = 임무 이름을 화면 층이 채운다.",
+  "enemyPresets": "적 자리표시(인카운트 화면 — 팀 전술 화면에서는 뺐다, 제제 3번): dungeon = 잡몹 4 + 보스 1(보스 칸이 아니면 잡몹만) · duel = 기사대전(편성의 적 명단 3을 placeByType 자리에 놓음 — fromRoster).",
+  "policies": "팀 방침 단추(공격형·방어형·유연형) — 눌리기만 하는 껍데기. 전투 중 팀 전술 단추(arena.json tactics)와는 별개. 8단계(1초 층 2026-11-03 — 제제 «FC26 Edit Tactic 화면이 좋은 예시»): 큰 아이콘 + 이름 + 두 줄 팁(tip — 글 ⚑C · 수치 없음) · 한 줄 desc · line = «전선 높이» 막대(껍데기 · 표시만 ⚑C) · radar = 레이더 6축에 더하는 값(⚑C). 방침은 3종뿐(프리셋을 더 만들지 않는다 — 제제).",
+  "missions.*.short / ui.radar* (8단계)": "short = 역할 한 줄 «뭘 하는지»(⚑C — 화면엔 이것만, desc 의 개발 메모(확정·보류·제안)는 «?» 도움말·?debugtext=1 에서만). 레이더 6축(공격·방어·앞·뒤·지속·범위)은 src/game/arenaTactics.ts radarModel 이 임무 범위 중간값·자리 열·행동반경 칸 수·방침 radar 로 대충 계산(⚑C · 표시만).",
+  "flow": "흐름 껍데기(6단계 2026-11-03 — 제제 원문 5건 반영): 첫 화면 start(기사대전 / 던전) → 던전 = 노드맵 map(칸 6 — 칸 종류 ⚑C 자리표시) → 인카운트 encounter(적 배치 자리표시 + 전술 변경·편성·전투 시작) → 전투 → 결과 «노드맵으로». 기사대전 = start → 상대 보기(encounter duel — 편성의 적 기사 3) → 전투 → 결과 «처음으로». 전이는 src/game/arenaTactics.ts flowStep(순수 — Node 시험).",
+  "focus": "포커스 표시(제제 4번): 어디로 가나 = 칸에 화살표(더 앞 → 적 쪽 · 기본 · · 더 뒤 ←) · 누구를 노리나 = 표적 마크 ◎(뒷줄 = ◎ + «뒷줄» · 다친 적 = ◎ + ♥). focusShift = «더 앞/더 뒤»로 한 칸 늘어나는 방향(열 번호 +1 = 적 쪽) — 늘어난 칸은 옅은 초록(제제 5번: 임무 기본 칸 = 진한 초록 = 기준 · 성향 ± 는 칸 수를 바꾸지 않음).",
+  "flow.map.nodes (7단계)": "2026-11-03 7단계: 참고 그림(제제 첨부 — 다른 게임) 꼴로 칸 8 · 열(col) 0→5 왼쪽→오른쪽 · 줄(row) 0~2 · next = 갈 수 있는 다음 칸(갈림길 2곳: 정예 전투/이벤트 · 전투/보물) — 칸 종류·차례·이름 ⚑C. 진행 잠금·전리품·유물 데이터 = src/data/arenaDungeon.json · 순수 계산 src/game/arenaDungeon.ts.",
+  "battleMap (2차 2026-11-16 — 명세 판만)": "팀 전술 화면의 칸 → 전투 시작 자리(game 층 placedRoster). 근거 🔵 원리 1절 «배치가 곧 전술». ⚑ 값: 후열 6.8 · 전열 5.0 = v0 arena.spawn backX·frontX 그대로 · 최후열 7.4 · 최전열 4.0 = 그 바깥·안쪽 한 걸음(⚑) · 칸 한 줄 = 2.2(v0 rowZ 간격) · 가운데 줄 = z 0 · 위 칸 = 먼 쪽(+z). 옛 판(?spec=0)은 이 표를 읽지 않는다."
+ },
+ "columns": [
+  {
+   "key": "rearmost",
+   "label": "최후열"
+  },
+  {
+   "key": "rear",
+   "label": "후열"
+  },
+  {
+   "key": "front",
+   "label": "전열"
+  },
+  {
+   "key": "frontmost",
+   "label": "최전열"
+  }
+ ],
+ "rows": 5,
+ "rowOrder": [
+  2,
+  1,
+  3,
+  0,
+  4
+ ],
+ "statusLabels": {
+  "fix": "볼트 확정",
+  "today": "오늘 확정",
+  "hold": "6월 보류",
+  "new": "클로드 제안"
+ },
+ "focusWhere": [
+  "기본",
+  "더 앞",
+  "더 뒤"
+ ],
+ "focusWho": [
+  "기본",
+  "뒷줄",
+  "다친 적"
+ ],
+ "byColumn": {
+  "frontmost": [
+   "vanguard",
+   "scout",
+   "assault",
+   "detached"
+  ],
+  "front": [
+   "lineGuard",
+   "guardians",
+   "scoutParty",
+   "detached"
+  ],
+  "rear": [
+   "marksman",
+   "coverParty",
+   "fireCoordinator",
+   "support"
+  ],
+  "rearmost": [
+   "marksman",
+   "fireCoordinator",
+   "rearIntercept",
+   "support"
+  ]
+ },
+ "missions": {
+  "vanguard": {
+   "label": "선봉장",
+   "short": "가장 먼저 닿고, 전열이 따라붙는다",
+   "status": "today",
+   "desc": "가장 먼저 닿되 혼자 돌진은 아니다 — 전열이 따라붙는 «접촉 트리거». 6월 보류 → 오늘 확정",
+   "focusWhere": "더 앞",
+   "focusWho": "기본",
+   "ok": [
+    "먼저 닿기",
+    "전열 끌어오기"
+   ],
+   "no": [
+    "혼자 오래 버티기"
+   ],
+   "range": [
+    55,
+    80
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ],
+     [
+      "+0",
+      "-1"
+     ],
+     [
+      "+0",
+      "+1"
+     ]
+    ],
+    "enemy": [
+     [
+      "3",
+      "+0"
+     ],
+     [
+      "3",
+      "-1"
+     ],
+     [
+      "3",
+      "+1"
+     ]
+    ]
+   }
+  },
+  "scout": {
+   "label": "척후",
+   "short": "찔러 보고 물러나 적을 끌어낸다",
+   "status": "hold",
+   "desc": "견제하고 물러나 적을 끌어낸다(유인). 6월 보류 — 특화 임무",
+   "focusWhere": "더 앞",
+   "focusWho": "다친 적",
+   "ok": [
+    "유인",
+    "측면 견제"
+   ],
+   "no": [
+    "정면 버티기"
+   ],
+   "range": [
+    35,
+    60
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "0"
+     ],
+     [
+      "+0",
+      "4"
+     ],
+     [
+      "-1",
+      "0"
+     ],
+     [
+      "-1",
+      "4"
+     ]
+    ],
+    "enemy": [
+     [
+      "3",
+      "0"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ]
+   }
+  },
+  "assault": {
+   "label": "돌격대",
+   "short": "깊이 들어가 적 뒷줄을 노린다",
+   "status": "new",
+   "desc": "선봉장보다 깊게 들어가 적 후열을 노린다 — 돌파형 기사용(클로드 제안)",
+   "focusWhere": "더 앞",
+   "focusWho": "뒷줄",
+   "ok": [
+    "적 뒷줄 파고들기",
+    "궁극기로 쓸어버림"
+   ],
+   "no": [
+    "전열 지키기"
+   ],
+   "range": [
+    65,
+    90
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ]
+    ],
+    "enemy": [
+     [
+      "3",
+      "+0"
+     ],
+     [
+      "2",
+      "+0"
+     ],
+     [
+      "1",
+      "+0"
+     ],
+     [
+      "1",
+      "-1"
+     ],
+     [
+      "1",
+      "+1"
+     ]
+    ]
+   }
+  },
+  "detached": {
+   "label": "별동대",
+   "short": "옆으로 돌아 들어간다",
+   "status": "hold",
+   "desc": "측면으로 돌아 들어간다 — 6월 «추후 해금» 임무",
+   "focusWhere": "더 앞",
+   "focusWho": "뒷줄",
+   "ok": [
+    "측면 우회",
+    "뒷줄 기습"
+   ],
+   "no": [
+    "중앙 버티기"
+   ],
+   "range": [
+    50,
+    75
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "0"
+     ],
+     [
+      "+0",
+      "4"
+     ],
+     [
+      "3",
+      "0"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    "enemy": [
+     [
+      "3",
+      "0"
+     ],
+     [
+      "3",
+      "4"
+     ],
+     [
+      "2",
+      "0"
+     ],
+     [
+      "2",
+      "4"
+     ],
+     [
+      "1",
+      "0"
+     ],
+     [
+      "1",
+      "4"
+     ]
+    ]
+   }
+  },
+  "lineGuard": {
+   "label": "라인 가드",
+   "short": "전선을 세우고 자리를 지킨다",
+   "status": "fix",
+   "desc": "전선을 세우고 자리를 지킨다 — 쫓아가지 않는다. 볼트 확정(2026-06-06)",
+   "focusWhere": "기본",
+   "focusWho": "기본",
+   "ok": [
+    "자리 지키기",
+    "붙잡기"
+   ],
+   "no": [
+    "쫓아가기"
+   ],
+   "range": [
+    30,
+    55
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ],
+     [
+      "+0",
+      "-1"
+     ],
+     [
+      "+0",
+      "+1"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "guardians": {
+   "label": "수호대",
+   "short": "곁의 아군을 막아선다",
+   "status": "fix",
+   "desc": "곁의 아군(특히 뒷줄)을 막아선다 — 보호 우선. 볼트 확정",
+   "focusWhere": "더 뒤",
+   "focusWho": "기본",
+   "ok": [
+    "막아서기",
+    "위기의 아군 구하기"
+   ],
+   "no": [
+    "먼저 치기"
+   ],
+   "range": [
+    25,
+    50
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ],
+     [
+      "-1",
+      "+0"
+     ],
+     [
+      "-1",
+      "-1"
+     ],
+     [
+      "-1",
+      "+1"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "scoutParty": {
+   "label": "척후대",
+   "short": "옆에서 견제한다",
+   "status": "hold",
+   "desc": "측면에서 견제한다 — 6월 보류(위치는 수용)",
+   "focusWhere": "기본",
+   "focusWho": "다친 적",
+   "ok": [
+    "측면 견제",
+    "빠른 전환"
+   ],
+   "no": [
+    "중앙 버티기"
+   ],
+   "range": [
+    40,
+    65
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "0"
+     ],
+     [
+      "+0",
+      "4"
+     ],
+     [
+      "+1",
+      "0"
+     ],
+     [
+      "+1",
+      "4"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "marksman": {
+   "label": "사수",
+   "short": "붙잡힌 적을 자리에서 쏜다",
+   "status": "today",
+   "desc": "전열이 붙잡은 적을 안정적으로 쏜다 — 자리 유지 높음, 표적 바꾸기 낮음. 오늘 확정(6월 희망)",
+   "focusWhere": "기본",
+   "focusWho": "기본",
+   "ok": [
+    "화력 유지",
+    "안전거리"
+   ],
+   "no": [
+    "앞으로 나가기"
+   ],
+   "range": [
+    20,
+    45
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "coverParty": {
+   "label": "엄호대",
+   "short": "뒷줄로 파고든 적을 맞받는다",
+   "status": "today",
+   "desc": "뒷줄로 파고든 적을 맞받는다 — 근접 기사도 가능. 오늘 확정",
+   "focusWhere": "기본",
+   "focusWho": "뒷줄",
+   "ok": [
+    "뒷줄 침입 대응",
+    "근접도 가능"
+   ],
+   "no": [
+    "앞줄 공격"
+   ],
+   "range": [
+    35,
+    60
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ],
+     [
+      "+0",
+      "-1"
+     ],
+     [
+      "+0",
+      "+1"
+     ],
+     [
+      "-1",
+      "+0"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "fireCoordinator": {
+   "label": "사격 조율관",
+   "short": "둘레 아군의 사격 표적을 모은다",
+   "status": "today",
+   "desc": "자기 둘레 좁은 범위의 아군 사격 표적을 모아 준다 — 범위 엄격히. 오늘 확정",
+   "focusWhere": "기본",
+   "focusWho": "기본",
+   "ok": [
+    "표적 모으기",
+    "화력 집중"
+   ],
+   "no": [
+    "전체 아군 지휘"
+   ],
+   "range": [
+    15,
+    40
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ],
+     [
+      "+0",
+      "-1"
+     ],
+     [
+      "+0",
+      "+1"
+     ],
+     [
+      "-1",
+      "+0"
+     ],
+     [
+      "+1",
+      "+0"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "support": {
+   "label": "지원",
+   "short": "치유·버프 우선, 거리를 둔다",
+   "status": "new",
+   "desc": "치유·버프 우선, 안전거리 유지 — 클레릭·바드·샤먼용(클로드 제안)",
+   "focusWhere": "더 뒤",
+   "focusWho": "기본",
+   "ok": [
+    "치유·버프",
+    "안전거리"
+   ],
+   "no": [
+    "공격"
+   ],
+   "range": [
+    5,
+    30
+   ],
+   "zone": {
+    "ally": [
+     [
+      "+0",
+      "+0"
+     ],
+     [
+      "+0",
+      "-1"
+     ],
+     [
+      "+0",
+      "+1"
+     ],
+     [
+      "+1",
+      "+0"
+     ]
+    ],
+    "enemy": []
+   }
+  },
+  "rearIntercept": {
+   "label": "후위 요격",
+   "short": "뒷줄까지 온 적만 상대한다",
+   "status": "new",
+   "desc": "뒷줄까지 들어온 적만 상대한다 — 평소엔 안 움직임(클로드 제안)",
+   "focusWhere": "더 뒤",
+   "focusWho": "뒷줄",
+   "ok": [
+    "최후열 지키기",
+    "들어온 적 되받기"
+   ],
+   "no": [
+    "앞으로 나가기"
+   ],
+   "range": [
+    20,
+    45
+   ],
+   "zone": {
+    "ally": [
+     [
+      "0",
+      "0"
+     ],
+     [
+      "0",
+      "1"
+     ],
+     [
+      "0",
+      "2"
+     ],
+     [
+      "0",
+      "3"
+     ],
+     [
+      "0",
+      "4"
+     ]
+    ],
+    "enemy": []
+   }
+  }
+ },
+ "placeByType": {
+  "knightSword": {
+   "col": "front",
+   "mission": "lineGuard"
+  },
+  "knightLance": {
+   "col": "frontmost",
+   "mission": "vanguard"
+  },
+  "knightSorc": {
+   "col": "rear",
+   "mission": "marksman"
+  },
+  "pochi": {
+   "col": "front",
+   "mission": "guardians"
+  },
+  "radia": {
+   "col": "front",
+   "mission": "lineGuard"
+  },
+  "norte": {
+   "col": "rear",
+   "mission": "marksman"
+  }, "rudi": { "col": "front", "mission": "lineGuard" }, "elina": { "col": "frontmost", "mission": "assault" },
+  "foeFighter": {
+   "col": "frontmost",
+   "mission": "vanguard"
+  },
+  "foeLancer": {
+   "col": "frontmost",
+   "mission": "assault"
+  },
+  "foeArcher": {
+   "col": "rear",
+   "mission": "marksman"
+  }
+ },
+ "dispBias": {
+  "duel": {
+   "bias": 5,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 한 상대에게 더 오래 붙습니다."
+  },
+  "protect": {
+   "bias": -5,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 곁의 아군을 더 오래 지킵니다."
+  },
+  "rearguard": {
+   "bias": -10,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 더 멀리서 싸웁니다."
+  },
+  "breakthrough": {
+   "bias": 10,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 더 공격적으로 행동합니다."
+  },
+  "evasive": {
+   "bias": -10,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 일찍 물러섭니다."
+  },
+  "aoe": {
+   "bias": 0,
+   "tip": "{disp} 성향은 움직임보다 궁극기 때를 바꿉니다 — {mission} 범위 그대로."
+  },
+  "saveSkill": {
+   "bias": 0,
+   "tip": "{disp} 성향은 움직임보다 궁극기 때를 바꿉니다 — {mission} 범위 그대로."
+  },
+  "noRetreat": {
+   "bias": 5,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 물러서지 않고 버팁니다."
+  },
+  "pursuit": {
+   "bias": 10,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 더 깊이 쫓습니다."
+  },
+  "holdLine": {
+   "bias": -5,
+   "tip": "{disp} 성향으로 인해서 보통 {mission}보다 자리를 더 지킵니다."
+  }
+ },
+ "enemyPresets": [
+  {
+   "key": "dungeon",
+   "label": "던전(잡몹 4 + 보스 1)",
+   "cells": [
+    {
+     "col": "frontmost",
+     "row": 0,
+     "name": "잡몹",
+     "tag": "돌격"
+    },
+    {
+     "col": "frontmost",
+     "row": 1,
+     "name": "잡몹",
+     "tag": "돌격"
+    },
+    {
+     "col": "frontmost",
+     "row": 3,
+     "name": "잡몹",
+     "tag": "돌격"
+    },
+    {
+     "col": "frontmost",
+     "row": 4,
+     "name": "잡몹",
+     "tag": "돌격"
+    },
+    {
+     "col": "rear",
+     "row": 2,
+     "name": "보스",
+     "tag": "광역"
+    }
+   ]
+  },
+  {
+   "key": "duel",
+   "label": "기사대전(적 기사 3)",
+   "fromRoster": true,
+   "cells": []
+  }
+ ],
+ "policies": [
+  {
+   "key": "attack",
+   "label": "공격형",
+   "icon": "tacAttack",
+   "desc": "앞으로 밀고 끝까지 쫓는다",
+   "tip": [
+    "적 뒤쪽까지 밀고 들어간다",
+    "다친 적은 끝까지 쫓는다"
+   ],
+   "line": 70,
+   "radar": {
+    "atk": 15,
+    "def": -10,
+    "front": 15
+   }
+  },
+  {
+   "key": "defend",
+   "label": "방어형",
+   "icon": "tacDefend",
+   "desc": "선을 지키고 위험하면 물러선다",
+   "tip": [
+    "전선을 세우고 자리를 지킨다",
+    "위험하면 일찍 물러선다"
+   ],
+   "line": 30,
+   "radar": {
+    "atk": -15,
+    "def": 15,
+    "front": -15
+   }
+  },
+  {
+   "key": "flex",
+   "label": "유연형",
+   "icon": "tacFlex",
+   "desc": "각자 성향대로 — 균형",
+   "tip": [
+    "기사마다 제 성향대로 싸운다",
+    "앞뒤를 고루 본다"
+   ],
+   "line": 50,
+   "radar": {
+    "atk": 0,
+    "def": 0,
+    "front": 0
+   }
+  }
+ ],
+ "defaultPolicy": "flex",
+ "ui": {
+  "title": "팀 전술",
+  "lead": "아군 4열(왼쪽 = 뒤 · 오른쪽 = 적 쪽) · 칸을 누르면 오른쪽에 임무 부여 · 포커스를 바꾸면 칸의 화살표·표적 마크·옅은 칸이 바로 바뀜 · 껍데기(전투엔 아직 영향 없음)",
+  "ally": "아군",
+  "policy": "팀 방침",
+  "policyNote": "눌리기만 함(껍데기)",
+  "panelTitle": "임무 부여",
+  "panelLead": "{col} 칸 · {name}({disp}) · 이 열에서 고를 수 있는 임무 {n}개 — ◀ ▶ 로 돌려 보기",
+  "panelEmpty": "왼쪽 아군 칸을 누르면 임무를 고를 수 있습니다",
+  "missionLabel": "임무(역할)",
+  "focusWhereLabel": "포커스 — 어디로 가나",
+  "focusWhoLabel": "포커스 — 누구를 노리나",
+  "rangeTitle": "개인 전술 값",
+  "rangeNote": "임무가 범위를 정한다(예시값)",
+  "aggression": "공격성",
+  "rangeOf": "{lo}~{hi} — {mission} 범위",
+  "advanced": "고급 전술 ▾ (접어 둠 — 세부 조정은 여기서)",
+  "advancedOpen": "고급 전술 ▴",
+  "advancedLines": [
+   "교전 거리",
+   "표적 바꾸기 빈도",
+   "동행 우선"
+  ],
+  "zoneNote": "진한 칸 = 임무 기준 · 옅은 칸 = 내 설정으로 더한 칸",
+  "toSetup": "돌아가기",
+  "toSetupKey": "Enter",
+  "legend": "진한 칸 = 임무 기준 · 옅은 칸 = 내 설정으로 더한 칸 · 성향 ± 는 칸 수를 바꾸지 않음(숫자만)",
+  "focusNote": "누르면 칸의 화살표·마크가 바로 바뀝니다",
+  "boardTitle": "아군 배치 · 행동반경",
+  "teamTitle": "팀 전술",
+  "roleTitle": "역할",
+  "formationLabel": "포메이션",
+  "formationValue": "4열",
+  "lineLabel": "전선 높이",
+  "focusLabel": "포커스",
+  "focusLine": "자리 {where} · 표적 {who}",
+  "help": "?",
+  "helpTitle": "도움말",
+  "pick": "기사를 누르면 역할이 열린다",
+  "advancedShort": "고급 ▾",
+  "advancedShortOpen": "고급 ▴",
+  "radarTitle": "팀 모양",
+  "radarAxes": [
+   "공격",
+   "방어",
+   "앞",
+   "뒤",
+   "지속",
+   "범위"
+  ],
+  "radarNote": "임무·방침으로 대충 계산한 모양(표시만 — 전투엔 영향 없음)",
+  "warnLabel": "!"
+ },
+ "focusMarks": {
+  "where": {
+   "기본": "·",
+   "더 앞": "→",
+   "더 뒤": "←"
+  },
+  "who": {
+   "기본": {
+    "mark": "◎",
+    "sub": ""
+   },
+   "뒷줄": {
+    "mark": "◎",
+    "sub": "뒷줄"
+   },
+   "다친 적": {
+    "mark": "◎",
+    "sub": "♥"
+   }
+  }
+ },
+ "focusShift": {
+  "기본": 0,
+  "더 앞": 1,
+  "더 뒤": -1
+ },
+ "flow": {
+  "start": {
+   "title": "에포스 아레나 v0",
+   "lead": "무엇을 시험할까요 — 하나를 고르면 그 흐름으로 들어갑니다(껍데기 · 전투는 둘 다 지금 시뮬 그대로)",
+   "dungeon": "던전",
+   "dungeonNote": "노드맵 → 인카운트(적 배치 보고 전술 조정) → 전투",
+   "duel": "기사대전",
+   "duelNote": "상대 기사 3 보고 → 전술 조정 → 전투"
+  },
+  "map": {
+   "title": "노드맵",
+   "lead": "칸을 누르면 그 칸으로 — 밝은 칸만 갈 수 있다",
+   "back": "처음으로",
+   "nodes": [
+    {
+     "key": "practice",
+     "kind": "practice",
+     "label": "연습 전투",
+     "sub": "지지 않음",
+     "col": 0,
+     "row": 1,
+     "next": [
+      "b1"
+     ]
+    },
+    {
+     "key": "b1",
+     "kind": "battle",
+     "label": "전투",
+     "sub": "잡몹",
+     "col": 1,
+     "row": 1,
+     "next": [
+      "elite",
+      "event"
+     ]
+    },
+    {
+     "key": "elite",
+     "kind": "elite",
+     "label": "정예 전투",
+     "sub": "센 잡몹",
+     "col": 2,
+     "row": 0,
+     "next": [
+      "rest"
+     ]
+    },
+    {
+     "key": "event",
+     "kind": "event",
+     "label": "이벤트",
+     "sub": "?",
+     "col": 2,
+     "row": 2,
+     "next": [
+      "rest"
+     ]
+    },
+    {
+     "key": "rest",
+     "kind": "rest",
+     "label": "휴식",
+     "sub": "캠프",
+     "col": 3,
+     "row": 1,
+     "next": [
+      "b2",
+      "treasure"
+     ]
+    },
+    {
+     "key": "b2",
+     "kind": "battle",
+     "label": "전투",
+     "sub": "잡몹",
+     "col": 4,
+     "row": 0,
+     "next": [
+      "boss"
+     ]
+    },
+    {
+     "key": "treasure",
+     "kind": "treasure",
+     "label": "보물",
+     "sub": "유물",
+     "col": 4,
+     "row": 2,
+     "next": [
+      "boss"
+     ]
+    },
+    {
+     "key": "boss",
+     "kind": "boss",
+     "label": "보스",
+     "sub": "잡몹 + 보스",
+     "col": 5,
+     "row": 1,
+     "next": []
+    }
+   ],
+   "kindLabels": {
+    "practice": "연습",
+    "battle": "전투",
+    "elite": "정예",
+    "rest": "휴식",
+    "event": "이벤트",
+    "treasure": "보물",
+    "boss": "보스"
+   }
+  },
+  "encounter": {
+   "title": "인카운트",
+   "duelTitle": "상대 보기",
+   "lead": "시작 전에 적 배치를 보고 전술을 고칠 수 있습니다 — «전투 시작»을 누르기 전까지는 아무것도 움직이지 않음",
+   "duelLead": "적 기사 3(편성의 적 팀 그대로) — 전술을 고치고 «전투 시작»",
+   "restLead": "휴식 칸 — 적 없음(자리표시) · 그래도 전술·편성은 볼 수 있음",
+   "enemyHead": "적 배치",
+   "allyHead": "아군",
+   "odds": {
+    "label": "예상",
+    "good": "유리",
+    "even": "비등",
+    "bad": "불리"
+   },
+   "nodeHead": "{label} · {sub}",
+   "noEnemy": "(적 없음)",
+   "tactics": "전술 변경",
+   "setup": "편성(성향·시드)",
+   "start": "전투 시작",
+   "startKey": "Enter",
+   "back": "돌아가기",
+   "resultMap": "노드맵으로",
+   "resultHome": "처음으로",
+   "setupBack": "돌아가기"
+  }
+ },
+ "battleMap": {
+  "colX": {
+   "rearmost": 7.4,
+   "rear": 6.8,
+   "front": 5.0,
+   "frontmost": 4.0
+  },
+  "backCols": [
+   "rearmost",
+   "rear"
+  ],
+  "zStep": 2.2
+ }
+}

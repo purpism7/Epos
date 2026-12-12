@@ -1,0 +1,37 @@
+{
+  "_source": {
+    "arena.combo (연계 = 호응 — 9단계 2026-11-06)": "제제 확정(팀 회의 2026-11-03 → 19~21회차 답 2026-11-04~06): «기사 스킬 = 2종(일반기 1 + 필살기 1) · 연계기는 스킬 칸이 아니라 두 기사의 관계(짝 A×B)에 붙는다 · 호응 = A가 필살기를 쓰는 순간, 관계가 있는 B가 근처에 있으면 동시에 ‹호응 동작›을 한다 — B의 필살기를 쓰는 것이 아니다 · 비용·쿨타임 없음 — 관계 + 근처면 늘 따라온다 · 근처에 없으면 발동하지 않는다 · 타격형 필살기 → 같이 뛰어들어 ‹따라 찍기› = 원 필살기의 0.5배 / 보호형 필살기 → ‹넓히기› = 더 넓은 범위에 적용 · 두 층: 특화 짝(A×B 전용 — 특별한 연출·전용 이름) / 범용(관계만 있으면 — 범용 연출)». 이 파일은 arena.json 위에 한 번 더 덮는 «시연 덮개»다(src/game/arenaRules.ts ARENA_PLAY · 화면(arenaApp)만 덮는다 — Node 의 옛 시험·골든은 덮개 없이 = 옛 판 그대로). 주소 ?combo=0 = 덮개 없이(옛 판과 비교).",
+    "arena.combo 값(⚑C 클로드 추측 — 제제 확인 대기)": "near 3.0 = «근처» 3칸(발동 틱의 A 자리 기준 · 중심 거리) — ⚠ 지시의 추측값은 2칸이었으나 실측(기본 편성 시드 1~20 · 아군 필살기 35번): 2칸 = 호응 2번(시작 줄 간격 2.2 + 몸 반경 0.45 라 나란히 선 옆 기사도 2칸 밖) · 2.5칸 = 33번 중 18번 · 3칸 = 33번 중 31번 → 팀 시연에서 «트리거 → 호응»이 늘 보이게 3칸(제제 확인 대기 · 값 한 칸으로 되돌림). followMul 0.5 = 제제 확정 · widenMul 1.5 = 넓히기 범위 배율(제제 «1.5배 json») · enemy false = 적은 호응하지 않는다(제제 확정 2026-11-06) · maxResponders 2 = 한 필살기에 호응하는 최대 수(3 대 3 이면 나머지 전원) · 관계 = 켜짐/꺼짐뿐(수치는 나중). 같은 종류끼리(4 대 4 의 검 기사 × 방패 기사)는 줄이 없어 관계 없음.",
+    "arena.combo.ultKinds": "필살기 분류(타격형 strike / 보호형 protect): 지금 아레나 필살기 = smash(스매싱 — 범위 타격) · lanceCharge(관통 돌진 — 경로 타격) 둘 다 타격형. 보호형은 v0 아레나 기사에게 없다 → barrier(베리어 — rules.json deputy.skills 의 범위 보호막)를 보호형으로 적어 두고 «넓히기» 규칙은 데이터·순수 함수·Node 시험으로만(화면 시연은 타격형). 마법 기사 필살기를 보호형으로 바꾸지 않았다(지시).",
+    "arena.skill (일반기 — 9단계 이정표 4)": "제제 확정 «기사 스킬 = 2종(일반기 1 + 필살기 1)» · «스킬(일반기)은 기사 머리 위에 스킬 이름 글자». ⚑C(클로드 추측 — 이름·수치 전부 시험값): 기사 종류마다 하나 · 쿨타임만(마나는 뒤) · 표적 = 지금 성향 표적이 사거리(중심 거리) 안일 때 · saveSec 3 = 필살기가 준비됐거나 3초 안에 준비되면 일반기를 아낀다(판단 4단계 «아낌»과 같은 결) · firstUseSec 4 = 개전 뒤 첫 사용 대기 · staggerSec 0.7 = 팀 안 순번마다 첫 사용을 늦춤(셋이 같은 틱에 한꺼번에 이름이 뜨지 않게) · enemy false = 적은 안 쓴다(스위치). 검 기사 «방패 치기»(체간 위주) · 창 기사 «찌르기»(긴 사거리) · 마법 기사 «얼음 화살»(먼 사거리). 이름은 src/data/arenaText.json skills.",
+    "arena.combo.bonds (제제 확정 2026-11-06 — 특화 짝 변경)": "제제 확정: v0 특화 짝 = 검 기사 × 마법 기사(«기술 연관 특화» — 검 기사가 타격형 필살기(내려찍기)를 쓰면 근처의 마법 기사가 호응해 «피해 영역 확장(넓히기)» — 따라 찍기 0.5배가 아니다) · 방향 = «검 필살기 → 마법 호응»(special.from knightSword · action widen) · 반대 방향(마법 필살기 → 검 호응)은 범용 규칙 · 검 기사 × 창 기사 = 범용 관계 켜짐(창 기사가 따라 찍기 0.5배) · 창 기사 × 마법 기사 = 꺼짐(«관계가 없으면 안 따라온다»를 보여 주는 쌍). 나중 확장 메모(이번엔 안 함): 무속성 마법 = 영역 확장 / 불 속성 마법 = 찍은 자리에 불 피해 추가 + 불 연출. ⚑C(클로드 추측): 특화 짝 열쇠 resonance · 전용 이름 «공명 강타»(문구 표) · 이 짝의 near 4.0 — 마법 기사는 후방 유지라 검 기사가 조준점으로 뛰어든 뒤엔 3칸 밖인 때가 많다(실측: 13초 첫 필살기 때 마법 기사 거리 2.5~3.9 · 3칸이면 12번 중 3번만 호응 → 4칸)."
+  },
+  "arena": {
+    "combo": {
+      "enabled": true,
+      "near": 3.0,
+      "followMul": 0.5,
+      "widenMul": 1.5,
+      "enemy": false,
+      "maxResponders": 2,
+      "ultKinds": {"smash": "strike", "lanceCharge": "strike", "barrier": "protect"},
+      "bonds": [
+        {"a": "knightSword", "b": "knightSorc", "on": true, "near": 4.0, "special": {"id": "resonance", "from": "knightSword", "action": "widen"}},
+        {"a": "knightSword", "b": "knightLance", "on": true},
+        {"a": "knightLance", "b": "knightSorc", "on": false}
+      ]
+    },
+    "skill": {
+      "enabled": true,
+      "saveSec": 3,
+      "firstUseSec": 4,
+      "staggerSec": 0.7,
+      "enemy": false,
+      "defs": {
+        "knightSword": {"id": "shieldBash", "cooldownSec": 6, "range": 1.9, "dmg": 8, "postureDmg": 14, "knockback": 1.2},
+        "knightLance": {"id": "pierce", "cooldownSec": 6, "range": 2.4, "dmg": 14, "postureDmg": 6, "knockback": 0.6},
+        "knightSorc": {"id": "iceArrow", "cooldownSec": 7, "range": 4.0, "dmg": 10, "postureDmg": 4, "knockback": 0}
+      }
+    }
+  }
+}

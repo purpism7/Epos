@@ -1,0 +1,158 @@
+[
+  {
+    "seed": 1,
+    "outcome": "lose",
+    "endTick": 3600,
+    "stateHash": "3b26ee4c",
+    "eventsHash": "c32b5d80",
+    "combo": 1,
+    "knights": [
+      {
+        "name": "포치",
+        "disp": "protect",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      },
+      {
+        "name": "라디아",
+        "disp": "holdLine",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      },
+      {
+        "name": "노르테",
+        "disp": "rearguard",
+        "alive": true,
+        "hp": 9.8,
+        "retreats": 1
+      },
+      {
+        "name": "적 기사 A",
+        "disp": "duel",
+        "alive": true,
+        "hp": 34.365,
+        "retreats": 3
+      },
+      {
+        "name": "적 기사 B",
+        "disp": "breakthrough",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      },
+      {
+        "name": "적 기사 C",
+        "disp": "evasive",
+        "alive": true,
+        "hp": 46.845,
+        "retreats": 0
+      }
+    ]
+  },
+  {
+    "seed": 2,
+    "outcome": "lose",
+    "endTick": 2940,
+    "stateHash": "4cd6299b",
+    "eventsHash": "1e154947",
+    "combo": 0,
+    "knights": [
+      {
+        "name": "포치",
+        "disp": "protect",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      },
+      {
+        "name": "라디아",
+        "disp": "holdLine",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      },
+      {
+        "name": "노르테",
+        "disp": "rearguard",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      },
+      {
+        "name": "적 기사 A",
+        "disp": "duel",
+        "alive": true,
+        "hp": 89.077,
+        "retreats": 0
+      },
+      {
+        "name": "적 기사 B",
+        "disp": "breakthrough",
+        "alive": false,
+        "hp": 0,
+        "retreats": 2
+      },
+      {
+        "name": "적 기사 C",
+        "disp": "evasive",
+        "alive": true,
+        "hp": 90.475,
+        "retreats": 0
+      }
+    ]
+  },
+  {
+    "seed": 3,
+    "outcome": "win",
+    "endTick": 2287,
+    "stateHash": "93f9d595",
+    "eventsHash": "bb9319de",
+    "combo": 10,
+    "knights": [
+      {
+        "name": "포치",
+        "disp": "protect",
+        "alive": true,
+        "hp": 228.4,
+        "retreats": 0
+      },
+      {
+        "name": "라디아",
+        "disp": "holdLine",
+        "alive": true,
+        "hp": 77.33,
+        "retreats": 0
+      },
+      {
+        "name": "노르테",
+        "disp": "rearguard",
+        "alive": true,
+        "hp": 152.5,
+        "retreats": 0
+      },
+      {
+        "name": "적 기사 A",
+        "disp": "duel",
+        "alive": false,
+        "hp": 0,
+        "retreats": 0
+      },
+      {
+        "name": "적 기사 B",
+        "disp": "breakthrough",
+        "alive": false,
+        "hp": 0,
+        "retreats": 0
+      },
+      {
+        "name": "적 기사 C",
+        "disp": "evasive",
+        "alive": false,
+        "hp": 0,
+        "retreats": 1
+      }
+    ]
+  }
+]

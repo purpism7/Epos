@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "paths": {
+      "pixelfx": [
+        "./ThirdParty/pixelfx/src/core/index.js"
+      ]
+    }
+  },
+  "include": [
+    "scene",
+    "../src/sim",
+    "../src/game/arenaFormation.ts"
+  ]
+}

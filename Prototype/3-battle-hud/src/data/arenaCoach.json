@@ -1,0 +1,22 @@
+{
+  "_source": "싸움 중 조언의 첫 판(2026-11-28 · 🔵 «단서 뒤에 할 일을 제안» · «능력이 부족한 리더는 덜 효과적인 조언 · 양도 적게» · 아래 값은 모두 ⚑). leaders = 리더(기사 종류)마다 «조언 솜씨» 0~1(라디아 = 전 교관이라 높게). tiers = 솜씨가 min 이상인 첫 줄: perBattle 한 판 제안 수 · rank 더 나은 후보 가운데 몇 번째를 말하나(0 = 가장 좋은 것) · miss 한 판에서 처음 몇 단서를 못 알아챔 · lagSec 단서를 보고 알아채기까지. reverseMargin = 따른 방침의 정반대(공격↔방어)는 남은 체력 차 이득이 이만큼 클 때만 다시 권한다. why = 까닭으로 댈 사실의 문턱(arenaWhyNow.ts) — 댈 사실이 없으면 제안하지 않는다. worstSlack = 가장 나빴던 한 판도 그대로 둘 때의 가장 나쁜 판보다 이만큼 넘게 나쁘면 안 됨. 돌려 보기: 방침마다 samples 판 · pressFromSec·pressStepSec = 누르는 때를 판마다 다르게 · minMargin = 남은 체력 차가 이만큼은 나아져야(또는 승 수가 올라야) · ticksPerSlice·msPerFrame = 한 화면에 나눠 계산하는 양.",
+  "leaders": { "radia": 0.9 },
+  "defaultSkill": 0.4,
+  "tiers": [
+    { "min": 0.7, "perBattle": 2, "rank": 0, "miss": 0, "lagSec": 0 },
+    { "min": 0, "perBattle": 1, "rank": 1, "miss": 2, "lagSec": 3 }
+  ],
+  "gapSec": 6,
+  "retrySec": 2,
+  "staleSec": 8,
+  "showSec": 5,
+  "samples": 4,
+  "pressFromSec": 2,
+  "pressStepSec": 1,
+  "minMargin": 0.1,
+  "reverseMargin": 0.35,
+  "why": { "diveDist": 5, "hurtHp": 0.35, "spreadDist": 6, "lateSec": 20, "aheadGap": 0.05 },
+  "worstSlack": 0.05,
+  "ticksPerSlice": 20,
+  "msPerFrame": 5
+}

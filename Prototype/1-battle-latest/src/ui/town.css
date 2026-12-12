@@ -1,0 +1,230 @@
+/* ── 영지 장면(영지 다듬기 2026-11-16 — 제제 «게임스럽지 않다» 뒤 · 02_시스템설계/영지-다듬기-보고-2026-11-16.md) ──
+   표가 아니라 한 장면: 하늘 · 성벽 · 건물 도형 4(건물 옆 = 일하는 자리) · 앞마당(쉬는 기사 · 찾아온 기사). 그림 없이 도형만.
+   크기 = 장면 높이에 맞춰 늘고 준다(cqh — 장면 .tw-land 가 기준). 다섯 크기(640×260 ~ 915×412)에서 끌기 없이 한 화면.
+   금색은 «출격» 한 곳. 움직이는 것 = 기사와 건물 표시뿐(배경은 멈춤). 값(색 · 박자)은 src/data/town.json look · scene. */
+#ui .tw { pointer-events: auto; }
+.tw { position: absolute; inset: 0; background: #131a16; padding: max(5px, env(safe-area-inset-top)) var(--pad-r) max(5px, env(safe-area-inset-bottom)) var(--pad-l); display: flex; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.tw-body { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; max-width: 1100px; max-height: 620px; margin: auto; height: 100%; }
+.tw i { display: inline-flex; flex: none; width: 18px; height: 18px; }
+.tw button { font: inherit; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 누르면 바로 눌린다(0.1초 안의 반응) · 놓으면 통 튄다(.tw-pop — 화면을 다시 그린 뒤) */
+.tw button:active { transform: scale(.93); opacity: .8; }
+.tw .tw-pop { animation: tw-pop var(--pop, .18s) ease-out; }   /* 이름은 tw-pop — 공용 스타일의 .pop(피해 숫자 · 자리가 절대 위치)과 겹치면 단추가 화면 왼쪽 위로 튄다 */
+@keyframes tw-pop { from { transform: scale(.86); opacity: .6; } 60% { transform: scale(1.03); opacity: 1; } to { transform: none; } }   /* 줄었다 돌아온다 — 장면 밖으로 삐져나오지 않게 */
+.tw.covered .tw-body *, .tw.covered .tw-body *::before, .tw.covered .tw-body *::after { animation: none !important; }   /* 겹침 창 아래의 장면은 멈춘다(가려진 것은 쉬게) */
+@keyframes tw-card { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tw-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 위 한 줄: 영지 단계 · 자원 · 기사단 가치 · (전체 화면) · 조작 */
+.tw-top { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; }
+.tw-title { display: flex; align-items: center; gap: 6px; } .tw-lv { font-size: 15px; font-weight: 900; white-space: nowrap; }
+.tw-stats { display: flex; gap: 6px; margin-left: 4px; }
+.tw-stat { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: rgba(0,0,0,.4); font-size: 14px; } .tw-stat i { width: 14px; height: 14px; color: #9fe0ff; } .tw-stat b { font-variant-numeric: tabular-nums; }
+.tw-stat.hide { display: none; }
+.tw-stat.up { animation: tw-pop .3s ease-out; } .tw-stat.up b { color: #9fe6a0; }
+.tw-ctl { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; min-width: 40px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.35); white-space: nowrap; flex: none; font-size: 12px; }
+.tw-ctl + .tw-ctl { margin-left: 0; } .tw-ctl em { font-style: normal; font-weight: 800; }
+.tw-sw { width: 30px; height: 16px; border-radius: 999px; background: rgba(255,255,255,.2); position: relative; } .tw-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #cfd6cf; transition: left .12s; }
+.tw-ctl.on { border-color: var(--ally); } .tw-ctl.on .tw-sw { background: var(--ally); } .tw-ctl.on .tw-sw::after { left: 16px; background: #fff; }
+
+/* 가운데: 장면 */
+.tw-mid { flex: 1; min-height: 0; display: flex; }
+.tw-land { flex: 1; min-width: 0; position: relative; overflow: hidden; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); container-type: size;
+  background: linear-gradient(#27405a 0%, #3b5a6a 38%, #4a6a5c 60%, #35523a 60.5%, #2c4530 100%); }
+.tw-scene { position: absolute; inset: 0; --pz: 56px; --bh: 100px; --kw: 54px; }
+@supports (height: 1cqh) { .tw-scene { --pz: clamp(52px, 34cqh, 112px); --bh: min(100cqh - var(--pz) - 12px, 230px); --kw: clamp(50px, 9cqw, 74px); } }
+.tw-hill { position: absolute; bottom: calc(var(--pz) + 6%); border-radius: 50% 50% 0 0; background: #2f4a44; opacity: .8; pointer-events: none; }
+.tw-hill.a { left: -6%; width: 46%; height: 34%; } .tw-hill.b { right: -8%; width: 58%; height: 26%; background: #2a4340; }
+.tw-wall { position: absolute; left: 0; right: 0; bottom: var(--pz); height: 14%; background: #5a5446; border-top: 3px solid #6d6656; pointer-events: none; transition: height .5s; }
+.tw-land.g5 .tw-wall { height: 30%; background: #6b6658; border-top: 0; -webkit-mask: linear-gradient(#000, #000) bottom / 100% calc(100% - 7px) no-repeat, repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 24px) top / 100% 8px no-repeat; mask: linear-gradient(#000, #000) bottom / 100% calc(100% - 7px) no-repeat, repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 24px) top / 100% 8px no-repeat; }
+.tw-yard { position: absolute; left: 0; right: 0; bottom: 0; height: var(--pz); background: linear-gradient(#57704a, #4a613f); border-top: 2px solid rgba(255,255,255,.14); pointer-events: none; }
+.tw-yard::after { content: ''; position: absolute; left: 8%; right: 8%; top: 38%; height: 44%; border-radius: 50%; background: rgba(210,190,140,.16); }
+.tw-path { position: absolute; left: 38%; width: 24%; bottom: 0; height: var(--pz); background: rgba(214,196,150,.2); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); pointer-events: none; }
+.tw-post { position: absolute; bottom: calc(var(--pz) * .12); width: 5px; height: calc(var(--pz) * .5); border-radius: 2px; background: #6a5238; box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; } .tw-post.l { left: 1.5%; } .tw-post.r { right: 1.5%; }
+.tw-banner { display: none; position: absolute; left: 50%; bottom: calc(var(--pz) + var(--bh) * .72); width: 26px; height: 34px; margin-left: -13px; background: var(--ally); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); pointer-events: none; }
+.tw-land.g6 .tw-banner { display: block; }
+
+/* 건물 도형(단추) — 건물 칸의 왼쪽. 오른쪽 빈 자리 = 일하는 기사가 서는 곳 */
+.tw-bld { position: absolute; bottom: var(--pz); width: 14%; height: var(--bh); padding: 0; border: 0; background: none; font-size: calc(var(--bh) / 10) !important; }
+.tw-bld { --hh: 64%; } .tw-land.g3 .tw-bld { --hh: 78%; } .tw-land.g5 .tw-bld { --hh: 86%; } .tw-bld[data-arg="patrol"] { --hh: 84%; } .tw-land.g3 .tw-bld[data-arg="patrol"] { --hh: 94%; }
+.tw-house { position: absolute; left: 0; right: 0; bottom: 0; height: var(--hh); transition: height .5s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
+.tw-land.grow .tw-house { animation: tw-grow .6s cubic-bezier(.2, 1.5, .4, 1); transform-origin: 50% 100%; }
+@keyframes tw-grow { 0% { transform: scale(1, .7); } 60% { transform: scale(1.06, 1.1); } 100% { transform: none; } }
+.tw-house .wl { position: absolute; left: 6%; right: 6%; bottom: 0; top: 2.6em; background: var(--wc, #8d7a5e); border-radius: 3px 3px 0 0; box-shadow: inset 0 -.5em 0 rgba(0,0,0,.18), inset .35em 0 0 rgba(255,255,255,.08); }
+.tw-house .rf { position: absolute; left: -3%; right: -3%; top: 0; height: 2.9em; background: var(--rc, #8a4f38); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tw-land.g2 .tw-house .rf { filter: saturate(1.3) brightness(1.12); }
+.tw-house .dr { position: absolute; left: 50%; bottom: 0; width: 1.9em; height: 2.3em; margin-left: -.95em; background: #2a221c; border-radius: .9em .9em 0 0; }
+.tw-house .wn { position: absolute; top: 3.3em; left: 16%; width: 1.25em; height: 1.25em; background: #26303a; border-radius: 2px; box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
+.tw-house .wn.b { left: auto; right: 16%; display: none; } .tw-land.g2 .tw-house .wn.b { display: block; }
+.tw-bld.has .wn { background: #ffd76a; box-shadow: 0 0 .7em rgba(255,215,106,.7); }
+.tw-house .sm { position: absolute; right: 18%; top: -.4em; width: .9em; height: .9em; border-radius: 50%; background: rgba(230,230,230,.55); opacity: 0; }
+.tw-bld.has .sm { animation: tw-smoke 2.6s linear infinite; } .tw-bld.has .sm.b { animation-delay: -1.3s; }
+@keyframes tw-smoke { 0% { transform: none; opacity: 0; } 15% { opacity: .7; } 100% { transform: translate(.9em, -2.6em) scale(1.8); opacity: 0; } }
+.tw-house .fl { position: absolute; left: 50%; top: -1.9em; width: 2em !important; height: 2em !important; margin-left: -.2em; color: var(--ally); display: none !important; transform-origin: 20% 100%; }
+.tw-land.g4 .tw-house .fl { display: inline-flex !important; } .tw-bld.has .fl { animation: tw-flag 1.8s ease-in-out infinite; }
+@keyframes tw-flag { 0%, 100% { transform: skewY(0); } 50% { transform: skewY(-8deg) scaleX(.92); } }
+.tw-bld > i { position: absolute; left: 50%; bottom: 36%; width: 2.6em; height: 2.6em; margin-left: -1.3em; color: #f1e6c8; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); pointer-events: none; }
+.tw-bld > i { bottom: calc(var(--hh) - 4.6em); }
+/* 건물마다 다른 모양: 주점 = 넓은 박공 지붕 + 굴뚝 · 훈련소 = 낮고 납작한 지붕 · 정련소 = 둥근 지붕(화덕) · 치안 = 좁고 높은 망루 */
+.tw-bld[data-arg="tavern"] { --wc: #94795a; --rc: #9a5238; }
+.tw-bld[data-arg="training"] { --wc: #7d7a62; --rc: #5e6a4a; } .tw-bld[data-arg="training"] .rf { clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%); height: 1.6em; top: 1.2em; } .tw-bld[data-arg="training"] .sm { display: none; }
+.tw-bld[data-arg="refinery"] { --wc: #72737c; --rc: #4d5a78; } .tw-bld[data-arg="refinery"] .rf { clip-path: none; border-radius: 50% 50% 0 0 / 100% 100% 0 0; left: 4%; right: 4%; } .tw-bld[data-arg="refinery"].has .dr { background: radial-gradient(#ffb04a, #b3401c 70%); }
+.tw-bld[data-arg="patrol"] { --wc: #7a6c58; --rc: #6b3f3a; } .tw-bld[data-arg="patrol"] .tw-house { left: 22%; right: 22%; } .tw-bld[data-arg="patrol"] .rf { left: -18%; right: -18%; } .tw-bld[data-arg="patrol"] .sm, .tw-bld[data-arg="patrol"] .wn.b { display: none !important; } .tw-bld[data-arg="patrol"] .wn { left: 50%; margin-left: -.62em; }
+/* 건물 이름표: 기사를 골랐을 때만(어디에 맡길지 고르는 때) · 잘 맞는 곳은 초록 테 + 통통 */
+.tw-bld > b { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,.72); font-size: 12px; font-weight: 800; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.tw-land.picking .tw-bld > b { opacity: 1; }
+.tw-bld.want > b { background: #2f6b3a; box-shadow: 0 0 0 2px #9fe6a0; } .tw-bld.want .tw-house { animation: tw-want .7s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes tw-want { from { transform: none; } to { transform: scale(1.04, 1.06); } }
+/* 상태 표시: ● 맡은 기사 없음 · ✓ 맡는 중 · ✓(금테) 잘 맞는 일 */
+.tw-chief { position: absolute; right: -2px; bottom: calc(var(--hh) - 1.5em); transition: bottom .5s; width: 20px; height: 20px; border-radius: 50%; background: #2f6b3a; border: 2px solid #9fe6a0; display: grid; place-items: center; pointer-events: none; }
+.tw-chief b { display: none; }
+.tw-chief::after { content: ''; width: 9px; height: 5px; border-left: 2.5px solid #fff; border-bottom: 2.5px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.tw-chief.none { background: rgba(0,0,0,.45); border: 2px dashed rgba(255,255,255,.5); } .tw-chief.none::after { width: 6px; height: 6px; border: 0; border-radius: 50%; background: rgba(255,255,255,.6); transform: none; }
+.tw-chief.match { border-color: #ffe27a; box-shadow: 0 0 6px rgba(255,226,122,.8); } .tw-chief.new { animation: tw-in .3s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* 기사 도형(단추) — 자리는 화면 코드가 %로 준다(--x) · 일하는 기사는 건물 옆(.work), 쉬는 기사는 앞마당 */
+.tw-knights { position: absolute; inset: 0; pointer-events: none; }
+.tw-krow, .tw-visitor { position: absolute; left: calc(var(--x) * 1% - var(--kw) / 2); bottom: 2px; width: var(--kw); height: calc(var(--pz) - 4px); pointer-events: auto; min-height: 0 !important; }
+.tw-krow.work { bottom: var(--pz); }
+.tw-knight, .tw-join { position: absolute; inset: 0; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 0 !important; }
+.tw-knight > b, .tw-join > b { font-size: 11.5px; font-weight: 800; line-height: 13px; padding: 0 6px; border-radius: 999px; background: rgba(0,0,0,.5); white-space: nowrap; }
+.tw-knight.sel > b { background: #fff; color: #10202e; }
+.tw-knight.sel::before { content: ''; position: absolute; left: 50%; bottom: 12px; width: 78%; height: 22%; margin-left: -39%; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 8px #fff; animation: tw-ring 1s ease-in-out infinite alternate; }
+@keyframes tw-ring { from { transform: scale(.9); opacity: .6; } to { transform: scale(1.08); opacity: 1; } }
+.tw-fig { position: relative; flex: none; width: 3.4em; height: 4em; font-size: calc((var(--pz) - 4px - 13px) / 4); pointer-events: none; }
+.tw-fig .sh { position: absolute; left: 12%; right: 12%; bottom: -.15em; height: .7em; border-radius: 50%; background: rgba(0,0,0,.35); }
+.tw-fig .bd { position: absolute; inset: 0; transform-origin: 50% 100%; transform: scale(var(--sz, 1)); }
+.tw-fig .to { position: absolute; left: .85em; bottom: 0; width: 1.7em; height: 2.1em; border-radius: .8em .8em .35em .35em; background: var(--kc, #8fb4e6); box-shadow: inset -.3em -.3em 0 rgba(0,0,0,.2), 0 0 0 1.5px rgba(0,0,0,.45); }
+.tw-fig .hd { position: absolute; left: 1.05em; bottom: 1.85em; width: 1.3em; height: 1.3em; border-radius: 50%; background: #ead9bd; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); transform-origin: 50% 100%; }
+.tw-fig .hd::after { content: ''; position: absolute; left: .62em; top: .5em; width: .2em; height: .26em; border-radius: 50%; background: #2a221c; box-shadow: .36em 0 0 #2a221c; }
+.tw-fig .ear { position: absolute; top: -.32em; width: .5em; height: .62em; background: var(--kc); border-radius: 60% 60% 20% 20%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.4); } .tw-fig .ear.l { left: -.02em; transform: rotate(-22deg); } .tw-fig .ear.r { right: -.02em; transform: rotate(22deg); }
+.tw-fig .helm { position: absolute; left: -.16em; top: -.34em; width: 1.62em; height: .92em; border-radius: .8em .8em .15em .15em; background: #9aa3ad; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45), inset -.2em -.15em 0 rgba(0,0,0,.2); transform: rotate(-9deg); }
+.tw-fig .tail { position: absolute; left: .25em; bottom: .25em; width: .95em; height: .42em; border-radius: .4em; background: var(--kc); box-shadow: 0 0 0 1.5px rgba(0,0,0,.4); transform-origin: 100% 50%; transform: rotate(28deg); animation: tw-wag .5s ease-in-out infinite alternate; }
+@keyframes tw-wag { from { transform: rotate(18deg); } to { transform: rotate(46deg); } }
+.tw-fig.tired .tail { animation: none; transform: rotate(-24deg); }
+.tw-fig .wing { position: absolute; bottom: .55em; width: .95em; height: 1.55em; background: #3f6e56; border-radius: 80% 20% 60% 40%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.4); } .tw-fig .wing.l { left: .2em; } .tw-fig .wing.r { right: .2em; transform: scaleX(-1); }
+.tw-fig .shield { position: absolute; left: .35em; bottom: .15em; width: 1.25em; height: 1.55em; border-radius: .25em .25em .62em .62em; background: #cfd6de; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45), inset 0 0 0 .22em var(--kc); }
+.tw-fig .scarf { position: absolute; left: .8em; bottom: 1.72em; width: 1.8em; height: .42em; border-radius: .2em; background: #f3efe6; box-shadow: 0 0 0 1.5px rgba(0,0,0,.35); }
+.tw-fig .wp { position: absolute; right: -.05em; bottom: .5em; width: 1.9em !important; height: 1.9em !important; color: #f1f1f1; filter: drop-shadow(0 0 1px #000); transform-origin: 30% 80%; }
+.tw-fig .pen { position: absolute; left: 50%; top: -.75em; width: .9em; height: .7em; margin-left: -.45em; background: var(--ally); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 0 1px #000); }
+.tw-fat { position: absolute; right: 1px; top: 30%; display: flex; flex-direction: column-reverse; gap: 2px; pointer-events: none; } .tw-fat > i { width: 5px !important; height: 5px !important; border-radius: 50%; background: #e0a85a; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+/* 대기 몸짓 — 성향마다 하나 · 박자(--beat)는 기사마다 다르다(⚑ 몸짓은 추측) */
+.tw-fig .hb { position: absolute; inset: 0; transform-origin: 50% 100%; animation: tw-i-breathe var(--beat, 4s) ease-in-out infinite; animation-delay: var(--ph, 0s); }
+.tw-fig .mv { position: absolute; inset: 0; transform-origin: 50% 100%; }   /* .hb = 성향의 버릇(쉴 때도 일할 때도) · .mv = 일하는 몸짓 · 걸음(그 위에 겹친다 — 검수 반영: 일을 맡겨도 성향이 사라지지 않게) */
+@keyframes tw-i-breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.02, 1.045); } }
+/* 보호(포치): 두리번 — 왼쪽 · 오른쪽을 재빨리 보고, 한 번 움찔 */
+.tw-fig.d-protect .hb { animation-name: tw-i-glance; } .tw-fig.d-protect .hd { animation: tw-i-look var(--beat) steps(1) infinite; animation-delay: var(--ph, 0s); }
+@keyframes tw-i-glance { 0%, 58%, 74%, 100% { transform: none; } 62% { transform: translateY(-.34em) scale(.97, 1.05); } 68% { transform: scale(1.05, .95); } }
+@keyframes tw-i-look { 0%, 100% { transform: none; } 14% { transform: translateX(-.16em) rotate(-7deg); } 30% { transform: translateX(.16em) rotate(7deg); } 46% { transform: none; } }
+/* 고수(라디아): 느리고 깊은 숨 — 방패를 한 번 고쳐 든다 */
+.tw-fig.d-holdLine .hb { animation-name: tw-i-breathe; } .tw-fig.d-holdLine .shield { animation: tw-i-shield var(--beat) ease-in-out infinite; animation-delay: var(--ph, 0s); }
+@keyframes tw-i-shield { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-.28em); } 90% { transform: translateY(.05em); } }
+/* 후방(노르테): 거의 안 움직인다 — 고개만 천천히 멀리 훑는다 */
+.tw-fig.d-rearguard .hb { animation: none; } .tw-fig.d-rearguard .hd { animation: tw-i-scan var(--beat) ease-in-out infinite; animation-delay: var(--ph, 0s); }
+@keyframes tw-i-scan { 0%, 100% { transform: rotate(-9deg) translateX(-.1em); } 50% { transform: rotate(9deg) translateX(.1em); } }
+/* 거부(루디): 발을 두 번 굴러 딛고 꼿꼿이 선다 */
+.tw-fig.d-noRetreat .hb { animation-name: tw-i-plant; animation-timing-function: linear; }
+@keyframes tw-i-plant { 0%, 12%, 24%, 100% { transform: none; } 6% { transform: translateY(-.2em); } 18% { transform: translateY(-.2em); } 30% { transform: scale(1.04, .96); } 36% { transform: none; } }
+/* 돌파(엘리나): 가만히 못 있는다 — 좌우로 서성인다 */
+.tw-fig.d-breakthrough .hb { animation-name: tw-i-pace; }
+@keyframes tw-i-pace { 0%, 100% { transform: translateX(-.42em) rotate(-3deg); } 25% { transform: translateX(0) translateY(-.12em); } 50% { transform: translateX(.42em) rotate(3deg); } 75% { transform: translateX(0) translateY(-.12em); } }
+/* 지쳤다(피로가 절반 넘음): 축 처져서 느리게 숨 쉰다 — 벌은 없다(보이기만) */
+.tw-fig.tired .hb { animation: tw-i-tired 3.8s ease-in-out infinite !important; } .tw-fig.tired .hd { animation: none !important; transform: translateY(.14em) rotate(10deg); }
+@keyframes tw-i-tired { 0%, 100% { transform: scale(1.04, .9); } 50% { transform: scale(1.02, .94); } }
+/* 일하는 몸짓 — 건물마다: 주점 = 젓는다 · 훈련소 = 찌른다 · 정련소 = 내려친다 · 치안 = 살핀다 */
+.tw-fig.w-tavern .mv { animation: tw-w-stir calc(1.5s * var(--wk, 1)) ease-in-out infinite; } .tw-fig.w-tavern .wp { animation: tw-w-spin calc(1.5s * var(--wk, 1)) linear infinite; }
+@keyframes tw-w-stir { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-.06em); } }
+@keyframes tw-w-spin { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+.tw-fig.w-training .mv { animation: tw-w-strike calc(1.25s * var(--wk, 1)) cubic-bezier(.3, 0, .2, 1) infinite; }
+@keyframes tw-w-strike { 0%, 55%, 100% { transform: none; } 20% { transform: translateX(.3em) rotate(4deg); } 32% { transform: translateX(-.7em) rotate(-8deg); } 44% { transform: translateX(-.2em); } }
+.tw-fig.w-refinery .wp { animation: tw-w-hammer calc(.95s * var(--wk, 1)) cubic-bezier(.5, 0, .9, .4) infinite; } .tw-fig.w-refinery .mv { animation: tw-w-bob calc(.95s * var(--wk, 1)) ease-in-out infinite; }
+@keyframes tw-w-hammer { 0%, 100% { transform: rotate(38deg); } 55% { transform: rotate(-58deg); } 70% { transform: rotate(-50deg); } }
+@keyframes tw-w-bob { 0%, 50%, 100% { transform: none; } 62% { transform: scale(1.04, .95); } }
+.tw-fig.w-patrol .mv { animation: tw-w-watch calc(3.2s * var(--wk, 1)) ease-in-out infinite; }
+@keyframes tw-w-watch { 0%, 100% { transform: translateX(-.3em); } 50% { transform: translateX(.3em); } 25%, 75% { transform: translateY(-.1em); } }
+/* 걸어가는 중(자리가 바뀌었을 때 — 화면 코드가 붙였다 뗀다) */
+.tw-fig.walk .mv { animation: tw-walk .24s ease-in-out infinite alternate !important; }
+@keyframes tw-walk { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-.26em) rotate(5deg); } }
+/* 찾아온 기사: 반투명 + 느낌표 통통 + «맞이하기» 초록 이름표 */
+.tw-join .tw-fig { opacity: .7; } .tw-join > b { background: #2f6b3a; box-shadow: 0 0 0 1.5px #9fe6a0; }
+.tw-join::before { content: '!'; position: absolute; left: 50%; top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #9fe6a0; color: #10301a; font-size: 12px; font-weight: 900; line-height: 16px; text-align: center; animation: tw-bang .7s ease-in-out infinite alternate; z-index: 1; }
+@keyframes tw-bang { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+.tw-krow.new .tw-fig { animation: tw-in .35s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* 말풍선(기사의 한 마디) · 팻말(건물을 눌렀을 때) · 떠오르는 숫자(시설이 한 일) — 누름을 가리지 않는다 */
+.tw-say, .tw-signb { position: absolute; left: clamp(21%, var(--x) * 1%, 79%); transform: translateX(-50%); max-width: 40%; min-width: 120px; padding: 4px 10px; border-radius: 10px; background: rgba(250,248,240,.96); color: #1c1a16; font-size: 12.5px; line-height: 1.3; pointer-events: none; z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,.45); animation: tw-in .16s ease-out, tw-out .4s ease-in var(--fade, 4.5s) forwards; }
+.tw-say { bottom: calc(var(--pz) - 6px); max-width: 62%; padding: 3px 10px; } .tw-say.work { left: calc(var(--wx, 16) * 1%); transform: none; width: 20.5%; min-width: 0; max-width: none; bottom: auto; top: 3px; animation-name: tw-card, tw-out; }   /* 건물의 ✓ 표시를 덮지 않는다(검수 반영 — 640×260) */
+.tw-say b { font-weight: 900; margin-right: 6px; } .tw-say small { opacity: .6; font-size: 10.5px; } .tw-say span { display: inline; margin-left: 2px; } .tw-say.work small { display: none; } .tw-say.work span { display: block; margin: 0; }
+.tw-signb { bottom: calc(var(--pz) + var(--bh) * .3); background: rgba(20,24,20,.94); color: var(--text); font-weight: 800; white-space: nowrap; max-width: none; }
+@keyframes tw-out { to { opacity: 0; visibility: hidden; } }
+.tw-float { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--pz) + var(--bh) * .55); transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,.6); color: #9fe6a0; font-size: 14px; font-weight: 900; white-space: nowrap; pointer-events: none; z-index: 4; opacity: 0; animation: tw-float var(--dur, 1.6s) ease-out var(--delay, 0s) forwards; }
+@keyframes tw-float { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 25% { transform: translate(-50%, -2px) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -26px); } }
+
+/* 아래 한 줄: [한 번에 맡기기][모두 쉬기] 지금 할 일 한 줄 [출격 — 금색은 여기 한 곳] */
+.tw-foot { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tw-quick { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; min-width: 46px; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 13px; white-space: nowrap; } .tw-quick.dim { opacity: .45; } .tw-quick b { font-weight: 700; }
+.tw-now { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; opacity: .9; } .tw-now i { width: 14px; height: 14px; } .tw-now b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-go { flex: none; min-width: 150px; min-height: 46px; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; position: relative; } .tw-go i { width: 22px; height: 22px; }
+/* 가장 눈에 띄는 것은 «출격» 하나: 금빛이 천천히 숨 쉰다(투명도만 바꾼다 — 핸드폰에서 가볍게) */
+.tw-go::after { content: ""; position: absolute; inset: -2px; border-radius: 14px; box-shadow: 0 0 16px 2px rgba(255,226,122,.85); opacity: 0; pointer-events: none; animation: tw-goglow 1.6s ease-in-out infinite alternate; }
+@keyframes tw-goglow { from { opacity: 0; } to { opacity: 1; } }
+/* 핸드폰 가로(높이 430 아래): 작은 단추 둘은 그림만(글줄 8 이하) — 누르면 아래 줄에 무슨 일이 났는지 뜬다 */
+.tw-quick { padding: 4px 10px; } .tw-quick b { font-size: 12.5px; }
+@media (max-width: 700px) { .tw-go { min-width: 120px; } .tw-stat { padding: 2px 8px; } }
+
+/* 겹침 창: 출격(누가 나가나 + 어디로) · 귀환 정산 */
+.tw-over { position: absolute; inset: 0; background: rgba(4,6,4,.74); display: grid; place-items: center; padding: 6px; z-index: 5; }
+.tw-card { width: min(780px, 100%); max-height: 100%; overflow: hidden; background: rgba(18,24,20,.98); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; animation: tw-card .16s ease-out; }
+.tw-card > * { flex-shrink: 0; }
+.tw-card h2 { margin: 0; font-size: 18px; } .tw-card h3 { margin: 0; font-size: 13px; opacity: .85; font-weight: 800; }
+.tw-card > .tw-cardmid { flex: 0 1 auto; min-height: 0; overflow-y: auto; width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: center; touch-action: pan-y; overscroll-behavior: contain; }
+/* 출격 창: 왼쪽 = 누가 나가나(작은 싸움터 미리보기 + 성향 한 줄) · 오른쪽 = 어디로(큰 단추 셋) */
+.tw-card.sortie { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px 12px; align-items: stretch; text-align: left; }
+.tw-who { grid-row: 1 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.tw-field { position: relative; flex: 1 1 84px; min-height: 70px; max-height: 150px; border-radius: 10px; overflow: hidden; background: linear-gradient(90deg, #2c4530, #3a4a36 60%, #4a3a34); --pz: 46px; }
+.tw-field .tw-fig { position: absolute; left: calc(var(--fx) * 1%); top: calc(var(--fy) * 1%); margin: -2.6em 0 0 -1.7em; font-size: clamp(6px, 5.2cqh, 10px); z-index: 1; }
+.tw-field { container-type: size; }
+/* 줄: 뒤 · 앞 · 적 — 누가 앞/뒤에 서는지 · 적이 어느 쪽에서 오는지 */
+.tw-zone { position: absolute; top: 0; bottom: 0; border-right: 1px dashed rgba(255,255,255,.22); } .tw-zone small { position: absolute; left: 4px; top: 1px; font-size: 10px; font-weight: 800; opacity: .6; }
+.tw-zone.back { left: 0; width: 23%; background: rgba(0,0,0,.14); } .tw-zone.front { left: 23%; width: 28%; } .tw-zone.foe { left: 62%; right: 0; width: auto; border: 0; border-left: 1px dashed rgba(255,120,100,.4); background: rgba(160,50,40,.16); } .tw-zone.foe small { left: auto; right: 5px; color: #ffb3a6; opacity: .9; }
+.tw-come { position: absolute; left: 52%; width: 10%; top: 50%; height: 14px; margin-top: -7px; background: repeating-linear-gradient(90deg, transparent 0 4px, rgba(255,140,120,.55) 4px 6px); -webkit-mask: linear-gradient(90deg, transparent, #000); mask: linear-gradient(90deg, transparent, #000); clip-path: polygon(0 50%, 30% 0, 30% 30%, 100% 30%, 100% 70%, 30% 70%, 30% 100%); animation: tw-come 1.2s linear infinite; }
+@keyframes tw-come { from { transform: translateX(5px); opacity: .9; } to { transform: translateX(-5px); opacity: .3; } }
+.tw-field .tw-foe { position: absolute; left: calc(var(--fx) * 1%); top: calc(var(--fy) * 1%); width: clamp(11px, 9cqh, 18px); height: clamp(11px, 9cqh, 18px); margin: -7px; border-radius: 40% 40% 30% 30%; background: var(--enemy, #e0503c); box-shadow: 0 0 0 1.5px rgba(0,0,0,.45), inset -3px -3px 0 rgba(0,0,0,.2); animation: tw-foe 3s ease-in-out calc(var(--i) * -.4s) infinite; }
+.tw-field .tw-foe::before { content: ''; position: absolute; left: 22%; top: 30%; width: 14%; height: 18%; border-radius: 50%; background: #2a1512; box-shadow: 5px 0 0 #2a1512; }
+@keyframes tw-foe { 0%, 100% { transform: none; } 50% { transform: translateX(-9px); } }
+/* 어디로 가나(성향 색 선 — 멈춘 그림으로도 기사마다 다르다): 가는 선 + 닿는 자리 고리 · 제자리 = 앞을 막는 띠 · 쏜다 = 점선 */
+.tw-plan { position: absolute; left: calc(var(--fx) * 1%); top: calc(var(--fy) * 1%); width: calc(var(--len, 0) * 1%); height: 3px; margin-top: 2px; border-radius: 2px; background: var(--dc); opacity: .7; transform-origin: 0 50%; }
+.tw-plan.shot { background: repeating-linear-gradient(90deg, var(--dc) 0 5px, transparent 5px 9px); height: 2px; transform: none; }
+.tw-plan.hold { left: calc(var(--fx) * 1% + 5.5%); top: calc(var(--fy) * 1% - 13%); width: 4px; height: 26%; margin: 0; background: var(--dc); opacity: .85; }
+.tw-goal { position: absolute; left: calc(var(--gx) * 1%); top: calc(var(--gy) * 1%); width: 12px; height: 8px; margin: -1px 0 0 -6px; border-radius: 50%; border: 2px solid var(--dc); opacity: .9; }
+.tw-field .arrow { position: absolute; left: 100%; top: 40%; width: 1.6em; height: 2px; background: #fff; opacity: 0; }
+/* 어떻게 싸울지의 예감(3초 돌림 — 성향 그대로): 고수 = 제자리 · 보호 = 뒤의 동료 곁으로 · 후방 = 뒤에서 쏜다 · 거부 = 앞으로 딛고 안 물러남 · 돌파 = 적 뒤로 */
+.tw-field .p-holdLine { animation: tw-p-hold 3s ease-in-out infinite; } @keyframes tw-p-hold { 0%, 100% { transform: none; } 50% { transform: scale(1.08); } }
+.tw-field .p-go { animation: tw-p-go 3s cubic-bezier(.5, 0, .2, 1) infinite; } @keyframes tw-p-go { 0%, 15%, 100% { left: calc(var(--fx) * 1%); top: calc(var(--fy) * 1%); } 42%, 80% { left: calc(var(--gx) * 1%); top: calc(var(--gy) * 1%); } }   /* 선 자리 → 가는 자리 → 돌아옴(보호 · 거부 · 돌파) */
+.tw-field .p-rearguard .arrow { animation: tw-p-shoot 3s linear infinite; } @keyframes tw-p-shoot { 0%, 30% { opacity: 0; transform: none; } 34% { opacity: 1; } 60% { opacity: 1; transform: translateX(50cqw); } 64%, 100% { opacity: 0; transform: translateX(50cqw); } }
+
+.tw-caps { display: flex; flex-direction: column; gap: 1px; } .tw-cap { display: flex; align-items: baseline; gap: 6px; font-size: 12px; min-width: 0; } .tw-cap b { flex: none; } .tw-cap em { flex: none; font-style: normal; font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 999px; color: #10151a; background: var(--dc, #fff); } .tw-cap small { opacity: .8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-roster { display: flex; gap: 5px; flex-wrap: nowrap; } .tw-party { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 2px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.4); font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
+.tw-party.on { background: var(--ally); border-color: #fff; color: #06121f !important; opacity: 1; }
+.tw-sorties { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px; min-height: 0; }
+.tw-sortie { flex: 1 1 0; min-height: 44px; padding: 4px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; }
+.tw-sortie i { grid-row: 1 / 3; width: 28px; height: 28px; } .tw-sortie b { font-size: 17px; align-self: end; } .tw-sortie small { font-size: 11px; opacity: .75; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-sortie.main { grid-column: 1 / -1; border: 0; background: linear-gradient(#ffe27a, #e0a91c); color: #2a2016 !important; box-shadow: 0 3px 0 #7a5a10; } .tw-sortie.main b { font-size: 21px; } .tw-sortie.main i { width: 34px; height: 34px; } .tw-sortie.main small { opacity: .85; font-weight: 700; }
+.tw-sortie:not(.main) { opacity: .88; } .tw-sortie:not(.main) b { font-size: 15px; } .tw-sortie:not(.main) i { width: 22px; height: 22px; }
+.tw-close { justify-self: end; min-height: 38px; min-width: 96px; }
+.tw-sortie:not(.main) small { font-size: 10px; }
+@media (max-height: 300px), (max-width: 700px) { .tw-sortie:not(.main) small { display: none; } .tw-sortie:not(.main) b { align-self: center; grid-row: 1 / 3; } }
+@media (max-height: 300px) { .tw-cap small { display: none; } .tw-caps { flex-direction: row; gap: 10px; } }
+/* 귀환 정산 — «받는 순간»: 줄이 하나씩 통 튀어 들어온다(--i 차례 × --step) · 카드를 한 번 누르면 전부 바로 보인다 · «영지로»는 처음부터 눌린다(기다림 강요 없음) */
+.tw-card.settle { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); align-items: center; gap: 6px 12px; }
+.tw-card.settle > .tw-cardhead { display: flex; align-items: baseline; gap: 10px; grid-column: 1; min-width: 0; } .tw-sethead { margin: 0; opacity: .8; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw-card.settle > .tw-ok { grid-column: 2; grid-row: 1; min-width: 140px; min-height: 42px; font-size: 16px; justify-content: center; text-align: center; }
+.tw-card.settle > .tw-cardmid { grid-column: 1 / -1; grid-row: 2; align-self: stretch; }
+.tw-setcols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; width: 100%; } .tw-setcol { display: flex; flex-direction: column; gap: 3px; }
+.tw-setline { display: flex; align-items: center; gap: 6px; font-size: 14px; text-align: left; } .tw-setline i { width: 16px; height: 16px; color: #9fe0ff; } .tw-setline.fac { font-size: 12.5px; opacity: .9; }
+.tw-setvalue, .tw-setlevel { display: flex; align-items: center; gap: 8px; padding: 3px 14px; border-radius: 999px; background: rgba(120,220,130,.14); border: 1px solid rgba(120,220,130,.5); font-size: 14px; } .tw-setlevel small { opacity: .8; font-size: 11.5px; }
+.tw-setsay { display: flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 10px; background: rgba(0,0,0,.35); font-size: 13px; text-align: left; } .tw-setsay b { color: #bcd8ff; white-space: nowrap; }
+.tw-card.settle.reveal .rv { animation: tw-rv .3s cubic-bezier(.2, 1.5, .4, 1) calc(var(--i) * var(--step, .4s)) both; }
+@keyframes tw-rv { from { opacity: 0; transform: scale(.7); } 70% { transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.tw-skip { font-size: 10.5px; opacity: 0; } .tw-card.settle.reveal .tw-skip { opacity: .55; }
+@media (min-height: 501px) { .tw-card { padding: 14px 18px; gap: 10px; } .tw-card h2 { font-size: 21px; } .tw-field { flex-basis: 130px; } .tw-sortie { min-height: 64px; } }

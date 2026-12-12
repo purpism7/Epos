@@ -1,0 +1,1030 @@
+{
+  "_source": {
+    "이 파일 (정신 능력치 둘째 판 — 볼 판 2026-11-28)": "명세 «정신-능력치-걸-자리-명세-한장»(Epos/Docs/20_시스템 · 읽기만) 둘째 판의 «가장 싼 꼴 둘»을 제제가 눈으로 가를 판 둘. 화면은 주소로만 연다(?mental=A · ?mental=B — src/game/arenaRules.ts mentalOverlay). 기본 판 · 옛 시험 · 골든은 이 파일을 모른다(rules.spot 이 없으면 옛 판).",
+    "spot": "⚑ 명세 2′-1 의 값 그대로: offs 0.75 · 1.5 · 2.25 · wLane 1 · wCover 1.5 · wDist 0.15 · gate 1.2 · gate0 0.1 · settleStep 10(판단력 20 = 고친 뒤 2발). 명세에 없는 것(⚑ 이 판의 읽기): margin 0.5(경기장 가장자리 — 거리 두기 kite 와 같은 값) · gap 0.1(다른 유닛과 겹침 여유 — kite 와 같은 값) · arrive 0.08(닿았다고 봄 — 0.15 는 선 가장자리에서 아직 막힌 자리에서 쏘게 했다) · walkSec 3(이 안에 못 닿으면 버리고 제자리에서 쏨 — 궁수 걷기 빠르기로 2.25 를 가는 데 약 1.5초).",
+    "boards": "판 A = 적 팀에 궁수 둘(대담성 18 · 활동력 18 / 대담성 18 · 활동력 3) + 앞에 근접 하나(선이 막힘) · 사격 자리 규칙 켬. 판 B = 적 팀에 같은 근접 기사 둘(승부욕 18 / 3 · 성향 · 임무 · 나머지 같음) + 궁수 하나 · 사격 자리 규칙 끔. 적 팀에 둔 까닭: 아군 명단은 편성 창(고른 종류)에서 다시 만들어져 기사마다의 능력치 · 이름이 남지 않는다 — 적 명단은 덮개의 것이 그대로 쓰인다(화면 파일을 고치지 않고 이름으로 누가 어느 값인지 보이게). 이름 = 화면에 뜨는 기사 이름(카드 · 머리 위).",
+    "spot3": "⚑ 명세 2″-2 의 값 그대로(셋째 판 차례 ① — 안전 · 진형만): back 0 · 0.75 · 1.5 · wSafe 1 · wTeam 0.5 · teamBack 1.0 · teamFar 4.0. 옆 칸 · wLane · wCover · wDist · margin · gap = spot 그대로. 넣지 않은 것(다음 차례): gate3(옮길지 문턱은 둘째 판 spotMove 그대로 — 팀장 지시) · lookSec(내다봄 0) · eyeMin · eyeNear · refreshMin · refreshMax · urgentCdSec. 명세에 없는 읽기 ⚑: 진형의 «적 쪽» = 팀 0 은 +x · 팀 1 은 −x(셈 도구 team1 과 같은 축) · 옆+뒤 칸의 옮길 거리 = √(옆² + 뒤²) · dDanger · dSafe = 성향의 거리 두기 거리(사거리 × kiteStartMul · kiteStopMul — 없으면 combat.kite 의 startDist · stopDist).",
+    "boardC": "판 C(셋째 판 차례 ①) = 적 팀에 근접 둘(앞) + 궁수 하나(대담성 · 활동력 18 · 이름 «진형 궁수») · 사격 자리 + 셋째 판 ①. 판 C0 = 같은 판에서 셋째 판 ①만 끔(둘째 판) — 같은 시드로 나란히 봄. 우리 노르테(능력치 없음 = 20)도 같은 규칙을 탄다(규칙은 판 전체).",
+    "formation": "⚑ 판단 명세(Epos/Docs/20_시스템/판단-6단계-명세-한장 · 읽기만) 2-10 의 «통에 넣을 가장 싼 꼴» — ② 진형 이동량 · ③ 함께 나아감만: advanceStep 0.5(명세 ⑥ 값 그대로). 넣지 않은 것(다음 판): ④ 이웃 돕기(helpRadius 4.0) · 2-11 곁/앞줄. 명세에 없는 읽기 ⚑: 칸은 판단 차례가 아니라 틱마다(틱 시작 자리로) 다시 셈한다(자리 지킴의 걸음이 판단 사이에도 칸을 따라가게 — 셈 도구 form1 이 틱마다 앵커를 바꾼 것과 같음) · 맞붙음 = 1-4(근접 사거리 긴 쪽 + 두 반경 + arena.counter.slack — 원거리 사거리는 안 셈) · 칸을 쓰는 곳 = 라인 고수 구역 · 임무(leash · chase false) 구역의 가운데와 자리 지킴(hold)의 갈 곳 — 근접 후방 유지가 앞 아군이 없을 때 쓰는 처음 자리는 그대로.",
+    "boardF": "판 F(진형 칸 2026-11-28) = 명세 판 «기본»(포치 · 라디아 · 노르테 vs 적 기사 A · B · C) 그대로 + 진형 칸 · 사격 자리 끔(한 번에 하나만 보이게). 판 F0 = 같은 판 진형 칸 끔(옛 처음 자리) — 같은 시드로 나란히 봄. 규칙은 판 전체(적 팀도 같은 규칙).",
+    "formationHelp": "⚑ 판단 명세 2-10 ④ 이웃 돕기만(2026-11-28 셋째): helpRadius 4.0(명세 ⑥ 값 그대로) — arena.formation 에 덧붙임(없으면 칸만 = 판 F). 명세에 없는 읽기 ⚑: «내 구역에 적이 없음» = 구역(라인 고수 · 임무)이 비고 반격할 맞붙은 적도 없어 자리 지킴으로 설 참일 때만 돕는다 · «우리 편과 맞붙음» = 나 아닌 살아 있는 우리 기사와 1-4 근접 정의로 맞붙음 · 칸 = 틱 시작에 셈한 칸.",
+    "boardFH": "판 FH(2026-11-28 셋째) = 판 F(«기본» + 진형 칸 · 사격 자리 끔) + 이웃 돕기. 판 F = 칸만 — 같은 시드로 나란히 봄.",
+    "formationGuard": "⚑ 판단 명세 2-11 보호 우선의 곁 / 앞줄만(2026-11-28 넷째): guardHyst 1.0(명세 ⑥ 값 그대로) — arena.formation 에 덧붙임(없으면 늘 곁 = 판 FH). 위협 반경 = 성향 protect.threatRadius 2.5 그대로(arena.json). 명세에 없는 읽기 ⚑: 위협 반경에 팀 전술의 leashAdd 를 더한다(옛 곁 규칙의 위협 후보와 같은 반경 — 유연형은 0) · 상태는 판단 차례(decide)에서만 바뀐다(셈 도구 form1 은 틱마다 바꿈) · 앞줄이어도 지킬 아군(guardOf)은 그대로 정하고 guard 이벤트도 옛 판처럼 · 상태가 바뀔 때 새 이벤트는 내지 않는다.",
+    "boardFG": "판 FG(2026-11-28 넷째) = 판 FH(«기본» + 진형 칸 + 이웃 돕기 · 사격 자리 끔) + 보호 우선 곁 / 앞줄. 판 FH = 곁 / 앞줄 끔(늘 곁) — 같은 시드로 나란히 봄.",
+    "spot3refresh": "⚑ 명세 2″-2 셋째 판 차례 ②(활동력 = 다시 고르는 간격)의 값 그대로(2026-11-28 다섯째): gate3 0.3(옮길지의 고정 문턱 — 둘째 판의 활동력 문턱 · 고친 뒤 2발을 갈음) · refreshMin 0.8 · refreshMax 6.0(활동력 20 · 1 의 간격 초) · urgentCdSec 1.2(급한 다시 고름 사이). spot3 에 덧붙임(넷 다 있어야 켜짐 · 없으면 차례 ① 그대로). 넣지 않은 것: lookSec · eyeMin · eyeNear(③ 지능 · 판단력 — 20 고정) · 거리 두기 합치기(④). 명세에 없는 읽기 ⚑: 급한 다시 고름의 «지금 자리» = 궁수가 지금 선 자리(후보의 기준점 P 가 아님) · 급한 다시 고름도 간격을 거기서 다시 잰다 · 거리 두기 중 · 장전 중 · 사격 자리로 걸어가는 중에는 급해도 다시 고르지 않는다(둘째 판 그대로 — 거리 두기가 먼저) · 표적이 바뀌어 자리가 버려져도 간격이 지나기 전엔 새로 고르지 않는다(«다시 고르지 않는 차례에는 아무것도 바꾸지 않는다»).",
+    "spot3eye": "⚑ 명세 2″-2 셋째 판 차례 ③(지능 · 판단력)의 값 그대로(2026-11-28 여섯째): lookSec 1.5(판단력 20 이 나를 표적으로 잡은 적 근접을 그 적의 빠르기 × 1.5초만큼 당겨 셈) · eyeMin 0.4(지능 0 의 선 검사 폭 배율) · eyeNear 1.5(지능 0 이 적 근접을 실제보다 멀게 읽는 거리). spot3 에 덧붙임(셋 다 있어야 켜짐 · 없으면 차례 ② 그대로). 시야 · 포지션 숙련은 20 그대로(명세 ⑪ ③ — 켜지 않음). 명세에 없는 읽기 ⚑: 지능 · 판단력 = 기사 값 → 종류의 값(명세 맞춤 판의 stats.judgment — 노르테 12 · 적 궁수 10 · 액티브 아낌 식이 읽는 그 값) → 20 · 좁힌 선 검사 폭은 lane 과 cover 둘 다에(둘째 판 spotFacts 의 «둘 다 같은 선 검사») · «지금 자리» = 후보를 매기는 기준점 P(지금 사거리 안이면 지금 선 자리) · 적의 빠르기 = 종류의 speed(버프 · 걸음 배율 뺌) · 당겨 센 거리가 0 아래면 그대로(안전 항이 0 으로 자름).",
+    "boardD": "판 D(셋째 판 차례 ② 2026-11-28) = 판 A 의 적 명단 그대로(적 근접 하나 + 궁수 둘 «활동력 18» / «활동력 3» · 둘 다 대담성 18) · 사격 자리 + 셋째 판 ① + ②. 판 D0 = 같은 판에서 ②만 끔(셋째 판 ①) — 같은 시드로 나란히 봄. 진형 칸(F 계열)은 둘 다 끔: 판 A · C 와 같은 바탕이라 둘째 판 · 차례 ① 의 셈과 바로 견줄 수 있고, 칸을 켜면 우리 근접의 자리(= 궁수의 진형 기준점)도 함께 바뀌어 «② 하나만 다름»이 흐려진다.",
+    "boardE": "판 E(셋째 판 차례 ③ 2026-11-28) = 판 D 의 바탕(적 근접 하나 + 적 궁수 둘 · 대담성 · 활동력 18 둘 다 같음) · 사격 자리 + 셋째 판 ① + ② + ③. 두 궁수는 지능만 다르다: «지능 18»(위쪽 z +2.2) / «지능 4»(아래쪽 z −2.2) · 판단력은 둘 다 18. 판단력을 가르지 않은 까닭: 160판 셈(node tools/mentalCompare.ts 20 --eye)에서 판단력 20 / 4 는 한 판 옮김 4.2 / 5.1번 · 자리 수명 8.4 / 8.5초로 거의 안 갈렸고, 지능 20 / 4 는 4.2 / 8.4번 · 8.4 / 5.0초로 갈렸다(팀장 지시 «하나만 갈리면 갈리는 쪽으로»). 판 E0 = 같은 명단에서 ③만 끔(① + ② — 두 궁수가 똑같이 움직여야 한다) — 같은 시드로 나란히 봄. 진형 칸은 끔(판 A · C · D 와 같은 바탕).",
+    "threat": "⚑ 기준 한 장 «역할-기대-행동-위협-점수-한장»(Epos/Docs/20_시스템 · 읽기만) 3-4 의 데이터 키 그대로 · 이번 판(판단력의 첫 판 — 제제의 답 2026-11-28 «판단력이 높은 기사는 필살기 예고 원에서 비켜선다»)에 쓰는 것만: kinds [\"ult\"](상대 필살기 예고만) · react 0.4(판단 차례 · 피할 수 있나에서 뺌) · margin 0.15(영역 밖으로 더 나서는 여유) · salAimed 1 · salConcrete 1 · concreteSec 1.2(남은 시간이 이 아래 = 구체화됨 — 필살기 2단계와 같은 때). 셈에 넣는 문턱 = sal + 0.5 ≥ 2 × (1 − 판단력/20)(팀장 고침 — src/sim/mental.ts threatCounted). 뺀 키(다음 판): lossPosture 0.5 · lossCtrl 0.2(손실 식 — 저울 판에서). 명세에 없는 읽기 ⚑: 판단력 = 기사 값 → 종류의 stats.judgment(액티브 아낌 식이 읽는 그 값 — 노르테 12 등) → 20 · 비켜설 때의 빠르기 = 달리기 · 남은 시간 = 발동 틱까지(관통 돌진의 달리는 시간은 안 더함 — 조금 모자라게 잼) · 영역 = 범위 착탄은 중심 거리 ≤ 반경(내 반경 안 더함 — 착탄 판정과 같음) · 관통 돌진은 시전자 자리 → 종점(dashEnd) 띠 반폭 + 내 반경 · 종점 둘레 endRadius + 내 반경 · 영역 밖에 선 뒤엔 하던 일을 하되 다시 영역 안으로 걸어 들어가지 않음 · 비켜서는 동안(영역 안) 새 공격을 시작하지 않음 · 물러서는 동안(2초)은 판단을 쉬므로 위협도 안 봄 · 연계(넓히기)로 커질 범위는 모름 · 돌진이 출발한 뒤(예고가 끝난 뒤)의 길은 위협으로 안 봄.",
+    "boardJ": "판 J(판단력의 첫 판 2026-11-28) = 명세 판 «기본»(포치 · 라디아 · 노르테 vs 적 셋 · 사격 자리 끔 · 진형 칸 끔) + 비켜섬 규칙 · 우리 세 종류(pochi · radia · norte)의 판단력 18 · 적 세 종류의 판단력 4. 판 J0 = 같은 판(같은 판단력)에서 비켜섬 규칙만 끔 — 같은 시드로 나란히 봄. 사격 자리 · 진형 칸을 끈 까닭: 셈표(160판)와 바깥 흉내가 «기본» 판(둘 다 끔)으로 셌고, 사격 자리를 켜면 궁수가 자리를 옮기는 걸음이 비켜섬과 섞여 «무엇 때문에 빠졌나»가 흐려진다. 판단력을 종류 값으로 넣은 까닭: 우리 명단은 편성 창에서 다시 만들어져 기사마다의 능력치가 남지 않는다(판 A 와 같은 사정) · 이 값은 액티브 아낌 식도 읽으나 J · J0 둘 다 같아 두 판의 차이는 규칙 하나뿐. 적 이름에 «판단력 4»를 붙여 화면에서 읽히게 했다(우리 이름은 편성 창이 정해 못 바꿈).",
+    "block": "⚑ «능력치-걸-자리-전수-한장»(Epos/Docs/20_시스템 · 읽기만) 3-2 · 4절 C2 · 5절 차례 9 · 6절 물음 4(제제의 답 2026-11-30 «막기 먼저») — 막기를 스스로 고르는 첫 판(가장 싼 꼴): weapons [\"enemySwordShield\"](통에서 방패를 든 무기는 검 · 방패 하나 — 라디아 · 적 A · 창 · 활은 안 막음) · react 0.4(알아챈 뒤 막기 자세까지 · 남은 시간이 이보다 짧으면 안 고름 — 비켜섬의 react 와 같은 값) · cooldownSec 5(전수 한 장 3-2 «쿨 ⚑ 5초» · 조작 기사의 막기 쿨과 같음 · 막기를 시작한 때부터) · salAimed 1 · salConcrete 1 · concreteSec 0.6(⚑ 구체화됨 = 남은 시간 0.6초 이하 — 비켜섬의 1.2(필살기 2단계)를 그대로 쓰면 강한 찌르기(1.2초)는 예고 처음부터 · 큰 휘두르기(1.55초)는 0.35초 뒤부터 구체화돼 판단력 4 도 18 과 똑같이 막았다(판 K 20판: 막기 시작 한 판 5.00 / 5.15). 강공격엔 2단계가 없어 «휘두르기 직전 반 박자»로 읽음 — 0.8 / 0.6 / 0.5 에서 판단력 4 = 4.10 / 3.25 / 2.50 · 18 · 10 은 5.15 그대로 → 0.6) · dmgMul 0.4 · artK 0.5(막았을 때 피해 배율 0.4 × (1 − 0.5 × (방어술 − 10)/10) → 20 / 10 / 1 = 0.2 / 0.4 / 0.58 — C2 그대로). 명세에 없는 읽기 ⚑: 막는 시간 = 알아챈 판단 차례부터 그 강공격의 타격 틱까지(가장 짧은 시간 — 끊기면 곧 내림) · 막는 동안 받는 «막을 수 있는» 타격은 누가 쳤든 모두 줄임(조작 기사의 막기와 같음) · 체간 · 경직은 그대로(조작 기사의 딱 맞추지 않은 막기를 빌림) · 걸음은 그대로 · 이미 시작한 내 예비동작은 끝까지 · 경직 중엔 안 고름 · 그로기 · 공중이면 내림 · 판단력 = 기사 값 → 종류 값 → 20 · 방어술 = 기사 값 → 종류 값 → 10. · 문턱 minArt 12(2026-11-30 · 항목 정의 3-47 · 3-49 🔵 제제 «방어술 12 이상만 막기는 모든 기사에게 · 대시는 쿨타임이 있어 대시를 가진 기사도 대시를 못 쓰는 상황이 생긴다»): 방어술 12 아래는 막기를 고르지 않고 계속 교전(패링 기사도 — ⚑ 팀장 읽기 «패링 = 막기의 고급 기술») · 대시 쪽 기사는 대시가 쿨일 때 방어술 ≥ 12 면 막는다 · 병종 기본값 10 은 아무도 안 막음 · 0 = 문턱 전 동작(6a24767 쪽과 해시 같음) · minArtParryFree(셈용 · 기본 없음) = 패링 기사는 문턱 안 받음.",
+    "boardK": "판 K(막기를 스스로 고르는 첫 판 2026-11-30) = 명세 판 «기본»(사격 자리 · 진형 칸 · 비켜섬 끔) · 적 명단 = 같은 검 · 방패 기사 둘(방어술 18 / 3 · 판단력 둘 다 18) + 적 궁수 · 막기 켬. 판 K0 = 같은 판에서 막기만 끔. ⚑ 지시(«우리 팀 근접 둘»)와 달리 두 기사를 적 팀에 둔 까닭: 우리 명단은 편성 창이 다시 만들어 기사마다의 능력치가 남지 않는다(판 A · B · E 와 같은 사정 · 전수 한 장 C2 의 «적 팀 같은 검 기사 둘»과 같음). 우리 팀(포치 창 · 라디아 검 · 방패)은 강한 찌르기 · 큰 휘두르기를 쓰는 근접 둘이라 «예고 강공격을 자주 쓰는 편성»이 된다. · 다시 짬(2026-11-30 · 3-52 · 막기 문턱 12 뒤 ⚑): 적 = 검 · 방패 셋 방어술 20 / 12 / 8(8 = 문턱 아래 «안 막음» · 판단력 셋 다 18) · 적 궁수를 뺌(셋째 자리를 «안 막는 기사»로).",
+    "evade": "⚑ «능력치-항목-정의-한장» 3-30(🔵 제제 2026-11-30 «자기를 노린 예고 강공격을 대시로 피한다») · «능력치-걸-자리-전수-한장» 3-2 · 4절 B4 · 5절 차례 10(Epos/Docs/20_시스템 · 읽기만) — 대시로 피하기의 첫 판: noWeapons [\"enemySwordShield\"](방패 든 기사는 막기 그대로 — 대시 안 함) · react 0.4 · salAimed 1 · salConcrete 1 · concreteSec 0.6(막기와 같은 값 — 같은 «나를 노린 예고 강공격») · margin 0.15(비켜섬과 같음) · dashSec 0.25 · speedMul 3(조작 기사 대시 arenaPilot.json dash 그대로) · distMul 0.4(⚑ 팀장 결정 2026-11-30 «짧은 옆걸음 대시» — 조작 대시 거리(궁수 민첩 10 = 2.28)로는 필요 거리(찌르기 0.81~0.90 · 휘두르기 0.46~1.18)를 민첩 3 도 99% 넘어 민첩이 갈리지 않았다(160판 먼저 셈) · 0.4 배면 기하 어림 15 / 61 / 89% · 대시 시간을 0.1초로 줄이고 빠르기는 그대로 → 조작 기사 대시와 값이 다름) · nimbleK 0.3(B4 mul(민첩, 0.3)) · cooldownSec 6(전수 한 장 3-2 «쿨 ⚑ 6초» · 조작 기사 대시 쿨과 같음 · 대시를 시작한 때부터). 명세에 없는 읽기 ⚑: 고를 때 민첩(내 대시가 모자란지)은 셈하지 않음(둘 다 대시하고 거리만 갈림) · 같은 위협에 대시 한 번 · 대시 뒤 이어 달리지 않음(다만 그 타격이 끝날 때까지 범위 안으로 다시 걸어 들어가지 않음) · 강공격을 «걸어서» 비켜서는 것은 이번 판에 없음(걸어서는 96%가 벗어나 민첩과 상관없이 다 피함 — 다음에 정할 것) · 대시 방향 = 범위 밖 가장 가까운 쪽(비켜섬의 escapeSpot — 바깥쪽 → 왼 90° → 오른 90° → 45° 둘) · 범위 = 맞는 순간의 판정(부채꼴 · 선)과 같은 모양(선의 출발 쪽 둥근 끝만 조금 넓음) · 이미 시작한 내 예비동작은 끝까지 · 대시 동안 새 공격 안 함 · 민첩 = 기사 값 → 종류 값 → 10.",
+    "boardW": "판 W(막기와 대시를 한 고름으로 2026-11-30 — 둘째 판에서 고쳐 씀) = 명세 판 «기본»(사격 자리 · 진형 칸 · 비켜섬 끔) · 막기 + 대시 + 한 고름 켬 · 적 명단 = 같은 창 기사 둘(적 B 종류 · «민첩 18 · 방어술 3» / «민첩 3 · 방어술 2» · 판단력 둘 다 18 — 둘 다 대시하고 한 명만 빠져나감) + 적 궁수. 판 W0 = 같은 판에서 막기 · 대시를 다 끔. ⚑ 지시의 «민첩 3 · 방어술 3»은 같은 값이라 «방어술 ≥ 민첩 = 막기»에 따라 막기를 고르므로 방어술을 2로 둠. ⚑ 지시(«우리 팀 두 기사»)와 달리 적 팀에 둔 까닭: 우리 명단은 편성 창이 다시 만들어 기사마다의 능력치가 남지 않아 «같은 종류 · 값만 다른 둘»을 우리 팀에 둘 수 없다(판 K 와 같은 사정). 창 기사 = «나를 노린 강공격»을 가장 자주 받는 방패 없는 기사(적 B 한 판 2.02).",
+    "choose": "⚑ «능력치-항목-정의-한장» 3-31(🔵 제제 2026-11-30 «막기는 방패 든 병종만의 행동이 아니다 — 모든 기사가 막을 수 있고, 방어술이 높은 기사는 대시로 피하지 않고 막기를, 막기를 잘 못하는 기사는 대시로 피한다») — 막기와 대시를 한 고름으로: rules.evade.choose true + rules.block 켬일 때만(볼 판 W · X · 조각 choose). 막기의 무기 제한(weapons) · 대시의 noWeapons 를 풂(원거리 포함 모든 성향 기사 · 조작 기사 뺌) · 나를 노린 예고 강공격을 셈에 넣으면 방어술 ≥ 민첩 = 막기 · 아니면 대시(⚑ 팀장 «자기가 더 잘하는 쪽» · 같으면 막기 · 성향의 기울임 없음) · 막기 쿨 중에 대시로 · 대시 쿨 중에 막기로 넘어가지 않음(⚑ 팀장 권함 — 받는 피해가 너무 줄지 않게) · 방어불가 강공격은 막는 쪽 기사가 막지도 대시하지도 않음(지금 통엔 방어불가 강공격이 없음) · 방패 없는 기사의 막기 배율 = 같은 blockMul(방어술)(⚑ 출발값) · 걸어서 비켜섬은 없음.",
+    "boardX": "판 X(막기와 대시를 한 고름으로 2026-11-30) = 판 W 와 같은 바탕 · 적 창 기사 둘 = «방어술 18 · 민첩 3»(막음) / «방어술 3 · 민첩 18»(대시) · 판단력 둘 다 18. 판 X0 = 같은 판에서 막기 · 대시를 다 끔. 적 팀에 둔 까닭은 판 W 와 같음.",
+    "passive": "⚑ «능력치-항목-정의-한장» 3-34 ~ 3-37(🔵 제제 2026-11-30 «패링 · 대시는 패시브 기술 · 고르는 것은 판단력 · 막기는 모든 기사 · 처음부터 갖는다 · HP 낮음 문턱 30%에서 출발») — 패시브 기술의 1단계: rules.evade.passive 가 있고 한 고름(choose + block)일 때만(볼 판 P · L · 조각 passive). byCls(⚑ 3-36 팀장 출발 — 검 · 방패 swordShield = 패링 · 창 lance · 궁수 archer = 대시 · 그 밖 = 없음 · 기사 한 명은 명단의 passive 로 · 종류는 unitTypes.*.passive 로 덮어씀) · 고름: 대시 패시브가 없는 기사(없음 · 패링)는 자기를 노린 예고 강공격을 늘 막는다(패링은 2단계 — 아직 막기) · 대시 패시브 기사는 HP 비율 < 문턱이면 대시 · 그 위는 418e3b4 그대로(방어술 ≥ 민첩 = 막기). lowHp 0.3(3-37) · judgFull 15(⚑ 판단력: 문턱 = 0.3 × min(1, 판단력 / 15) → 18 · 15 = 30% · 10 = 20% · 4 = 8% — 판단력이 낮으면 더 낮은 HP에서야 바꾼다 · 난수 없음 · 판단력은 대시 거리를 올리지 않음 · «셈에 넣느냐»는 원래대로 threatCounted). 쿨 중에 다른 쪽으로 넘어가지 않음은 그대로. 볼 판 L = 적 창 기사 둘(대시 패시브 · 판단력 18 / 4 · 민첩 10 · 방어술 10 · 시작 HP 40% — hp0 는 볼 판 전용) + 적 궁수(패시브 없음) · L0 = 같은 판 패시브 끔(418e3b4 한 고름 — 둘 다 막기) · P = 명세 판 기본 편성 + 패시브 · P0 = 같은 판 418e3b4 한 고름. · 판 L · L0 다시 짬(2026-11-30 · 3-52 ⚑): 적 창 기사 둘 방어술 10 → 14(문턱 12 위 — 문턱 위 HP에선 막고 · 판단력 4 는 30% 아래에서도 막는 장면이 살게 · 민첩 10 그대로라 방어술 ≥ 민첩).",
+    "parry": "⚑ «능력치-항목-정의-한장» 3-40(🔵 제제 2026-11-30 «패링에 실패해도 보통 막기는 된다 · 매우 난이도 높은 기술») · 3-41(🔵 «패링의 성공은 방어술과 민첩이 함께 — 20/20 = 10번에 6번 · 20/10 = 4번 · 20/3 = 3번») — 패링(2단계): rules.evade.passive.parry 가 있을 때만(볼 판 PR · 조각 parry). 패링 패시브 기사(검 · 방패)는 막기를 고른 순간 늘 패링을 건다(⚑ 손해가 없으니 — 판단력은 고르지 않음). 성공률 = 민첩 몫 × 방어술 몫(⚑ 팀장 식): nimble 표 [[3, 0.3], [10, 0.4], [20, 0.6]](사이는 곧은 선 · 3 아래 0.3 · 20 위 0.6) × (방어술 − 8)/12(0~1) → 방어술 20 · 민첩 20 / 10 / 3 = 60 / 40 / 30% · 병종 기본값 10 / 10 ≈ 6.7% · 방어술 8 아래 0. 판정 roll = 'tally'(⚑ 난수 없는 기사마다 누적 셈 — 시도마다 성공률을 더해 0.5 와 합쳐 1 이상이면 성공 · 1 을 뺌 · 한 기사가 10번 걸면 정확히 6 / 4 / 3번. 까닭: 시드 난수는 🔵 «운은 없다»와 어긋남 · 'beat'(타격 틱이 판단 박자 0.4초의 앞쪽 성공률 몫 안이면 성공)는 160판에서 20/20 · 20/10 · 20/3 · 10/10 = 49 / 37 / 32 / 18% 로 박자가 고르지 않음(강공격 예비동작이 박자의 배수) · tally 는 63 / 37 / 35 / 0% — 판마다 처음부터라 한 판 1~2번이면 반올림이 커서 20/10 · 20/3 이 잘 안 갈림 · 기본값 10/10 은 한 판에 안 나옴). 성공 = 피해 × perfectMul 0.1(조작 기사의 딱 맞춘 막기 arenaPilot.json guard.perfectMul 그대로) · 체간은 막기 그대로(× 1 — «피해 배수만») · 실패 = 보통 막기(blockMul). 빈틈(3-46 🔵 제제 2026-11-30 «패링에 성공하면 상대에게 빈틈을 아주 살짝 — 사실상 없다시피») openStunSec 0.15초(⚑ 공격자 경직 · 0 = 끔 = 6a24767 그대로) · openPostureFrac 0 = 끔(사람 쪽 rules.parry 는 stunSec 0.3 · postureFrac 0.15 — 켤 때의 출발값). 패링은 걸어 둔 그 강공격의 공격자에게만 · 한 번 · 그 타격이 안 오면 시도로 세지 않음. 볼 판 PR = 적 검 · 방패 셋(방어술 20 · 민첩 20 / 10 / 3 · 판단력 18) + 패링 · PR0 = 같은 판 패링 끔(1단계). · 판 P 에 패링을 켬(2026-11-30 · 3-52 다시 짬 ⚑ — «라디아만 막고 패링 · 포치 · 노르테는 안 막음»이 보이게 · P0 = 같은 판 한 고름만 그대로).",
+    "boards · name / note": "이름표에서 능력치 글 떼기(2026-12-07 · 🔵 제제 «능력치 글만 떼요»): 볼 판 기사 = name(머리 위 이름표 · 해설 · 기록 · 결과에 나오는 짧은 이름 — 종류 «검 · 창 · 궁수» + 같은 종류가 둘 이상이면 번호) + note(능력치 글 — 싸움 전 편성 창 · 싸움 중 기사를 눌러 여는 판정 창에서만). 능력치 숫자(stats)는 그대로."
+  },
+  "spot": {
+    "offs": [
+      0.75,
+      1.5,
+      2.25
+    ],
+    "wLane": 1,
+    "wCover": 1.5,
+    "wDist": 0.15,
+    "gate": 1.2,
+    "gate0": 0.1,
+    "settleStep": 10,
+    "margin": 0.5,
+    "gap": 0.1,
+    "arrive": 0.08,
+    "walkSec": 3
+  },
+  "boards": {
+    "A": {
+      "spot": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 1",
+          "disp": "evasive",
+          "row": "back",
+          "z": -2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18
+          },
+          "note": "활동력 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 2",
+          "disp": "evasive",
+          "row": "back",
+          "z": 2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 3
+          },
+          "note": "활동력 3"
+        }
+      ]
+    },
+    "B": {
+      "spot": false,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "검 1",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": -1.1,
+          "stats": {
+            "tenacity": 18
+          },
+          "note": "승부욕 18"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 2",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 1.1,
+          "stats": {
+            "tenacity": 3
+          },
+          "note": "승부욕 3"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back",
+          "z": 0
+        }
+      ]
+    },
+    "C": {
+      "spot": true,
+      "spot3": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접 1",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": -1.1
+        },
+        {
+          "type": "foeFighter",
+          "name": "적 근접 2",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 1.1
+        },
+        {
+          "type": "foeArcher",
+          "name": "진형 궁수",
+          "disp": "evasive",
+          "row": "back",
+          "z": 0,
+          "stats": {
+            "boldness": 18,
+            "activity": 18
+          }
+        }
+      ]
+    },
+    "C0": {
+      "spot": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접 1",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": -1.1
+        },
+        {
+          "type": "foeFighter",
+          "name": "적 근접 2",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 1.1
+        },
+        {
+          "type": "foeArcher",
+          "name": "진형 궁수",
+          "disp": "evasive",
+          "row": "back",
+          "z": 0,
+          "stats": {
+            "boldness": 18,
+            "activity": 18
+          }
+        }
+      ]
+    },
+    "F": {
+      "spot": false,
+      "formation": true
+    },
+    "F0": {
+      "spot": false
+    },
+    "FH": {
+      "spot": false,
+      "formation": true,
+      "help": true
+    },
+    "FG": {
+      "spot": false,
+      "formation": true,
+      "help": true,
+      "front": true
+    },
+    "D": {
+      "spot": true,
+      "spot3": true,
+      "refresh": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 1",
+          "disp": "evasive",
+          "row": "back",
+          "z": -2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18
+          },
+          "note": "활동력 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 2",
+          "disp": "evasive",
+          "row": "back",
+          "z": 2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 3
+          },
+          "note": "활동력 3"
+        }
+      ]
+    },
+    "D0": {
+      "spot": true,
+      "spot3": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 1",
+          "disp": "evasive",
+          "row": "back",
+          "z": -2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18
+          },
+          "note": "활동력 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 2",
+          "disp": "evasive",
+          "row": "back",
+          "z": 2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 3
+          },
+          "note": "활동력 3"
+        }
+      ]
+    },
+    "E": {
+      "spot": true,
+      "spot3": true,
+      "refresh": true,
+      "eye": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 1",
+          "disp": "evasive",
+          "row": "back",
+          "z": 2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18,
+            "intellect": 18,
+            "judgment": 18
+          },
+          "note": "지능 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 2",
+          "disp": "evasive",
+          "row": "back",
+          "z": -2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18,
+            "intellect": 4,
+            "judgment": 18
+          },
+          "note": "지능 4"
+        }
+      ]
+    },
+    "E0": {
+      "spot": true,
+      "spot3": true,
+      "refresh": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 근접",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 1",
+          "disp": "evasive",
+          "row": "back",
+          "z": 2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18,
+            "intellect": 18,
+            "judgment": 18
+          },
+          "note": "지능 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "궁수 2",
+          "disp": "evasive",
+          "row": "back",
+          "z": -2.2,
+          "stats": {
+            "boldness": 18,
+            "activity": 18,
+            "intellect": 4,
+            "judgment": 18
+          },
+          "note": "지능 4"
+        }
+      ]
+    },
+    "J": {
+      "spot": false,
+      "threat": true,
+      "types": {
+        "pochi": {
+          "judgment": 18
+        },
+        "radia": {
+          "judgment": 18
+        },
+        "norte": {
+          "judgment": 18
+        },
+        "foeFighter": {
+          "judgment": 4
+        },
+        "foeLancer": {
+          "judgment": 4
+        },
+        "foeArcher": {
+          "judgment": 4
+        }
+      },
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 A",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "note": "판단력 4"
+        },
+        {
+          "type": "foeLancer",
+          "name": "적 B",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "note": "판단력 4"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 C",
+          "disp": "evasive",
+          "row": "back",
+          "note": "판단력 4"
+        }
+      ]
+    },
+    "J0": {
+      "spot": false,
+      "types": {
+        "pochi": {
+          "judgment": 18
+        },
+        "radia": {
+          "judgment": 18
+        },
+        "norte": {
+          "judgment": 18
+        },
+        "foeFighter": {
+          "judgment": 4
+        },
+        "foeLancer": {
+          "judgment": 4
+        },
+        "foeArcher": {
+          "judgment": 4
+        }
+      },
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "적 A",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "note": "판단력 4"
+        },
+        {
+          "type": "foeLancer",
+          "name": "적 B",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "note": "판단력 4"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 C",
+          "disp": "evasive",
+          "row": "back",
+          "note": "판단력 4"
+        }
+      ]
+    },
+    "K": {
+      "spot": false,
+      "block": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "검 1",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "guardArt": 20
+          },
+          "note": "방어술 20"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 2",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "guardArt": 12
+          },
+          "note": "방어술 12"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 3",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0,
+          "stats": {
+            "judgment": 18,
+            "guardArt": 8
+          },
+          "note": "방어술 8 · 안 막음"
+        }
+      ]
+    },
+    "K0": {
+      "spot": false,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "검 1",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "guardArt": 20
+          },
+          "note": "방어술 20"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 2",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "guardArt": 12
+          },
+          "note": "방어술 12"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 3",
+          "disp": "duel",
+          "row": "front",
+          "mission": "vanguard",
+          "z": 0,
+          "stats": {
+            "judgment": 18,
+            "guardArt": 8
+          },
+          "note": "방어술 8 · 안 막음"
+        }
+      ]
+    },
+    "W": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "enemy": [
+        {
+          "type": "foeLancer",
+          "name": "창 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 18,
+            "guardArt": 3
+          },
+          "note": "민첩 18 · 방어술 3"
+        },
+        {
+          "type": "foeLancer",
+          "name": "창 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 3,
+            "guardArt": 2
+          },
+          "note": "민첩 3 · 방어술 2"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back"
+        }
+      ]
+    },
+    "W0": {
+      "spot": false,
+      "enemy": [
+        {
+          "type": "foeLancer",
+          "name": "창 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 18,
+            "guardArt": 3
+          },
+          "note": "민첩 18 · 방어술 3"
+        },
+        {
+          "type": "foeLancer",
+          "name": "창 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 3,
+            "guardArt": 2
+          },
+          "note": "민첩 3 · 방어술 2"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back"
+        }
+      ]
+    },
+    "X": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "enemy": [
+        {
+          "type": "foeLancer",
+          "name": "창 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 3,
+            "guardArt": 18
+          },
+          "note": "방어술 18 · 민첩 3"
+        },
+        {
+          "type": "foeLancer",
+          "name": "창 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 18,
+            "guardArt": 3
+          },
+          "note": "방어술 3 · 민첩 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back"
+        }
+      ]
+    },
+    "X0": {
+      "spot": false,
+      "enemy": [
+        {
+          "type": "foeLancer",
+          "name": "창 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 3,
+            "guardArt": 18
+          },
+          "note": "방어술 18 · 민첩 3"
+        },
+        {
+          "type": "foeLancer",
+          "name": "창 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 18,
+            "guardArt": 3
+          },
+          "note": "방어술 3 · 민첩 18"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back"
+        }
+      ]
+    },
+    "L": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "passive": true,
+      "enemy": [
+        {
+          "type": "foeLancer",
+          "name": "창 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "hp0": 0.4,
+          "stats": {
+            "judgment": 18,
+            "nimble": 10,
+            "guardArt": 14
+          },
+          "note": "판단력 18 · 대시 패시브"
+        },
+        {
+          "type": "foeLancer",
+          "name": "창 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "hp0": 0.4,
+          "stats": {
+            "judgment": 4,
+            "nimble": 10,
+            "guardArt": 14
+          },
+          "note": "판단력 4 · 대시 패시브"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back",
+          "passive": "none"
+        }
+      ]
+    },
+    "L0": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "passive": false,
+      "enemy": [
+        {
+          "type": "foeLancer",
+          "name": "창 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "hp0": 0.4,
+          "stats": {
+            "judgment": 18,
+            "nimble": 10,
+            "guardArt": 14
+          },
+          "note": "판단력 18 · 대시 패시브"
+        },
+        {
+          "type": "foeLancer",
+          "name": "창 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "hp0": 0.4,
+          "stats": {
+            "judgment": 4,
+            "nimble": 10,
+            "guardArt": 14
+          },
+          "note": "판단력 4 · 대시 패시브"
+        },
+        {
+          "type": "foeArcher",
+          "name": "적 궁수",
+          "disp": "evasive",
+          "row": "back",
+          "passive": "none"
+        }
+      ]
+    },
+    "P": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "passive": true,
+      "parry": true
+    },
+    "P0": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true
+    },
+    "PR": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "passive": true,
+      "parry": true,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "검 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 20,
+            "guardArt": 20
+          },
+          "note": "방어술 20 · 민첩 20"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 10,
+            "guardArt": 20
+          },
+          "note": "방어술 20 · 민첩 10"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 3",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 0,
+          "stats": {
+            "judgment": 18,
+            "nimble": 3,
+            "guardArt": 20
+          },
+          "note": "방어술 20 · 민첩 3"
+        }
+      ]
+    },
+    "PR0": {
+      "spot": false,
+      "block": true,
+      "evade": true,
+      "choose": true,
+      "passive": true,
+      "parry": false,
+      "enemy": [
+        {
+          "type": "foeFighter",
+          "name": "검 1",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": -1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 20,
+            "guardArt": 20
+          },
+          "note": "방어술 20 · 민첩 20"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 2",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 1.5,
+          "stats": {
+            "judgment": 18,
+            "nimble": 10,
+            "guardArt": 20
+          },
+          "note": "방어술 20 · 민첩 10"
+        },
+        {
+          "type": "foeFighter",
+          "name": "검 3",
+          "disp": "breakthrough",
+          "row": "front",
+          "mission": "assault",
+          "z": 0,
+          "stats": {
+            "judgment": 18,
+            "nimble": 3,
+            "guardArt": 20
+          },
+          "note": "방어술 20 · 민첩 3"
+        }
+      ]
+    }
+  },
+  "spot3": {
+    "back": [
+      0,
+      0.75,
+      1.5
+    ],
+    "wSafe": 1,
+    "wTeam": 0.5,
+    "teamBack": 1.0,
+    "teamFar": 4.0
+  },
+  "formation": {
+    "advanceStep": 0.5
+  },
+  "formationHelp": {
+    "helpRadius": 4.0
+  },
+  "formationGuard": {
+    "guardHyst": 1.0
+  },
+  "spot3eye": {
+    "lookSec": 1.5,
+    "eyeMin": 0.4,
+    "eyeNear": 1.5
+  },
+  "spot3refresh": {
+    "gate3": 0.3,
+    "refreshMin": 0.8,
+    "refreshMax": 6.0,
+    "urgentCdSec": 1.2
+  },
+  "threat": {
+    "on": true,
+    "kinds": [
+      "ult"
+    ],
+    "react": 0.4,
+    "margin": 0.15,
+    "salAimed": 1,
+    "salConcrete": 1,
+    "concreteSec": 1.2
+  },
+  "block": {
+    "on": true,
+    "weapons": [
+      "enemySwordShield"
+    ],
+    "react": 0.4,
+    "cooldownSec": 5,
+    "salAimed": 1,
+    "salConcrete": 1,
+    "concreteSec": 0.6,
+    "dmgMul": 0.4,
+    "artK": 0.5,
+    "minArt": 12
+  },
+  "evade": {
+    "on": true,
+    "noWeapons": [
+      "enemySwordShield"
+    ],
+    "react": 0.4,
+    "cooldownSec": 6,
+    "salAimed": 1,
+    "salConcrete": 1,
+    "concreteSec": 0.6,
+    "margin": 0.15,
+    "dashSec": 0.25,
+    "speedMul": 3,
+    "distMul": 0.4,
+    "nimbleK": 0.3
+  },
+  "passive": {
+    "byCls": {
+      "swordShield": "parry",
+      "lance": "dash",
+      "archer": "dash"
+    },
+    "lowHp": 0.3,
+    "judgFull": 15
+  },
+  "parry": {
+    "perfectMul": 0.1,
+    "nimble": [
+      [
+        3,
+        0.3
+      ],
+      [
+        10,
+        0.4
+      ],
+      [
+        20,
+        0.6
+      ]
+    ],
+    "artLo": 8,
+    "artHi": 20,
+    "openStunSec": 0.15,
+    "openPostureFrac": 0,
+    "roll": "tally"
+  }
+}

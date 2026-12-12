@@ -1,0 +1,41 @@
+{
+  "name": "epos-musou-web",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "에포스:무쌍 웹 연구판 — 재미 실험용 three.js 샌드박스(시뮬/표현/UI 분리, 결정론 리플레이)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-reporter=spec \"tests/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test",
+    "golden": "GOLDEN_UPDATE=1 node --test --test-reporter=dot tests/sim.test.ts tests/arena.test.ts && node tools/goldenDiff.ts",
+    "check:browser": "node tools/browser.ts pause --q=mode=musou && node tools/browser.ts pause-touch --q=mode=musou && node tools/browser.ts keys --q=mode=musou && node tools/browser.ts squads --q=mode=musou && node tools/browser.ts delegate --q=mode=musou && node tools/browser.ts flank --q=mode=musou && node tools/browser.ts ult --q=mode=musou && node tools/browser.ts strength --q=mode=musou && node tools/browser.ts replay --sec=15 --q=mode=musou && node tools/browser.ts arena && node tools/browser.ts arena-tactic && node tools/browser.ts arena-speed && node tools/browser.ts arena-judge && node tools/browser.ts arena-replay && node tools/browser.ts arena-notext && node tools/browser.ts arena-ui && node tools/browser.ts arena-actions && node tools/browser.ts arena-tactics && node tools/browser.ts arena-flow && node tools/browser.ts arena-dungeon && node tools/browser.ts arena-1sec && node tools/browser.ts arena-combo --seed=7 && node tools/browser.ts arena-ports && node tools/browser.ts arena-oneway && node tools/browser.ts arena-juice --seed=7 && node tools/browser.ts arena-juice --seed=7 --q=juice=0 && node tools/browser.ts arena-feel --seed=7",
+    "perf": "node tools/browser.ts perf --n=200 --sec=15 --q=mode=musou",
+    "balance": "node tools/balance.ts",
+    "balance:arena": "node tools/arenaBalance.ts 20",
+    "compare": "node tools/policyCompare.ts",
+    "check:dist": "npm run build && npm run build:single && node --test tests/arch.test.ts",
+    "replay": "node tools/replayFile.ts",
+    "phone": "node tools/phone.ts",
+    "check:phone": "node tools/phoneSizes.ts",
+    "check:pilot": "node tools/pilotSizes.ts",
+    "check:phone:one": "node tools/browser.ts phone-loop --vw=844 --vh=390 --touch --q=home=town --q=spec=1 && node tools/browser.ts phone-field --vw=844 --vh=390 --touch --q=mode=musou --q=from=town",
+    "marathon": "node tools/browser.ts phone-marathon --vw=844 --vh=390 --touch --q=home=town --q=spec=1 --q=loops=10",
+    "shots:phone": "node tools/phoneShots.ts"
+  },
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/three": "0.186.0",
+    "playwright-core": "1.63.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.1",
+    "vite-plugin-singlefile": "2.3.3"
+  }
+}

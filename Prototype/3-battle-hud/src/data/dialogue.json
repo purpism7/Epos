@@ -1,0 +1,115 @@
+{
+  "_source": "Round 26(제제 2026-10-16 A-01·B-02): NPC 대사를 코드 조건문에서 떼어 데이터로. 문구는 Round 25 그대로(제제 «지금으로 일단 둡시다»). 찾는 차례 = 그 캐릭터 전용(char:) → 기사 클래스 기본(class:) → 공통(*). 없으면 대사 없음(오류 아님). 성격 시스템은 아직 없음 — 캐릭터 ID 는 부관 자리(deputy1·deputy2…)·적 기사 번호(enemyKnight1…)로만 잡는다. Round 27 G: 조우를 발견(enemy_spotted — 존재를 알아봄, 공격 못 해도 발생)·교전 의사(enemy_challenge — 실제 표적으로 삼아 공격·접근을 시작할 때만)·피격(enemy_hit_reaction — 예약, 문구 없음)으로 나눔. 문구 안 {target} = 상대(지휘관·부관·기사).",
+  "events": {
+    "order_replaced": {
+      "priority": 2,
+      "cooldownSec": 1.0,
+      "note": "필살기 이동 후 시전·기 모으기 중 새 명령으로 교체됨(deputyCastCancel.reason replaced)"
+    },
+    "approach_blocked": {
+      "priority": 2,
+      "cooldownSec": 1.0,
+      "note": "이동 후 시전 중 3초 동안 못 가까워져 취소(blocked)"
+    },
+    "approach_timeout": {
+      "priority": 2,
+      "cooldownSec": 1.0,
+      "note": "이동 후 시전 12초 안 못 도착(timeout)"
+    },
+    "casting_interrupted": {
+      "priority": 2,
+      "cooldownSec": 1.0,
+      "note": "기 모으기 중 그로기로 취소(groggy)"
+    },
+    "knight_down": {
+      "priority": 3,
+      "cooldownSec": 0,
+      "holdSec": 1.0,
+      "note": "기사급이 쓰러지는 순간(death — 마지막 한마디, 짧게. 브로드캐스트는 상단 중앙 · 카드는 옆이라 자리가 겹치지 않음)"
+    },
+    "enemy_defeated": {
+      "priority": 1,
+      "cooldownSec": 3.0,
+      "note": "예약(미사용): 아군이 적 기사를 격파했을 때 — 브로드캐스트와 겹쳐 지금은 문구 없음"
+    },
+    "enemy_spotted": {
+      "priority": 1,
+      "cooldownSec": 8.0,
+      "note": "적 기사가 아군 기사급(지휘관·부관)을 둘레 안에서 알아봄(spot 이벤트) — 실제로 상대할 수 없는 상황(병사에게 막힘·피격 중)에도 발생, 같은 상대 재발견은 6초 뒤"
+    },
+    "enemy_challenge": {
+      "priority": 2,
+      "cooldownSec": 6.0,
+      "note": "적 기사가 아군 기사급을 «실제 표적»으로 삼아 공격·접근을 시작(challenge 이벤트) — 행동 가능할 때만, 병사와 싸우는 중엔 안 나옴"
+    },
+    "enemy_hit_reaction": {
+      "priority": 1,
+      "cooldownSec": 4.0,
+      "note": "예약: 적 기사가 아군 기사급에게 맞음 — 이번 라운드 문구 없음(브로드캐스트·이탈과 겹침 검토 뒤)"
+    },
+    "flank_spotted": {
+      "priority": 3,
+      "cooldownSec": 4.0,
+      "holdSec": 2.2,
+      "note": "Round 21 B(제제 확정 «화면 밖 위협을 부관이 대사로 보고»): 우회 중인 적 분대를 아군 부관이 발견(flankSpot 이벤트 — 우회마다 1번, 부관이 하나도 없으면 지휘관). {side} = 위쪽/아래쪽(화면 기준). 호령 효과음(shout)과 동기화"
+    },
+    "flank_reached": {
+      "priority": 3,
+      "cooldownSec": 4.0,
+      "holdSec": 2.0,
+      "note": "Round 21 B: 우회 분대가 실제로 아군 후열에 닿음(flank reached 이벤트) — 같은 보고자가 알린다(무대응 결과를 알아차리게)"
+    },
+    "ult_start": {
+      "priority": 3,
+      "cooldownSec": 6.0,
+      "holdSec": 1.5,
+      "note": "Round 21 C: 적 기사가 필살기 예고(3초)를 시작할 때 한마디 — 클래스별(검·방패 = 스매싱 · 장창 = 관통 돌진)"
+    },
+    "strength_stage": {
+      "priority": 2,
+      "cooldownSec": 5.0,
+      "holdSec": 2.0,
+      "note": "Round 21 피드백(제제 2026-10-30): 전황 단계(장악·우세·경합·열세·위기)가 바뀌면 살아 있는 첫 부관(없으면 지휘관)이 한마디 — 가운데 게이지 글씨는 안 읽혀서 말풍선으로. {line} = 단계별 문장(present.ts STAGE_LINE)"
+    },
+    "flank_blocked": {
+      "priority": 2,
+      "cooldownSec": 3.0,
+      "holdSec": 1.8,
+      "note": "Round 21 B(제제 확정 «우회 저지 성공은 절제된 전술 배너 + 적의 짧은 대사»): 실제 저지 이벤트(flank blocked)가 났을 때만 — 우회 분대 병사가 말한다"
+    }
+  },
+  "lines": {
+    "*": {
+      "flank_spotted": "적이 {side}으로 우회하고 있습니다!",
+      "flank_reached": "{side} 후열에 적이 닿았습니다!",
+      "strength_stage": "{line}",
+      "order_replaced": "알겠습니다, 명령을 우선 수행하겠습니다.",
+      "approach_blocked": "이봐, 막지 말라고!",
+      "approach_timeout": "이런, 제시간에 도착하지 못했군.",
+      "casting_interrupted": "칫, 방해하지 말라고."
+    },
+    "*@enemy": {
+      "enemy_spotted": "적 {target} 발견!",
+      "flank_blocked": "쳇, 전술이 읽힌 건가."
+    },
+    "class:swordShield": {},
+    "class:sorceress": {},
+    "class:swordShield@enemy": {
+      "enemy_challenge": "내가 상대하겠다.",
+      "ult_start": "끝장을 내주마!",
+      "knight_down": "이럴 수가…!"
+    },
+    "class:sorceress@enemy": {
+      "enemy_challenge": "불꽃이 너를 삼킬 것이다.",
+      "knight_down": "이럴 수가…!"
+    },
+    "class:lance": {},
+    "class:lance@enemy": {
+      "enemy_challenge": "창 앞에 길은 없다.",
+      "ult_start": "꿰뚫어 주마!",
+      "knight_down": "이럴 수가…!"
+    },
+    "char:deputy1": {},
+    "char:deputy2": {}
+  }
+}

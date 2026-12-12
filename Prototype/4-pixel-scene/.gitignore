@@ -1,0 +1,14 @@
+node_modules
+dist/
+dist-single/
+test-results/
+*.log
+.DS_Store
+# 개발 중에만 쓰는 로컬 설정(개인 연구 자료의 경로 등) — 절대 커밋하지 않는다
+local.config.json
+dist-rmulti/
+# 기준 실행본 보관(Round 28 더블클릭판 사본 — 비교 기준, 손대지 않음)
+baseline/
+# npm run phone 이 만드는 안내 창(이 맥의 와이파이 주소가 들어 있음)
+phone.html
+dist-pixel/

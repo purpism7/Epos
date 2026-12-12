@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Art Template</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #07060b; overflow: hidden; }
+    body { display: flex; align-items: center; justify-content: center; user-select: none; }
+    canvas { display: block; image-rendering: pixelated; cursor: none; touch-action: none; }
+    #notice { color: #e8e4f0; font: 14px/1.6 monospace; padding: 24px; white-space: pre-line; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "pixelfx": "./ThirdParty/pixelfx/src/core/index.js",
+      "pixelfx/fx/": "./ThirdParty/pixelfx/src/fx/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="screen"></canvas>
+  <script>
+    // ES modules don't load from file://, so say how to run it instead of showing a black page.
+    if (location.protocol === "file:") {
+      document.body.innerHTML = '<div id="notice">로컬 서버로 열어야 합니다.\n\nnode tools/serve.mjs\n\n그다음 http://127.0.0.1:5180\n\n(서버 없이 열 파일이 필요하면: npm run bundle → dist/Game.html)</div>';
+    }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

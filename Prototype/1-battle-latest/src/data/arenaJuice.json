@@ -1,0 +1,114 @@
+{
+  "_source": "v0 화면 10단계(2026-11-06 — 제제 «타격감을 위해서 필살기와 연계기에 대한 게임쥬스 7가지를 더해보자 · 각 효과의 강도나 On/Off 수치를 쉽게 조절할 수 있도록»). 값은 전부 ⚑C(클로드 추측 — 제제 확인 대기). 화면 값만 — 시뮬은 이 파일을 모른다(결과 해시 불변 · Node 시험 «쥬스 ①»).",
+  "_읽는법": "효과 7가지마다 on(켬/끔) · level(세기: weak 약 · mid 중 · strong 강) · levels(세기마다 값). 판 안 «손맛» 조절 창은 on·level 만 바꾸고 브라우저에 기억한다. 여기 on·level 을 고치면 «처음 값으로»가 돌아가는 값이 바뀐다.",
+  "_언제": "필살기 적중(ult) · 연계기 적중(combo) · 결정타(finisher = 그 판의 마지막 적을 쓰러뜨리는 한 방 — 판당 1번)에만 나온다. 평타·일반기는 9단계 그대로.",
+  "_시간": "전부 실제 시간(화면 시계). 히트 스톱 = 틱 공급만 멈춤(★5) · 결정타 슬로 = 판이 끝난 뒤 화면 시계만 늦춤 · 넉백 = 그림 위치만(시뮬 좌표 그대로) · 피치·파편 흩어짐 = 표현용 난수(시뮬 난수 아님).",
+  "tiers": {
+    "설명": "[전투] 다듬기 2026-11-16 ⚑ — 맞는 순간의 크기 3단계. 약 = 기본 공격·액티브(번쩍 0.1초 · 작은 숫자 · 소리 높낮이만 — 멈춤·흔들림·파편 없음) · 강 = 궁극기 적중(아래 7줄의 ult 값) · 큼 = 연계 적중 · 여럿을 쓸어버린 궁극기 · 구해 주기 · 차단 · 결정타(아래 7줄의 combo·finisher 값 + 배너 + 짧은 당김). 큼은 한 판에 bigMax 번까지만 — 넘으면 강으로 낮춘다(배너·긴 멈춤·당김 없음 · 기록 줄엔 남는다).",
+    "on": true,
+    "bigMax": 3,
+    "bigReserve": 1,
+    "bigGapSec": 0.7,
+    "sweepMin": 2,
+    "_큼": "bigMax = 한 판의 «큼» 상한 · bigReserve = 그 가운데 결정타 몫으로 남겨 두는 수(결정타가 아닌 큼은 bigMax − bigReserve 번까지) · bigGapSec = 이 시간 안에 이어진 큼은 같은 장면으로 센다(연계 적중 + 쓸어버림 배너가 한 번) · sweepMin = 궁극기 한 번에 이만큼 맞히면 큼 후보. on 을 끄면 옛 방식(상한 없음).",
+    "stagger": { "debrisMs": 50, "numberMs": 100, "knockAfterStop": true },
+    "_stagger": "겹쳐 쌓는 순서(실제 시간): 0ms 소리 + 멈춤 + 번쩍 → debrisMs 파편 → numberMs 피해 숫자 · knockAfterStop = 밀림은 멈춤이 끝난 뒤. 강·큼에만(약은 바로).",
+    "lead": true,
+    "_lead": "같은 프레임에 터진 자리가 여럿이면 가장 센 하나만 소리·흔들림·파동을 낸다(나머지는 번쩍·밀림·파편만).",
+    "weak": { "pitch": 0.1, "dmgLow": 6, "dmgHigh": 30, "lowPitch": 1.12, "highPitch": 0.86 },
+    "_weak": "약(기본 공격·액티브)의 소리 높낮이: 피해가 dmgLow 이하면 lowPitch(높고 가볍게) → dmgHigh 이상이면 highPitch(낮고 묵직하게) · 거기에 ±pitch 를 흔든다(표현용 난수).",
+    "zoom": { "on": true, "k": 0.88, "inSec": 0.07, "holdSec": 0.22, "outSec": 0.4, "pull": 0.5 },
+    "_zoom": "큼에만 — 짧은 당김: 카메라 거리를 k 배로(0.88 = 12% 가까이) · inSec 에 들어가 holdSec 머물고 outSec 에 돌아옴(실제 시간) · pull = 터진 자리 쪽으로 화면 가운데를 옮기는 비율. 흔들림 줄이 꺼져 있으면 당김도 없다."
+  },
+  "order": ["hitStop", "flash", "knockback", "sound", "shake", "debris", "shockwave"],
+  "hitStop": {
+    "설명": "① 히트 스톱 — 닿는 순간 아주 잠깐 멈춤. ultMs = 필살기 적중 · comboMs = 연계 적중(실제 시간 ms)",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "ultMs": 50, "comboMs": 80 },
+      "mid": { "ultMs": 80, "comboMs": 110 },
+      "strong": { "ultMs": 110, "comboMs": 150 }
+    },
+    "maxMs": 200,
+    "fullSpeed": 2,
+    "_상한": "maxMs = 한 번의 멈춤 상한(실제 시간). 배속이 fullSpeed(2배)를 넘으면 그만큼 줄인다(4배 = 절반 · 8배 = 1/4) — 빨리 감기에서 뚝뚝 끊기지 않게"
+  },
+  "flash": {
+    "설명": "② 피격 순간 하얀 번쩍임 — 맞은 쪽이 순간 하얗게. ms = 번쩍 길이 · white = 하얀 정도(0~1)",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "ms": 50, "white": 0.7 },
+      "mid": { "ms": 80, "white": 1 },
+      "strong": { "ms": 120, "white": 1 }
+    }
+  },
+  "knockback": {
+    "설명": "③ 넉백 — 맞은 쪽 그림을 뒤로 살짝 밀었다가 제자리로(시뮬 좌표는 그대로). dist = 밀리는 거리(칸 = 월드유닛) · backSec = 밀렸다 돌아오기까지(초)",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "dist": 0.15, "backSec": 0.2 },
+      "mid": { "dist": 0.25, "backSec": 0.2 },
+      "strong": { "dist": 0.4, "backSec": 0.24 }
+    },
+    "outFrac": 0.25,
+    "_outFrac": "backSec 가운데 밀려 나가는 데 쓰는 비율(나머지는 돌아오는 시간)"
+  },
+  "sound": {
+    "설명": "④ 효과음 타이밍·피치 — 적중 이벤트가 온 그 프레임에 소리. pitch = 높낮이를 흔드는 폭(0.06 = ±6%) · gain = 크기 배율",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "pitch": 0.03, "gain": 0.7 },
+      "mid": { "pitch": 0.06, "gain": 1 },
+      "strong": { "pitch": 0.1, "gain": 1.25 }
+    }
+  },
+  "shake": {
+    "설명": "⑤ 화면 흔들림 — 강한 공격(필살기·연계 적중 · 결정타)에만. 값 = 기존 흔들기 단계(light 약 · medium 중 · strong 강 · extreme 아주 강 — src/data/cameraShake.json)",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "ult": "light", "combo": "medium", "finisher": "medium" },
+      "mid": { "ult": "medium", "combo": "strong", "finisher": "strong" },
+      "strong": { "ult": "strong", "combo": "extreme", "finisher": "extreme" }
+    }
+  },
+  "debris": {
+    "설명": "⑥ 파편 · 피해 숫자 — 맞은 자리에 파편(ult·combo = 개수) · 필살기·연계 피해 숫자를 dmgScale 배로(연계는 색이 다름)",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "ult": 6, "combo": 10, "dmgScale": 1.3 },
+      "mid": { "ult": 10, "combo": 16, "dmgScale": 1.6 },
+      "strong": { "ult": 16, "combo": 24, "dmgScale": 2 }
+    },
+    "finisherMul": 2,
+    "lifeSec": 0.5,
+    "speed": 4.2,
+    "up": 3.6,
+    "gravity": 13,
+    "size": 0.11,
+    "height": 0.6,
+    "colors": { "ult": "#fff1c2", "combo": "#bfeaff", "finisher": "#ffffff" },
+    "_파편": "finisherMul = 결정타 파편 배율 · lifeSec = 사라지기까지 · speed·up = 옆·위로 튀는 빠르기 · gravity = 떨어지는 힘 · size = 조각 크기 · height = 튀어나오는 높이"
+  },
+  "shockwave": {
+    "설명": "⑦ 쇼크웨이브 · 결정타 — 맞은 자리에서 퍼지는 둥근 파동(radius 반지름 · sec 지속). 결정타 = 슬로 모션(slow 배 × 실제 slowSec 초) + 큰 파동(bigMul 배)",
+    "on": true,
+    "level": "mid",
+    "levels": {
+      "weak": { "radius": 1.6, "sec": 0.3, "slow": 0.5, "slowSec": 0.4, "bigMul": 1.8 },
+      "mid": { "radius": 2.2, "sec": 0.35, "slow": 0.35, "slowSec": 0.6, "bigMul": 2.4 },
+      "strong": { "radius": 3, "sec": 0.4, "slow": 0.25, "slowSec": 0.8, "bigMul": 3 }
+    },
+    "comboMul": 1.35,
+    "width": 0.2,
+    "height": 0.7,
+    "maxSlowSec": 1,
+    "colors": { "ult": "#dff1ff", "combo": "#ffffff", "finisher": "#ffffff" },
+    "_파동": "comboMul = 연계 파동 반지름 배율 · width = 고리 두께(반지름 대비) · height = 파동 높이 · maxSlowSec = 결정타 슬로 상한(실제 시간 — 배속과 무관)"
+  }
+}

@@ -1,0 +1,803 @@
+{
+  "_source": {
+    "정신 능력치 둘째 판 (2026-11-28)": "제제 통 판정(2026-11-27 · b06492a 를 직접 돌려 봄): 활동력 1점 «아군이 싸우는데 서 있다가 늦게 끼는 것은 부적절» · 승부욕 2점 «궁극기를 아끼는 것은 냉철함으로 읽힌다» · 늦은 합류 3점 «체감 없음» → det(승부욕 머뭇거림)와 actFloor(활동력 바닥 장치)를 뺐다(관여 반경 · 서두름도 코드에서 뺌). bold(대담성 위험 깎음)는 그대로. 새 걸 자리 = 궁수의 사격 자리 옮김(spot — 기본 규칙엔 없고 볼 판 덮개 src/data/arenaMental.json 만 켬) · 승부욕의 물러섬 문턱(retreatMul — 계수 없음 · 승부욕이 없으면 10 = 옛 판).",
+    "bold (정신 능력치 값 다듬기 2026-11-26 — 옛 det · actFloor 설명은 둘째 판에서 물림)": "⚑ 실측으로 다듬음(tools/mentalDist.ts 분포 · tools/mentalCompare.ts 비교 — 명세 맞춤 판 8 조건 × 시드 1~20): ~~bold K 20 · crowdMax 2~~ → K 30 · crowdMax 1 — 안 맞붙은 표적의 둘레 적 수가 1 = 57% · 2 = 41% · 3+ = 2% 라 crowdMax 2(3명일 때 위험 1)로는 거의 안 걸렸다 · 2명이면 위험 1 · K 30 이면 대담성 4 가 24점 깎임 → 낮춘 기사가 한 판에 표적을 1~1.7번 더 바꿈(K 40 은 차이 판이 조금 더 늘지만 피해가 더 줄어 30). ~~det K 80 · gapMul 2~~ → K 100 · gapMul 4 — 궁극기를 쓴 순간의 체력 차가 이긴 판엔 0.2 이상이 0% · 진 판엔 0.1 이상이 32% → 승부욕 4 의 문턱을 차 ≈ 0.19 에 둠(승부욕 1 = 0.16 · 7 = 0.23 · 8 이상 = 안 걸림 · K 120 은 이긴 판도 건드려 뺌). ultValue 60 그대로. actFloor = 바닥 장치(아무도 맞붙지 않은 시간이 쌓여 6초를 넘으면 낮은 활동력 기사의 반경이 그 초당 1 씩 넓어짐 — 3초는 한 기사만 낮춘 판의 고착까지 지워서 6). 명세 시험(B · D)은 명세 값으로 손 계산을 맞춘다(tests/mental.test.ts 가 명세 값을 직접 넣음).",
+    "bold / det (정신 능력치 2026-11-26)": "⚑ 명세 «정신-능력치-걸-자리-명세-한장»(전투AI 전문가 초안 · 자리와 방향 🔵 제제 2026-11-26)의 값 그대로: 대담성 깎음 K 20 · crowdMax 2(둘레 다른 적 둘이면 위험 1) · 승부욕 머뭇거림 K 80 · gapMul 2. ultValue 60 = 판단 명세 궁극기 값어치(arenaSpec.json arena.judgeSpec.ultValue 와 같은 값 — 아레나 시뮬엔 궁극기 점수 경쟁이 없어 «머뭇거림 > 값어치 = 안 씀»으로 비교, ⚑ 시험판 읽기). 기사 능력치가 20(없으면 20)이면 깎음 0 = 옛 판(골든 불변).",
+    "battle (전장 2배)": "제제 2026-10-30(Round 21 Human Gate 답 1 «전장 사이즈를 ‹2부대 기준›으로 두고 2배정도 키워보자»): 옛 32×18(halfW 16·halfD 9·줄 ±4) = 2부대 기준 → 64×36(halfW 32·halfD 18·줄 ±6 — 줄을 ±8 로 비례시키면 가운데 선 지휘관(z 0)에서 어느 줄도 지휘 반경 6 밖이라 ±6, 실측), 분대 시작 x 전부 2배 · 지휘관 시작 x −12 → −20(검·방패 2 뒤 — 비례대로 6 뒤(−24)에 두면 걸어 나가는 분대가 1.5초 만에 지휘 반경 6 밖, 3 뒤(−21)도 6.2 로 밖 — 실측), 전투 시간 60 → 90초(걸어오는 시간이 늘어 봇 평균 48 → 60초, 승패 8/2/0 그대로 — 실측). 대안(넓이 2배 = 가로세로 1.4배, 22×12.4·줄 ±5.5·75초: 봇 10/0/0·55초)은 미리 설정 «전장 1.4배»로 보존. 원칙: 전장 크기를 바꾸면 분대 시작 x 도 같이 비례",
+    "strength / merit": "Round 21 D·F(제제 확정 2026-10-26 «상대적인 초기 보유 전력에 근거한 쌍방향 군세 표시 · 아군 위기는 게이지 테두리 붉은 점멸만 · 우회 저지는 절제된 배너 · 군세 0 = 즉시 승패 + 잔존 패배 진영 패주 연출» / 미확정 «군기 수치·군세 연산 관계·장악 임계값·잔존 병력 붕괴 손실률·전력 가중치·군세 디버프·전투 중 자동 패주»): 군세 = 초기 전력 대비 보존율(살아 있는 유닛 가중치 합 / 생성 전원 합) — 두 기준을 늘 같이 센다(머릿수 count: 전원 1 · 기사 가중 weighted: 병사 1·기사·부관 8·지휘관 10 = 비교용 시험값, 확정 아님). model = 게이지가 쓰는 기준(weighted 시험) · stages = 보존율 차이로 장악 ≥ 0.35 · 우세 ≥ 0.12 · 경합 · 열세 · 위기(시험 임계값) · collapse = 군세 0 종료(기본 끔 — 기본 전장 승패 조건은 그대로, 독립 시연 ?test=strength-demo&phase=collapse 와 미리 설정에서만 켬 · threshold 는 미확정이라 0) · merit = 군기 전과 이벤트 기록(기본 끔 — soldierKill·knightKill·squadWipe·flankBlocked, 점수 없음·Order 회복·군세 감소·디버프와 연결 없음). 금지(제제): 군세로 공격력·방어력·속도·경직·스턴·전투 중 패주·사기 변경 — 코드에 없음",
+    "enemyUlt / unitTypes.hero.enemyUlt / unitTypes.enemyLancer.enemyUlt": "Round 21 C(제제 확정 2026-10-26 «적 기사 필살기 발동 3초 전 예고 · 2단계 예고 승인 · 동시 시전 방지 · 유효한 강공격·패링·스매싱 등으로 시전 차단 · 차단 = 미세 카메라 충격·‹시전 차단!›·그로기 1.5초»): 적 검·방패 기사(hero) = 스매싱(deputy.skills smash — 아군과 같은 수치·같은 착탄 함수) · 적 장창 기사 = 관통 돌진(lanceCharge — Round 13 autoDash 를 이것이 대신함, 규칙을 끄면 옛 autoDash). 총 예고 3.0 = 제제 확정 · 1단계 1.8 / 2단계 1.2 = 시험 배분(승인값 아님) · 재사용 15 · 첫 사용 대기 10(개전 직후 바로 예고하지 않게 — 가정) · 시작 조건 6.0 안 가장 가까운 아군 기사급·1.0 보다 멀리 · 차단 그로기 1.5(체간 그로기 2.5 와 구별, 체간은 안 건드림) — 전부 가정. 차단 수단 = 실제 타격만: 아군 기사급 강공격(telegraph 동작) 적중 · 아군 스매싱 착탄 · 아군 관통 돌진 피격 · 강타(F). ⚠ 패링은 예고 중인 적 기사가 공격하지 않아 성립 조건이 생기지 않음(미구현 — 보고). 회피 = 범위 밖이면 빗나감(시전 취소 아님). 조준점은 시작 때 고정(마지막 순간 변경 없음). enabled 기본 true → 골든·밸런스 변화(커밋 C 에서 분리 보고)",
+    "enemyAi.flank": "Round 21 B(제제 확정 2026-10-26 «양면 압박전과 적의 측면 우회 · 화면 밖 위협을 부관이 대사로 보고 · 지휘 화면에 우회 중인 적의 상태와 예상 이동 경로 · 우회 저지 성공은 절제된 전술 배너»): 적 분대(기본 16 = 아래 줄 창병)가 정면 교전이 성립한 뒤 전장 가장자리를 돌아 아군 후열(궁수·소서리스 병사)로 들어간다. enabled 기본 false — 기본 전장·골든·밸런스 불변, 시연 장면(?test=flank-demo)·미리 설정 «양면 압박전»에서 켬. trigger ai = 상태 판단(정면 교전 중 적 병사 ≥ 4 · 자기 분대 미교전 · 5초 뒤) / scripted = 5초에 무조건(시연용) — 둘 다 실제 분대 이동 명령(ord)으로만 움직임. 우회 중엔 멈춰 싸우지 않고 목표로만 간다(맞으면서도). 저지 = 도달 전에 2초 창 동안 후열이 아닌 아군이 붙은 병사 ≥ 40%(창의 80% 이상 틱) 이면서 경유점 진행이 걷기 속도의 30% 미만(몸으로 막힘) 또는 생존 50% 이하(실제 사건만 · 목표 변경은 저지 아님) · 도달 = 분대원 하나라도 후열 병종에게 1.5 안으로 닿음 · 포기 45초 · 발견 = 아군 부관(없으면 지휘관)이 40.0 안 = 사실상 출발 즉시 보고(9.0 이면 옛 전장에서 난전에 섞인 뒤 10.7초에야, 16 이면 2배 전장에서 도달 3초 전에야 보고됐음 — 제제 피드백 2026-10-30 실측). ⚠ 전부 가정·첫 시험값. 가로막힘 engageDist 1.3·경유점 대형 0.5·목표 뒤 여유 2.0·우회 중 밀림 무게 0.3(길목에 선 분대가 몸으로 막을 수 있게 — 아니면 같은 무게끼리 밀어내기가 대칭이라 걸어서 뚫고 지나감, 실측) 도 가정",
+    "unitTypes.sorceressSoldier / squads 9~12 / archer 6→3": "제제 Round 10(2026-10-20) 확정 경험: 일반 소서리스 병사 = 적 군집에 소범위 마법 피해를 주는 중거리 지원 병사 · 검·방패 뒤·궁수 앞 1.5선 · 사거리 궁수보다 짧음 · 낮은 단일 피해 + 최대 2명 · 아군 오사 없음 · 근접 무기 없음(후퇴·호위 의존) · 전투력 과하면 편성 인원으로도 조정. 시험값(확정 아님): hp 36(궁수 22 < 병사 90) · 사거리 3.2(검 0.32 < 3.2 < 궁수 4.5, 기사 3.5 보다 조금 짧게) · 캐스팅 1.0 · 비행 0.6 · 재충전 2.5(발사부터) · 피해 9(병사끼리 ×0.55 → 약 5) · 체간 3 · 밀침 0 · 반경 0.7(Round 11: 제제 «조금 축소», 0.8 → 0.7) · 최대 2명(착탄점 가까운 순) · 배치 x ±10.5(검 ±9 · 궁수 ±12 사이) · 편성 = 궁수 6→3 + 소서리스 병사 3 / 줄(총병력 80/팀 유지). 옛 편성은 미리 설정 «Round 28 편성(소서리스 병사 없음)».",
+    "deputy.skills[barrier] / effect": "제제 Round 6 플레이 피드백(2026-10-20): 치유 → **베리어(즉시 범위 보호막)** 로 전환 — 위급할 때 기다리지 않고 바로. 확정: Order 70 유지 · 지면 지정 · 즉시 발동(접수 틱 적용, 이동·준비·도약·취소·환급 없음) · HP 가득 찬 아군도 대상 · 적·사망 제외. 시험값(확정 아님): 흡수 45/개체 · 지속 4초 · 반경 2.0 · 최대 명령 거리 8(밖 = 즉시 사용 불가, Order 없음) · 유효 아군 0 = 접수 안 됨(Order 없음) · 중복 = 큰 값 유지 + 지속 갱신(합산 없음) · 보호막은 배율(방어·방진·그로기)이 적용된 최종 피해를 먼저 흡수하고 넘치는 만큼만 체력, 체간·넉백·공중은 그대로. 옛 치유(areaHeal)는 코드·시험에만 남음. effect 칸 없음 = 옛 규칙(범위 피해).",
+    "combat.deathCause / deputy.approach.blockedSec": "제제 Round 25(2026-10-16): 전황 브로드캐스트·취소 멘트용 — death 이벤트에 실제 마지막 타격 원인(cause)·공격자 진영을 붙임(옛 리플레이는 키 없음 = 옛 이벤트) · 이동 후 시전 중 3초 동안 0.3 도 못 가까워지면 «경로 정체(blocked)» 취소(멘트 «이봐, 막지 말라고!»), 그 밖은 12초 시간 초과(«제시간에 도착하지 못했군»)",
+    "deputy.skills.0.chargeSec / commandRange": "제제 Round 24(2026-10-15): 기 모으기 2.0초(제자리·게이지·피해 없음, 영구 확정 아님 — Human Gate) 뒤 기존 0.4초 도약 → 접수~타격 실효 = 2.4초(+이동). 최대 명령 거리 8(부관 현재 자리~목표, 넘으면 거부·Order 없음 — 첫 시험값). range 8 은 옛 끌어당김 기준·화면 고리로만",
+    "deputy.approach.refundFrac": "제제 Round 24 확정: 접수 때 Order 소비 → 피해 판정 전 취소(사망·시간 초과·교체·그로기)면 50% 환급(한 번). 판정까지 간 뒤 0명 명중은 환급 없음(연구판 제안 — 미결, Human Gate)",
+    "combat.move": "제제 Round 24 방향: 걷기 = 기준 ×0.95 · 달리기 = 걷기 ×1.6(시험값, 1.5~1.7 비교) · 교전 접근은 표적 3.0 안에서 달리고 3.8 밖이면 걷기 · 필살기 접근은 늘 달리기 · 지휘관 2.0 그대로(병사 달리기 2.74·부관 달리기 4.56 보다 느림) · 전열 뒤 대기 병사는 달리지 않음(frontHold 우선) + 병사는 표적 방향 앞 1.5 안에 아군이 없을 때만 달림(runFrontDist) · 밀침 질량에 곱하지 않음. 전선 측정(시드 6): 아군 2배 접점 이동 달리기 켬 1.71/1.77 vs 끔 2.80/2.68 · 적 2배 −1.6/−0.21 vs −0.85/−0.92 — 재발 없음",
+    "deputy.approach": "제제 Round 21(2026-10-15): 스매싱 목표의 «피해 범위 인근»(radius 1.6 + nearMargin 1.0 = 2.6) 밖이면 목표를 끌어당기지 않고 부관이 실제로 걸어가 그 안에서 시전(제제 2026-10-15 «적어도 적용 범위 인근까지 가서» — 처음 넣은 8−0.5 는 멀었음). Order 는 «실제 시전 순간» 소비(이동 중 사망·시간 초과면 소비 없음 — 환불 규칙이 필요 없게. ⚠ 접수 시점 소비로 바꿀지는 사용자 결정 필요). 12초 안에 못 가면 취소(연구판 시험값 — 아군 무리를 헤치고 갈 땐 1유닛/초 정도라 8초는 짧았음). 없음 = 옛 규칙",
+    "combat.airborneIfAlive": "제제 2026-10-15 «스매싱 에어본이 안 보인다»: 원인 = 공중 조건이 «남은 체력 > 피해»라 이미 다친 병사·체력 50 병사가 안 떴음 → 살아남으면 공중. 옛 리플레이는 키 없음 = 옛 규칙",
+    "unitTypes.archer(aimSec·atkWindupSec·atkIntervalSec)": "제제 Round 16: 이동 → 정렬 0.35초(멈춘 뒤) → 장전 0.45초 → 사격 → 회복 1.35초(= 간격 1.8 − 장전) → 장전. 이동 중 사격 없음. 연구판 시험값(이전 장전 0.3·간격 1.4)",
+    "combat.squadAim": "제제 Round 16: 같은 부대 궁수는 부대 궁수 한가운데에서 가까운 적을 고름(사격 방향이 분대처럼 모임, 틱·각도는 각자)",
+    "focus.cinematic": "제제 Round 16: E 강타 = 전장 정지 → 부관 도약 0.45초 → 착지 → 0.3초 뒤 타격(피해·격파는 시뮬) → 여운 0.4초 → 재개. 시뮬 틱으로 진행(리플레이 포함) · 정지 중 Q/R·회피·E 무효 · 값은 연구판 시험값",
+    "unitTypes.hero.hp": "제제 Round 16(2026-10-14) 채택: 100/150/200 비교 뒤 150. 지휘관 260 유지, 부관·병사 상향 없음",
+    "posture.groggySec": "제제 Round 16: 2.0 → 2.5초(그로기에서 너무 빨리 회복)",
+    "weapons.*.comboRestSec(뜻 변경)": "제제 Round 16: 콤보 마지막 타격 뒤 «실효 쉼» = max(recoverSec, comboRestSec) — 더하지 않음(중복 계산 금지). 적: recover 1.5 ↔ rest 1.5 → 실효 1.5초(목표) · 2.2 로 올리면 rest 2.2",
+    "combat.frontHold / combat.cohesion": "제제 Round 16(2026-10-14): 후열이 전열을 미는 원인 = ①표적 없는 병사가 앞에 아군이 있어도 전진 ②교전 중인 병사도 계속 접근 ③겹침 밀어내기가 질량 같아 앞으로 연쇄 전달. 대응: 앞 0.9·옆 0.45 안에 교전 중 아군이 있으면 기다림 + 교전 중 전열은 같은 편 밀어내기에 3배 무겁게 · 응집 = 부대 한가운데 2.5 밖이면 35% 끌림. 값은 연구판 시험값",
+    "제제 조정 2026-10-14(Round 13 플레이 뒤, 튜닝 창 «바뀐 값 복사»)": "deputy.count 3 → 1(약·강공격·패링 체간 보상 체감 시험용 — 부관 명령 시스템은 일단락) · soldierVsSoldierMul 0.55 · orders.move.spreadMul 0.35 · dispatch.leash 1.75 · 스매싱 밀침 3.4 · 적 큰 휘두르기 windup 1.55·hold 0.32·active 0.05·recover 1.5·range 1.2(«붙어서 싸우게»)·maxTargets 6·dmgMul 1.1·stagger 0.8. 적 기사 HP 는 제제가 다시 답하기로(대기)",
+    "combat.separation": "제제 Round 13(2026-10-14): 겹침 밀어내기 0.5 → 0.8(연구판) — 시드 10 측정: 병사 겹침 비율 50% → 31%, 가장 가까운 아군 거리 0.617 → 0.616(산개 없음), 10승 유지. engageSlack(+0.05 = 사거리 끝에서 멈춤)은 병사가 못 때려 3승이라 폐기",
+    "weapons.*.comboRestSec": "제제 Round 13 확정 방향: 콤보 전체 뒤 0.5초 쉼(단계마다 아님) — 다음 자동 공격만 늦춤",
+    "weapons.*.steps.sweep.knockback": "제제 Round 13: 수평 밀침은 타격감 수단이 아님 → 3.0(Round 10) → 1.5(연구판, 전선 유지). 타격감은 화면 들림(view.hitHop)",
+    "deputy.skills.0.airborneSec": "제제 Round 13: 스매싱 체공 약 1초 목표(연구판 시험값, 0.65 → 1.0)",
+    "parry.postureFrac": "제제 Round 13 결정: 22% → 15%(패링만으로 그로기가 너무 쉬운 것 완화). 영웅 체간 60: 5회 → 7회(회복 12/초·지연 1.5초 별도)",
+    "parry.reachMul": "제제 Round 13: 사거리 +25%만(각도 +15° 는 미확정 — 실패 사례로 보고)",
+    "focus": "제제 Round 10(2026-10-13 밤) 연구판 실험 — 새 게임 규칙(스위치): 그로기 적 기사 + 가까운(≤6) 아군 부관 → E = 집중 공격. 피해 = 부관 atk × 1.4(강한 일반 타격 1회에 준함) × 기사 피해 배율, 기존 그로기 ×1.5 는 applyHit 에서 그대로 곱해짐(보수적 출발 — HP 35~40% 즉시 감소 안 함). 한 그로기에 한 번. 순간이동 없음",
+    "weapons.*.knockback": "제제 Round 10: 약공격(베기·되베기) 0.4 · 강공격(휘두르기) 3.0 — 첫 시험값(확정 아님). 방패 치기 0.8 은 그대로(넉백이 목적인 동작). 스매싱 3.2 는 공중 효과로 구분",
+    "parry": "제제 Round 10(2026-10-13 밤): 패링창 0.25 → 0.5초(30틱, 연구판 조정 — 최종 난이도 아님) · 공격자 뒤로 밀림 1.2(시험값). Round 6: 패링창 0.25초(15틱 — 앞선 0.4초는 폐기) · 역경직 0.3초·체간 22% 는 승인 범위(0.25~0.35초·20~25%) 안의 연구판 시험값(확정값 아님) · 피해 0 · 공격 전체 취소 · Order 보상 없음 · 그로기는 기존 2초 재사용 · 사람 지휘관 전용(봇·부관·적 AI 패링 없음)",
+    "weapons.*.steps.*.unblockable": "제제 지시 2026-10-13 5절: 방어 가능 여부 칸(지금은 방어불가 공격 없음 — 규칙·표시만 준비)",
+    "unitTypes.deputy.ult": "제제 2026-10-12 오후: 부관 한 명 = 기술 슬롯 하나(그 기사의 필살기) — 볼트 D-Epos-전투상태 ④ «기사 스킬 2종 중 필살기». 지금은 종류가 하나라 셋 다 스매싱. ⚠ 수지는 Order 50 유지(캐논 ⑥ 마나+쿨타임은 연구판 가정으로 보류 — 제제 답 5)",
+    "weapons.*.label": "제제 2026-10-12 오후: 부관 카드 무기 타입 표기(왼쪽 아래)",
+    "battle.durationSec": "제제 지시(2026-10-11) 7: 약 1분 전투 — 볼트에는 결정 없음(새 전제)",
+    "squads": "제제 지시 7·10: 상·하 부대 그룹 조우, 대표 부하 병사 100~200명 — 볼트 Q1(규모·배치) 미결, 수치는 가정",
+    "tactics.slots": "제제 지시 7: 전법 3슬롯. ⚠ 볼트 옛 무쌍 실험판 D-003 의 3슬롯은 «부관 전용기 3슬롯»이고 전법은 1종(돌파) — G3 충돌 보고. 슬롯 수·종류는 데이터라 어느 쪽으로도 바꿀 수 있다",
+    "tactics.defs.*.cooldownSec": "볼트 재점검표 K4: 첫 Human Gate baseline 전법 쿨타임 ≈ 8초(최종 밸런스 아님)",
+    "tactics.defs.charge": "고도 baseline(재점검표 F): 돌파 준비 0.5초 · 속도 5.6 · 거리 5.13 · 피해 5/0.5초. 레인 폭 0.64 대신 «지휘관 반경 안 병사»로 근사(가정)",
+    "tactics.defs.guardWall/rally": "가정 — 볼트 Q2 «첫 플레이 전법 종류» 미결",
+    "tactics.slowSec/slowScale": "제제 결정(2026-10-11 피드백 4): «감속 말고 Q 를 누르자마자 정지» → slowSec 0. 감속을 다시 시험하려면 slowSec>0(데이터 스위치, 시뮬·세션 코드는 그대로 지원)",
+    "order": "고도 baseline(재점검표 B2·F): 최대 100 · 지휘관 타격 +20 · 돌파 타격 +5 · 적 영웅 격파 +30 · D-005 시간 경과로는 안 줌",
+    "deputy.skills": "고도 baseline: 스매싱 −50 · 반경 1.6 · 피해 30 · 밀기 1.0. 예비동작·사거리는 가정. 볼트 K4 «스매싱/부관 전용기 = 만들어진 판을 크게 거두는 명령» · 제제 조정(2026-10-12 아침, 튜닝 창): 스매싱 밀침 2.0 → 3.2 · 공중 0.35 → 0.65초(화면 공중 높이 0.9 → 2.05·흔들림 0.45 와 함께 «시원한 쾌감» 쪽으로)",
+    "unitTypes.commander": "고도 baseline: 기본공격 사거리 3.0 · 1.0초 · 피해 10 · 밀기 0.2 · 이동 2.0/초. 체력·체간·반경은 가정 · 제제 조정(2026-10-12 아침, 튜닝 창): 체력 600 → 260(적 기사 강공격·난전에서 더 쉽게 쓰러짐 — 의도는 미확인, 질문)",
+    "unitTypes.hero": "고도 baseline: 적 영웅 HP 100. 나머지 가정",
+    "unitTypes.soldier": "재점검표 E10 권장안(미승인): 병사 자동 평타 사거리 0.32 · 피해 5 · 0.5초 · 밀기 0. 체력·이동 가정",
+    "dodge": "고도 baseline: 대시 6.0 · 0.2초 · 재사용 1.0초(그대로). 볼트 K2: 방어·회피는 «첫 플레이 검증 대상» → enabled 로 끌 수 있게. (처음엔 9·0.25·1.2 로 잘못 들어가 있었음 — 적대검증이 찾아 바로잡음)",
+    "defense": "볼트 K2 검증 대상. 수치 가정(옛 무쌍 실험판의 «자세 30 → 방어 붕괴»는 체간으로 근사)",
+    "posture": "⚠ 볼트에 체간·그로기 정의 없음(옛 무쌍 실험판은 지휘관 방어 게이지만) — 제제 지시 7 의 새 규칙. 수치 가정, enabled 로 끌 수 있게",
+    "combat.soldierAutoAttack": "제제 확정 2026-10-11(웹 연구판 피드백 7) «병사 자동 교전을 확정합니다.» — 충돌 C3 해결, 재점검표 D2·Q4 보류 해제. 스위치는 비교용으로 남김",
+    "그 밖": "가정(샌드박스 기본값) — 튜닝 창에서 바꾸고 «바뀐 값 복사»로 기록",
+    "balance(2026-10-11)": "가정: 병사 HP 90·평타 1.0초·양쪽 병사 34명씩·지휘관 HP 600 — «약 1분 전투». 제제 «지금 밸런스 괜찮다»(사람 플레이). 같은 봇 10판: 그때 규칙 1승 6패 3시간초과·52초 → 피드백2(빗나가는 화살·곡사) 뒤 3승 3패 4시간초과·53초. 봇은 사람이 아니라 참고만 · 피드백 7(찾아가기 + 병사끼리 0.7): 봇 10판 결과는 작업 로그 참고(봇은 스매싱을 두 줄 사이에 겨눠 약함 — 참고만) · 지휘 경험 개편 4·5단계(기사 공격 패턴 켬) 뒤 5승 3패 2시간초과·53초 → 적대검증 수정(부관이 다음 동작 사거리까지 다가감 · 이동 중 전법 = 나중 명령) 뒤 7승 1패 2시간초과·50초, 적 기사 처치 판당 15.4명(패턴 끔 12.7)·적 기사 격파 1.5(끔 1.2). 봇은 막기·회피를 안 씀 — 사람은 적 예고에 대응 가능 · 2026-10-12 기사 피해 배율 0.85(무기 가시화 차수): 봇 10판 6승 0패 4초과·54초(배율 1 = 7승 1패 2초과·50초) · 부관 무기 처치 판당 11.9 → 10.7, 경직·체간 피해는 그대로이거나 늘어남(10판이라 흔들림 큼) · 적대검증(무기) 수정 뒤(노린 적만 맞음): 배율 1 = 6승 0패 4초과·52초, 0.85 = 6승 2패 2초과·50초 · 부관 무기 처치 12.6 → 12.0 · 기사 체간 피해·경직은 유지 · 제제 조정(2026-10-12 아침: 지휘관 체력 260 · 스매싱 밀침 3.2·공중 0.65) 뒤 봇 10판 6승 3패 1초과·48초(골든 시드 1 갱신)",
+    "tactics.defs.*.orderPerHit": "전법별 «맞힐 때마다 Order» — 없으면 0(볼트 K4 «전법과 Order는 별도 축»). 돌파 +5 는 고도 baseline(B2). 범위형 전법에 그대로 붙이면 한 번에 가득 찰 수 있음(AI 수정성 시험 T6 지적)",
+    "combat.knockbackDecay": "⚠ «틱당» 감쇠 계수(초 단위 아님 — TICK 을 바꾸면 다시 맞출 것). 초당 값으로 옮기려면 거듭제곱이 필요한데 시뮬에선 금지(구현 근사) → 필요해지면 표로 미리 계산. 수치는 가정",
+    "deputy.skills.smash.airborne": "제제 피드백 2(2026-10-11): 스매싱에 «병사들이 살짝 날아가는 듯» 쾌감 — 질량 2 이하(병사·궁병)는 0.35초 공중(그동안 행동 불가), 밀기 1.0(고도 baseline)→2.0. 높이·화면 흔들림·히트스톱은 화면 값(DEFAULT_VIEW). 왜 통하나: 띄우기는 공중 높이만 올리고 발 자리는 그대로라 앞뒤 가림이 안 튄다(배운 원리 1-13) · 띄운 높이가 이웃 머리를 넘으면 높이를 줄인다. 수치는 가정(⚑)",
+    "combat.airKnockbackDecay": "⚠ 틱당 계수(공중에서는 덜 감쇠 = 더 멀리 날아감). 가정",
+    "*.desc": "화면 설명 글(시뮬은 안 읽음) — 전법 모드 카드에 표시",
+    "unitTypes.archer.projectile": "제제 결정(2026-10-11 피드백2-3): 빗나감이 있는 화살 — 쏘는 순간 대상 자리(+흩어짐)를 노림(유도 없음). 앞(쏘는 선 위)에 아군이 있으면 곡사(느림 → 대상이 움직여 자주 빗나감 «재밌을 것»), 없으면 직사. 떨어진 자리 근처의 적만 맞음(아군 피해 없음). 속도·흩어짐·판정 반경은 가정 · 2026-10-11 실측 맞춤: 곡사 3.5유닛/초·흩어짐 1.0 → 곡사 명중 57%(전엔 77% — «잘 안 맞는 재미»에 부족), 직사 약 93% · 제제 피드백3(2026-10-11): 곡사가 «유도미사일 같다» → 곡사는 특정 병사가 아니라 노린 적 둘레(areaRadius 2.0) 적 무리의 한가운데를 겨냥하고 그 둘레 원(scatterLob) 안에 흩뿌림. 직사는 대상 + 작은 흩어짐 · 무리 겨냥 뒤 실측 맞춤: 흩어짐 1.5·판정 0.2 → 곡사 명중 약 52%, 직사 약 96%",
+    "tactics.defs.*.voice": "제제 피드백(2026-10-11): 전법마다 함성 — 돌파 «와!»(wa) · 방진 «우!»(u) · 집결 «오오!»(oo). 화면·소리용(시뮬은 안 읽음)",
+    "combat.seek": "제제 피드백 7(2026-10-11) «지금은 남은 적이 있어도 앞으로만 가더라고요» → 병사·적 기사가 둘레(aggroRange)에 적이 없고 자기 줄 앞에도 남은 적이 없으면 남은 적을 찾아감(개전 행군은 옛 방식 그대로). 끄면 옛 방식",
+    "combat.soldierVsSoldierMul": "제제 피드백 7(2026-10-11) «병사끼리 약하게 싸우게 만들죠» — 병사·궁수끼리 기본 공격(근접·화살)의 피해·체간 피해 배율. 전법·스매싱·기사·지휘관은 그대로. ⚠ 가정: 0.7 — 0.5 는 지휘관이 60초 안에 지지 않아(아무것도 안 해도 시간 초과) 적대검증 권고로 0.7, 0.5 는 튜닝 창에서",
+    "combat.seekCrowdCost": "⚠ 가정: 4 — 남은 적을 고를 때 거리² + 4 × (이미 쫓는 수)². 한 명에게 몰리지 않게(적대검증)",
+    "combat.loseTargetMul": "⚠ 가정: 코드에 박혀 있던 1.5배(옛 방식에서 표적이 둘레의 1.5배 밖이면 놓침) — ★7 에 따라 데이터로 옮김",
+    "orders.move": "제제 지휘 경험 개편(2026-10-11) 1단계 «병사 이동»: Q → 이동 → 땅 → 지휘 반경 안 병사가 목적지로(무료, Order·쿨타임 없음) → 도착하면 그 줄(z)을 새 자기 줄로 삼고 기본 자동 교전. ⚠ 가정: 반경 6(전법 4.5~7 사이) · 속도 그대로 · 대형을 0.6 배로 좁혀 도착 · 도착 판정 0.45 · 제한 시간 = max(2초, 거리÷속도×1.6). shout 는 화면용 말풍선",
+    "orders.squad": "Round 17(제제 2026-10-25 다자회의 확정 «분대가 기본 명령 단위 · 분대의 살아 있는 병사 중 한 명이라도 지휘 반경 안이면 분대 전체에 명령»): enabled 켜면 Q 이동·전법의 대상이 «병사 개별 반경»에서 «분대 전체»로 바뀐다(끄면 옛 규칙 — 옛 리플레이·골든 유지). ⚠ 가정: radius 6.0 = 직접 지휘 반경 하나로 통일(이동 반경 6 과 같게 — 전법별 radius 4.5/7 은 분대 모드에선 안 씀, 시험값). cost = 다중 선택 전법 비용 정책(제제 확정 «분대 수만큼 비용에 영향», 방식 미확정): 기본 none(쿨타임 8초·Order 0 그대로 = 회귀 기준) · cooldown = 쿨타임 × (1 + 0.5 × (분대 수 − 1)) · order = 분대마다 Order 10(첫 분대 무료) — 둘 다 시험용 비교 설정, 병사 수 비례 금지(제제). Round 21 A(제제 결정 2026-10-26 «다중 분대 전법 비용은 Order 가 아니라 쿨타임 증가»): 기본 정책 none → cooldown — 쿨타임 = 8 × (1 + 0.5 × (실제 적용 분대 수 − 1)) = 1개 8초 · 2개 12초 · 3개 16초 · 4개 20초. 반경 밖·적용 불가 분대는 수에서 뺀다 · Q 이동은 무료 그대로 · R Order 와 무관 · none 은 회귀 비교용으로 보존(튜닝 창). ⚠ 가산율 0.5 는 연구판 시험값(승인값 아님)",
+    "tactics.defs.*.shout": "화면용 말풍선(제제 지휘 경험 개편 12 ① «명령한 사람 머리 위 짧은 말풍선» — 문구는 임시)",
+    "deputy.dispatch": "제제 지휘 경험 개편(2026-10-11) 2·3단계 «부관 파견»: R 에서 찍은 대상이 명령을 정함 — 땅=이동·대기 · 적=공격 · 아군 병사=그 부대 호위·통솔 · 복귀. 부관은 지휘 반경 제한 없음, 무료(Order 는 필살기만). 통솔은 이번엔 표시만(능력치 변화 없음). ⚠ 가정: 자리에서 벗어나 쫓는 거리 3 · 호위 거리 1.3 · 통솔 시작 거리 2.2 · 통솔 준비 2초 · 시작 거리의 1.6배 밖으로 멀어지면 준비가 처음부터 · 찍기 판정 0.9. shout = 화면용 말풍선(문구 임시 — 제제 지시 12 ①)",
+    "deputy.count": "스파이크 r-multi(2026-10-12 밤, 가설 연구): 부관 수. 1 = 지금까지와 같음(골든·옛 리플레이 해시 그대로). 2~4 = 같은 종류(player.deputy) 부관이 늘어남 — «누구를 보낼까» 고르는 UX 세 안(카드·필드·바퀴)을 재려고. 볼트 결정 아님 · 다음 판부터 · 제제 2026-10-12 아침 «하단 부관 카드» 확인·승인(Tab 전환 · R 모드 숫자 = 부관 스킬 · 전장 직접 찍기 병행) → 연구판 기본 3명(같은 검·방패 부관 — 역할 차별화는 후속). ⚠ 가정값, 밸런스는 봇 10판으로 확인",
+    "deputy.follow": "⚠ 가정: d 번째 부관이 지휘관 뒤에서 따라다니는 자리(x·z 오프셋). [0] = 옛 코드 상수(−1.2, −0.6)를 데이터로 옮긴 것(★7) · 나머지는 뒤로 한 줄씩 2열",
+    "weapons": "제제 지휘 경험 개편(2026-10-11) 4·5단계 «기사 공격 패턴»: 무기마다 동작 순서(seq)와 동작 표 — 공통 1→2→3 콤보 아님. 대표 무기 하나(검·방패)를 아군 부관과 적 기사에 따로 둠: 부관 = 베기 → 방패 치기(짧은 경직) → 넓게 휘두르기(예고·부채꼴) · 적 기사 = 베기 → 베기 → 큰 휘두르기(빨간 예고 1초 — 회피 재사용 1초보다 길게). 강공격은 예비동작 동안 위험 범위를 보여 주고 방향은 시작 때 고정 → 막기(경직 없음·피해 감소)나 회피(무적)로 대응. 아군은 안 맞음(D-Epos-아군오사-없음). 부관·적 기사 타격은 Order 를 주지 않음. ⚠ 전부 가정·튜닝값(볼트 확정값 아님): 예비동작·회복 시간 · 피해·체간 배율 · 사거리 · 부채꼴 120° · 최대 4·3명 · 넉백 · 경직 0.35~0.5초. 적 큰 휘두르기는 봇 10판 비교로 낮춤(첫 값 피해 2.0배·5명·경직 0.6 → 적 기사 처치 판당 12.7 → 25명으로 두 배 = «혼자 쓸어버림» → 1.3배·3명·0.5초 = 14.2명, 적 기사 격파 판당 1.2 그대로 — 그 뒤 적대검증 수정 후 15.4명·1.5). 지휘관은 아직 옛 단일 공격(D-004 «약한 지휘관»·Order 수입 영향 — 제제 확인 대기)",
+    "combat.knightPatterns": "기사 공격 패턴 스위치(★11): 끄면 옛 단일 공격(옛 골든·리플레이 그대로)",
+    "weapons.motion": "제제 무기 가시화 지시(2026-10-12): 검·방패를 손에 들고 실제로 휘두름 — 확정 원칙 «무기의 움직임과 실제 공격 판정이 일치해야 합니다». 시뮬 = 정본(타격 틱 = 예비동작 끝), 화면은 attackPose()로 단계(prep → hold → swing → recover)를 읽음. activeSec = 타격 틱 앞뒤로 휘두르는 반폭(타격 틱에 무기가 한가운데), holdSec = 강공격 «짧은 멈춤». 적 기사 두 번째 동작은 «반대 방향 검 베기»(지시 7항)라 slash2(되베기 — 수치는 베기와 같음, 동작만 반대)로 나눔. ⚠ 각도·시간 모두 가정(지시 23항): 베기 −50°→40°·들기 15°·0.06초 · 방패 치기 내지름 0.45 · 넓게 휘두르기 −110°→75°·들기 45°·멈춤 0.12·0.08초 · 적 큰 휘두르기 −120°→80°·들기 55°·멈춤 0.15·0.09초",
+    "combat.knightDmgMul": "제제 2026-10-12 «기사 대미지 = 소폭 하향 · 경직/넉백/다수 적에게 영향 = 유지»(확정 방향, 감소율은 미정): 무기 패턴 타격 피해만 곱함(체간·밀침·경직·맞는 수·스매싱은 그대로). ⚠ 가정 0.85(−15%) — 1 로 두면 이전 값과 비교",
+    "combat.engageEvent": "Round 26 A-04 → Round 27 G 분리: spot(발견 — 둘레 안 기사급 알아봄 → «적 지휘관 발견!») · challenge(교전 의사 — 실제 표적으로 삼음 + 행동 가능 → «내가 상대하겠다.»). 옛 설명: 적 기사가 아군 지휘관·부관을 새 교전 대상으로 잡으면 engage 이벤트 → 오른쪽 NPC 카드 «내가 상대하겠다.» 매 틱 아님 — 새 상대이거나 관계가 끊긴 뒤 engageResetSec(⚠ 가정 6초) 지나야 재조우. 아군 부관도 같은 이벤트를 내지만 대사는 적만(첫 구현). 켜면 이벤트 해시 변화(상태·결과 불변) · 옛 리플레이(키 없음) 그대로",
+    "combat.kite": "Round 27 PART F(제제 2026-10-16 «스스로 거리를 벌리는 AI, 다른 사격 유닛에도»): 소서리스·궁수(아군·적) 공통 제한적 후퇴 — 적이 1.2 안이면 2.0 까지(한 번 0.8 까지) 물러나고 1.2초 동안 다시 안 잰다(ChatGPT 제안 첫 시험값, 확정 아님). 캐스팅·장전 중엔 안 움직임 · 안전한 자리(전장 안·안 겹침·다른 적에게 안 가까워짐)가 없으면 안 움직임. 켜면 골든 변화(사격 유닛 자리) · 옛 리플레이(키 없음) 그대로",
+    "mission": "Round 27 PART H(제제 2026-10-16 확정 «적 소서리스 승리 조건은 일반 기사 취급, 특별 임무에서만 격파 필수»): 기사급 여부(heroic — 방송·초상·첫 격파 Order·결정타 대상)와 임무상 필수 격파(mission.required)를 분리. 기본 전장은 hero 만 필수(= 옛 규칙과 같은 결과, 적 소서리스가 없던 Round 25 골든 그대로) · 적 소서리스 필수는 미리 설정 «적 소서리스 격파 임무»(mission.required.enemySorceress 1). 키 없음(옛 리플레이) = heroic 전부 격파",
+    "combat.secondary / unitTypes.*.secondary": "Round 28(제제 2026-10-16 확정): 원거리 병종의 근접 보조 공격 — 소서리스 순간 마력 방출(magicPulse) · 궁수 단검(dagger). 적이 후퇴 감지 거리(kite.startDist 1.2) 안이면 주력 공격 대신: 후퇴할 수 있으면 후퇴하면서 한 번 · 자리가 없으면 제자리에서 재사용 간격마다 한 번. ⚠ 첫 시험값(확정 아님): 피해 3/2 · 사거리 1.3/1.0(중심 거리, 선택 거리와 별개 — 1.15 의 적을 1.0 단검으로 못 침) · 준비 0.1초 · 재사용 1.8초 · 한 명 · 체간 0·밀침 0·경직 없음·Order 없음. 주력 재충전 시계와 분리 · 캐스팅·장전 중엔 시작 안 함. 끄면 Round 27 동작 그대로(옛 리플레이 키 없음)",
+    "unitTypes.sorceress / unitTypes.enemySorceress / deputy.roster / squads.8": "Round 26 PART C~I(제제 2026-10-16) 소서리스 1차 — 기본 공격 파이어볼만(힐·장창병 없음). 확정: 캐스팅 0.8 · 비행 0.6 · 재충전 1.5(발사 순간부터 = 시험 제안, rechargeFromLaunch) · 비유도·착탄점 발사 순간 고정 · 일반 방어 불가 · 회피 가능 · 아군 오사 없음 · 가장 가까운 적 우선 + 그 적을 포함하는 군집 최적화(targetMode nearestCluster). ⚠ 시험값(미결): 사거리 7(궁수 4.5 < · 명령 거리 8 >) · 폭발 반경 1.0 · 피해 12 · 체간 8 · 밀침 0.8 · HP 260(검·방패 360 보다 약하게) · 속도 2.8 — 봇 10판으로 고름: 반경 1.3·피해 22 는 한 발에 평균 7.5명·봇 지휘관 7/10 사망(옛 기준 10판 시간 초과)이라 과함 → 1.0·12 = 9 시간 초과·1 패(옛 기준에 가장 가까움). 수치는 Human Gate 뒤 제제가 정함. 편성(제제 승인): 부관 1 검·방패 + 부관 2 소서리스(deputy.count 2 · roster) · 적 소서리스 1(squads.8 대장, 병사 0 · 위 줄 x 11.5 — heroic: 격파해야 승리·첫 격파 Order). 옛 편성 = 미리 설정 «검·방패 단독»(count 1 · squads.8.leaders 0)",
+    "unitTypes.sorceress.caster(castSec·flightSec·range) Round 27": "제제 Round 27(2026-10-16) 확정: 캐스팅 0.8 → 1.2초 · 비행 0.6 → 0.7초 · 재충전 1.5 유지 · 피해 12·반경 1.0 유지(합격). 사거리 7 → 3.5 = ChatGPT 제안 첫 시험값(«궁수처럼 멀리가 아니라 전열 바로 뒤에서» — 궁수 4.5 보다 가깝게, 확정 아님). unitTypes.range 도 3.5 로 맞춤(이동 정지 거리는 caster.range×0.9 = 3.15 · 탐지 aggroRange 7 은 공격 사거리와 분리). caster.id = 캐스팅 게이지 종류(화면 색: 파이어볼 아이보리 — 필살기 준비 보라 고리와 구별, 제제 요청)",
+    "unitTypes.lancer": "Round 13(제제 지시 2026-10-20) 장창 기사(부관 3) — 검·방패 부관(360/15)보다 체력 조금 낮게 330(방패 없음, 가정) · 공격·체간·속도 같음 · 무기 lance(line 판정 재사용) · 전용기 lanceCharge. 수치는 전부 시험값",
+    "unitTypes.enemyLancer": "Round 13 적 장창 기사(기사급·영웅) — 검·방패 영웅 150/14 와 비슷하게 140/14 · enemyLance(예비동작 더 길게 = 패링 여지) · 기본 전장엔 없음(squads 17 leaders 0 — 시연·시험에서만 켬). 자동 돌진 규칙은 3차에서",
+    "weapons.lance": "Round 13 장창(아군) — 찌르기 0.25/0.6 · 되찌르기 0.25/0.65 · 강한 찌르기 0.7/1.0(telegraph = 패링 가능 · 경직 0.5) · 모두 line(사거리 1.4/1.4/1.9 > 검 0.9 · 폭 0.5/0.5/0.6 · 2/2/3명) · 일반 창병(1.0·2명·밀침 0.25)보다 길고 세게 — 가정",
+    "weapons.enemyLance": "Round 13 적 장창 — 아군 장창과 같은 모양, 예비 0.3/0.3/1.2 · 회복 0.8/0.8/1.4 · 강한 찌르기 멈춤 0.3·4명(적 큰 휘두르기 1.55/0.32 보다 조금 빠름) — 가정",
+    "deputy.skills.lanceCharge": "Round 13 관통 돌진(제제 확정: 목표 지점 클릭 · 실제 이동 · 지나가는 순간 경로 타격 · 병사 무조건 관통 · 종점 약공격 공중 · 끝나면 지휘관 곁 자동 복귀 · 기술끼리 부딪히면 중단) — 시험값: Order 60(옛 제안 후보) · 최대 7(더 멀리 찍으면 7 에서 잘라 실행 — 미리보기와 같음, 거부 아님) · 반폭 0.6 · 속도 9/초 · 경로 피해 26·체간 26·밀침 2.2·공중 0.6초(질량 2 이하 = 병사) · 종점 반경 1.4·피해 12·공중 0.35 · 종점 호흡 0.6초 · 준비 0.25초 — 전부 가정(스매싱 30/30/3.4/1.0 보다 한 명당 약하고 넓게)",
+    "deputy.count": "Round 13(제제 결정 2026-10-20): 기본 부관 3명(검·방패 · 소서리스 · 장창) — 역삼각형 호위. 1·2명은 미리 설정·시험에서 그대로 됨",
+    "deputy.formation": "Round 13 역삼각형 호위(제제 결정: 지휘관이 바라보는 방향에 따라 진형이 돈다 · 멈추면 마지막 방향 유지) → Round 15(제제 2026-10-25 «친위대처럼 바짝») 밀착: 자리 = [앞(+)/뒤(−), 왼쪽(+)/오른쪽(−)] — 1·2번 뒤 0.85 양옆 0.8(옛 1.2/0.7) · 3번 뒤 1.6 가운데(옛 2.2) · 4번 뒤 2.3(옛 3.2) · 반경 합 0.9 보다 멀어 겹치지 않음 · turn 0.2 · engageRange 3.5 = 호위 중 부관이 지휘관 둘레 이 거리 안 적을 표적으로 삼음(자기 탐지 2.5 대신 — 뒤에서 방관하던 원인) — 수치는 시험값",
+    "deputy.lead": "Round 17 C(제제 2026-10-25 확정): E 부관 명령에서 «위임·공격»/«위임·방어» 카드(Z/X)를 고르고 아군 병사를 찍으면 그 분대의 통솔권을 그 부관에게 맡긴다(cmd 4 · 통솔 즉시 성립). 복귀·다른 파견·명시적 Q 재지정·분대 전멸·부관 사망 전까지 유지 — 지휘관이 가까이 와도 안 풀림(7-4) · 위임 분대는 Q 자동 선택에서 빠짐 · 위임 중에도 R 필살기 가능(지휘관 거리 무관, 기술 사거리·조건은 그대로) · 돌진 뒤 복귀 자리 = 호위 중이면 지휘관(옛), 위임 중이면 맡은 전선(시험 규칙). 공격 태세 = 부관이 분대 한가운데 attackLeash 5 안 적을 쫓고 분대 병사는 둘레에 적이 없으면 한가운데 attackSeek 8 안 적을 찾아감(줄 앞 판정 없이 — 전선을 밀어붙임) · 방어 태세 = 전선 기준점(위임 때 분대 한가운데, 고정) defendLeash 3.5 안 적만 상대하고 병사는 기준점 둘레 1.0 + √병사수 × 0.3 안에 머무름(표적 없을 때 전진 없음 — 능력치 버프 아님). ⚠ 전부 가정·첫 시험값. shout = 화면용 말풍선",
+    "unitTypes.enemyLancer.autoDash": "Round 13 시연·시험용 적 AI(게임 규칙 아님): 6.0 안 가장 가까운 아군 기사급으로 관통 돌진 · 2.0 보다 가까우면 안 함 · 재사용 12초 — 가정",
+    "unitTypes.spearman": "Round 11(제제 지시 2026-10-20) 일반 창병 — 병사 역할·검·방패 병사와 같은 체력·공격·속도(가정) · 무기 spear(정식 line 판정: 길이 1.0 + 반경 · 폭 0.4 · 최대 2명 · 밀침 0.25 — 강한 밀침·공중 없음) · 기본 편성 10/줄(Round 13 제제 결정 2026-10-20 — squads 13~16, 검·방패 34→24, 총원 80/팀 유지 · 창병 없는 옛 편성은 미리 설정 «창병 없는 편성»). 수치는 전부 첫 시험값(미확정)",
+    "unitTypes.spearman.charge": "Round 11 자동 돌격(제제 결정: 돌격 = 실제 이동 뒤 첫 타격 · 재돌격 = 완전히 떨어진 뒤 다시 달려야, 시간 쿨타임 아님): dist 2.0(제제 첫 시험값) · dmgMul 1.6 · postureMul 2.0 · knockback 0.9(스매싱 3.2 보다 훨씬 작게, 공중 없음) · holdSec 0.6(멈추면 장전 소멸) · disengageDist 2.5 · disengageSec 1.0 · minMoveFrac 0.5 — dist 외 전부 가정",
+    "weapons.spear": "Round 11 창 — 동작 1개(찌르기): 예비 0.2 · 회복 0.9 · 선 판정(line) · 사거리 1.0(검 0.9/병사 0.32 보다 김) · 폭 0.4 · 최대 2명(선을 따라 앞에서부터) · 밀침 0.25 — 가정",
+    "combat.strikeLockTarget": "적대검증(2026-10-12): 기사 한 명 공격(베기·방패 치기)이 예비동작 시작 때 노린 적이 아니라 타격 틱의 표적을 맞혀, 칼이 가리키는 쪽과 맞는 쪽이 어긋남(봇 10판 608회 중 72회 11.8%, 60° 넘게 벗어남 15회) → 켜면 노린 적만 맞고 아니면 빗나감(«무기 움직임 = 판정» 원칙). 끄면 옛 동작(옛 리플레이 그대로)"
+  },
+  "bold": { "K": 30, "crowdMax": 1 },
+  "battle": {
+    "durationSec": 90,
+    "halfW": 32,
+    "halfD": 18,
+    "laneZ": 6,
+    "winEnemyRatio": 0.2
+  },
+  "unitTypes": {
+    "soldier": {
+      "role": "soldier",
+      "hp": 90,
+      "posture": 20,
+      "atk": 5,
+      "postureDmg": 3,
+      "atkIntervalSec": 1.0,
+      "atkWindupSec": 0.15,
+      "range": 0.32,
+      "speed": 1.8,
+      "radius": 0.3,
+      "mass": 1,
+      "aggroRange": 5,
+      "shape": "soldier",
+      "size": [
+        0.7,
+        0.9
+      ],
+      "showBars": false,
+      "knockback": 0
+    },
+    "archer": {
+      "role": "soldier",
+      "hp": 22,
+      "posture": 14,
+      "atk": 4,
+      "postureDmg": 2,
+      "atkIntervalSec": 1.8,
+      "atkWindupSec": 0.45, "aimSec": 0.35,
+      "range": 4.5,
+      "speed": 1.6,
+      "radius": 0.28,
+      "mass": 1,
+      "aggroRange": 6,
+      "shape": "archer",
+      "size": [
+        0.65,
+        0.85
+      ],
+      "showBars": false,
+      "knockback": 0,
+      "secondary": { "kind": "dagger", "dmg": 2, "range": 1.0, "windupSec": 0.1, "cooldownSec": 1.8, "maxTargets": 1, "postureDmg": 0, "knockback": 0 },
+      "projectile": {
+        "directSpeed": 16,
+        "lobSpeed": 3.5,
+        "hitRadius": 0.2,
+        "scatterDirect": 0.15,
+        "scatterLob": 1.5,
+        "blockWidth": 0.5,
+        "areaRadius": 2.0
+      }
+    },
+    "hero": {
+      "role": "knight",
+      "hp": 150,
+      "posture": 60,
+      "atk": 14,
+      "postureDmg": 10,
+      "atkIntervalSec": 1.2,
+      "atkWindupSec": 0.35,
+      "range": 0.9,
+      "speed": 1.7,
+      "radius": 0.45,
+      "mass": 4,
+      "aggroRange": 6,
+      "shape": "knight",
+      "size": [
+        1.0,
+        1.25
+      ],
+      "showBars": true,
+      "heroic": true,
+      "knockback": 1.5,
+      "weapon": "enemySwordShield", "cls": "swordShield", "enemyUlt": "smash"
+    },
+    "commander": {
+      "role": "commander",
+      "hp": 260,
+      "posture": 100,
+      "atk": 10,
+      "postureDmg": 8,
+      "atkIntervalSec": 1.0,
+      "atkWindupSec": 0.15,
+      "range": 3.0,
+      "speed": 2.0,
+      "radius": 0.45,
+      "mass": 5,
+      "aggroRange": 1.6,
+      "shape": "commander",
+      "size": [
+        1.0,
+        1.4
+      ],
+      "showBars": true,
+      "knockback": 0.2
+    },
+    "deputy": {
+      "role": "deputy",
+      "hp": 360,
+      "posture": 90,
+      "atk": 15,
+      "postureDmg": 10,
+      "atkIntervalSec": 1.0,
+      "atkWindupSec": 0.25,
+      "range": 0.9,
+      "speed": 3.0,
+      "radius": 0.45,
+      "mass": 4,
+      "aggroRange": 2.5,
+      "shape": "knight",
+      "size": [
+        1.0,
+        1.25
+      ],
+      "showBars": true,
+      "knockback": 1.0,
+      "weapon": "swordShield", "ult": "smash", "cls": "swordShield"
+    },
+    "sorceress": {
+      "role": "deputy", "hp": 260, "posture": 70, "atk": 0, "postureDmg": 0, "atkIntervalSec": 2.7, "atkWindupSec": 1.2, "range": 3.5, "speed": 2.8, "radius": 0.45, "mass": 4, "aggroRange": 7,
+      "shape": "sorceress", "size": [1.0, 1.3], "showBars": true, "knockback": 0, "cls": "sorceress", "ult": "barrier",
+      "secondary": { "kind": "magicPulse", "dmg": 3, "range": 1.3, "windupSec": 0.1, "cooldownSec": 1.8, "maxTargets": 1, "postureDmg": 0, "knockback": 0 },
+      "caster": { "id": "fireball", "castSec": 1.2, "flightSec": 0.7, "rechargeSec": 1.5, "range": 3.5, "radius": 1.0, "dmg": 12, "postureDmg": 8, "knockback": 0.8, "targetMode": "nearestCluster", "rechargeFromLaunch": true }
+    },
+    "spearman": {
+      "role": "soldier", "hp": 90, "posture": 20, "atk": 5, "postureDmg": 3, "atkIntervalSec": 1.0, "atkWindupSec": 0.2, "range": 1.0, "speed": 1.8, "radius": 0.3, "mass": 1, "aggroRange": 5,
+      "shape": "spearman", "size": [0.7, 0.95], "showBars": false, "knockback": 0.25, "cls": "spear", "weapon": "spear",
+      "charge": { "dist": 2.0, "dmgMul": 1.6, "postureMul": 2.0, "knockback": 0.9, "holdSec": 0.6, "disengageDist": 2.5, "disengageSec": 1.0, "minMoveFrac": 0.5 }
+    },
+    "lancer": {
+      "role": "deputy", "hp": 330, "posture": 85, "atk": 15, "postureDmg": 10, "atkIntervalSec": 1.0, "atkWindupSec": 0.25, "range": 1.4, "speed": 3.0, "radius": 0.45, "mass": 4, "aggroRange": 2.5,
+      "shape": "knight", "size": [1.0, 1.25], "showBars": true, "knockback": 1.0, "weapon": "lance", "ult": "lanceCharge", "cls": "lance"
+    },
+    "enemyLancer": {
+      "role": "knight", "hp": 140, "posture": 60, "atk": 14, "postureDmg": 10, "atkIntervalSec": 1.2, "atkWindupSec": 0.3, "range": 1.4, "speed": 1.8, "radius": 0.45, "mass": 4, "aggroRange": 6,
+      "shape": "knight", "size": [1.0, 1.25], "showBars": true, "heroic": true, "knockback": 1.0, "weapon": "enemyLance", "cls": "lance",
+      "autoDash": { "range": 6.0, "cooldownSec": 12, "minDist": 2.0 }, "enemyUlt": "lanceCharge"
+    },
+    "sorceressSoldier": {
+      "role": "soldier", "hp": 36, "posture": 14, "atk": 0, "postureDmg": 0, "atkIntervalSec": 1.0, "atkWindupSec": 0, "range": 3.2, "speed": 1.6, "radius": 0.28, "mass": 1, "aggroRange": 6,
+      "shape": "sorceress", "size": [0.68, 0.92], "showBars": false, "knockback": 0, "cls": "sorceress",
+      "caster": { "id": "fireballSmall", "castSec": 1.0, "flightSec": 0.6, "rechargeSec": 2.5, "range": 3.2, "radius": 0.7, "dmg": 9, "postureDmg": 3, "knockback": 0, "targetMode": "nearestCluster", "rechargeFromLaunch": true, "maxTargets": 2 }
+    },
+    "enemySorceress": {
+      "role": "knight", "hp": 260, "posture": 70, "atk": 0, "postureDmg": 0, "atkIntervalSec": 2.7, "atkWindupSec": 1.2, "range": 3.5, "speed": 2.8, "radius": 0.45, "mass": 4, "aggroRange": 7,
+      "shape": "sorceress", "size": [1.0, 1.3], "showBars": true, "heroic": true, "knockback": 0, "cls": "sorceress",
+      "secondary": { "kind": "magicPulse", "dmg": 3, "range": 1.3, "windupSec": 0.1, "cooldownSec": 1.8, "maxTargets": 1, "postureDmg": 0, "knockback": 0 },
+      "caster": { "id": "fireball", "castSec": 1.2, "flightSec": 0.7, "rechargeSec": 1.5, "range": 3.5, "radius": 1.0, "dmg": 12, "postureDmg": 8, "knockback": 0.8, "targetMode": "nearestCluster", "rechargeFromLaunch": true }
+    }
+  },
+  "squads": [
+    {
+      "team": 0,
+      "lane": "upper",
+      "type": "soldier",
+      "count": 24,
+      "x": -18,
+      "spread": [
+        3.0,
+        4.0
+      ]
+    },
+    {
+      "team": 0,
+      "lane": "upper",
+      "type": "archer",
+      "count": 3,
+      "x": -24,
+      "spread": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "team": 0,
+      "lane": "lower",
+      "type": "soldier",
+      "count": 24,
+      "x": -18,
+      "spread": [
+        3.0,
+        4.0
+      ]
+    },
+    {
+      "team": 0,
+      "lane": "lower",
+      "type": "archer",
+      "count": 3,
+      "x": -24,
+      "spread": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "team": 1,
+      "lane": "upper",
+      "type": "soldier",
+      "count": 24,
+      "x": 18,
+      "spread": [
+        3.0,
+        4.0
+      ],
+      "leader": "hero"
+    },
+    {
+      "team": 1,
+      "lane": "upper",
+      "type": "archer",
+      "count": 3,
+      "x": 24,
+      "spread": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "team": 1,
+      "lane": "lower",
+      "type": "soldier",
+      "count": 24,
+      "x": 18,
+      "spread": [
+        3.0,
+        4.0
+      ],
+      "leader": "hero"
+    },
+    {
+      "team": 1,
+      "lane": "lower",
+      "type": "archer",
+      "count": 3,
+      "x": 24,
+      "spread": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "team": 1,
+      "lane": "upper",
+      "type": "soldier",
+      "count": 0,
+      "x": 23,
+      "leader": "enemySorceress",
+      "spread": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "team": 0,
+      "lane": "upper",
+      "type": "sorceressSoldier",
+      "count": 3,
+      "x": -21,
+      "spread": [
+        1.0,
+        2.4
+      ]
+    },
+    {
+      "team": 0,
+      "lane": "lower",
+      "type": "sorceressSoldier",
+      "count": 3,
+      "x": -21,
+      "spread": [
+        1.0,
+        2.4
+      ]
+    },
+    {
+      "team": 1,
+      "lane": "upper",
+      "type": "sorceressSoldier",
+      "count": 3,
+      "x": 21,
+      "spread": [
+        1.0,
+        2.4
+      ]
+    },
+    {
+      "team": 1,
+      "lane": "lower",
+      "type": "sorceressSoldier",
+      "count": 3,
+      "x": 21,
+      "spread": [
+        1.0,
+        2.4
+      ]
+    },
+    { "team": 0, "lane": "upper", "type": "spearman", "count": 10, "x": -18, "spread": [3.0, 4.0] },
+    { "team": 0, "lane": "lower", "type": "spearman", "count": 10, "x": -18, "spread": [3.0, 4.0] },
+    { "team": 1, "lane": "upper", "type": "spearman", "count": 10, "x": 18, "spread": [3.0, 4.0] },
+    { "team": 1, "lane": "lower", "type": "spearman", "count": 10, "x": 18, "spread": [3.0, 4.0] },
+    { "team": 1, "lane": "lower", "type": "soldier", "count": 0, "x": 23, "leader": "enemyLancer", "leaders": 0, "spread": [1.0, 1.0] }
+  ],
+  "player": {
+    "commander": "commander",
+    "deputy": "deputy",
+    "startX": -20,
+    "startZ": 0
+  },
+  "tactics": {
+    "slots": [
+      "charge",
+      "guardWall",
+      "rally"
+    ],
+    "defs": [
+      {
+        "id": "charge",
+        "name": "돌파",
+        "kind": "charge",
+        "cooldownSec": 8,
+        "prepSec": 0.5,
+        "radius": 4.5,
+        "durationSec": 1.2,
+        "range": 5.13,
+        "speed": 5.6,
+        "knockback": 3.0,
+        "postureMul": 2.5,
+        "hitIntervalSec": 0.5,
+        "orderPerHit": 5,
+        "desc": "주변 병사가 조준점으로 돌격 — 부딪힌 적을 밀치고 체간을 깎는다",
+        "voice": "wa",
+        "shout": "돌파하라!"
+      },
+      {
+        "id": "guardWall",
+        "name": "방진",
+        "kind": "guardWall",
+        "cooldownSec": 8,
+        "prepSec": 0,
+        "radius": 4.5,
+        "durationSec": 4.0,
+        "range": 0,
+        "dmgTakenMul": 0.4,
+        "desc": "주변 병사가 제자리에서 버틴다 — 받는 피해 감소",
+        "voice": "u",
+        "shout": "방진을 짜라!"
+      },
+      {
+        "id": "rally",
+        "name": "집결",
+        "kind": "rally",
+        "cooldownSec": 8,
+        "prepSec": 0,
+        "radius": 7.0,
+        "durationSec": 3.0,
+        "range": 12,
+        "speed": 3.2,
+        "desc": "주변 병사를 조준점으로 빠르게 모은다",
+        "voice": "oo",
+        "shout": "집결!"
+      }
+    ],
+    "slowSec": 0,
+    "slowScale": 0.25
+  },
+  "mission": { "required": { "hero": 1, "enemySorceress": 0 }, "note": "기본 전장: 적 기사(hero) 격파 필수 · 적 소서리스는 일반 기사급(살아 있어도 승리 가능) — 미리 설정 «적 소서리스 격파 임무»에서 1" },
+  "order": {
+    "max": 100,
+    "start": 0,
+    "gain": {
+      "commanderHit": 20,
+      "heroFirstKill": 30
+    }
+  },
+  "posture": {
+    "groggySec": 2.5,
+    "regenDelaySec": 1.5,
+    "regenPerSec": 12,
+    "groggyDmgMul": 1.5,
+    "enabled": true
+  },
+  "parry": { "enabled": true, "windowSec": 0.5, "stunSec": 0.3, "postureFrac": 0.15, "knockback": 1.2, "reachMul": 1.25 },
+  "focus": { "enabled": true, "range": 6, "windupSec": 0.25, "recoverSec": 0.6, "dmgMul": 1.4, "postureMul": 1.0, "knockback": 1.0, "cinematic": { "enabled": true, "leapSec": 0.45, "strikeSec": 0.3, "afterSec": 0.4 } },
+  "defense": {
+    "enabled": true,
+    "dmgTakenMul": 0.4,
+    "postureTakenMul": 0.6,
+    "speedMul": 0.4
+  },
+  "dodge": {
+    "enabled": true,
+    "durationSec": 0.2,
+    "cooldownSec": 1.0,
+    "speed": 6
+  },
+  "combat": {
+    "separation": 0.8,
+    "knockbackDecay": 0.86,
+    "retargetSec": 0.25,
+    "soldierAutoAttack": true,
+    "airKnockbackDecay": 0.95,
+    "seek": true,
+    "soldierVsSoldierMul": 0.55,
+    "seekCrowdCost": 4,
+    "loseTargetMul": 1.5,
+    "knightPatterns": true,
+    "knightDmgMul": 0.85,
+    "strikeLockTarget": true,
+    "frontHold": { "enabled": true, "aheadDist": 0.6, "sideDist": 0.3, "engagedMassMul": 2 },
+    "cohesion": { "enabled": true, "dist": 2.5, "pull": 0.35 },
+    "squadAim": true,
+    "airborneIfAlive": true,
+    "deathCause": true,
+    "move": { "walkMul": 0.95, "runMul": 1.6, "runEnterDist": 3.0, "runExitDist": 3.8, "runFrontDist": 1.5 },
+    "engageEvent": true, "engageResetSec": 6,
+    "kite": { "enabled": true, "startDist": 1.2, "stopDist": 2.0, "stepMax": 0.8, "cooldownSec": 1.2 },
+    "secondary": { "enabled": true }
+  },
+  "deputy": {
+    "approach": { "enabled": true, "nearMargin": 1.0, "timeoutSec": 12, "speedMul": 1.0, "plowMassMul": 3, "refundFrac": 0.5, "blockedSec": 3.0 },
+    "skills": [
+      {
+        "id": "smash",
+        "name": "스매싱",
+        "cost": 50,
+        "radius": 1.6,
+        "dmg": 30,
+        "postureDmg": 30,
+        "knockback": 3.4,
+        "windupSec": 0.4, "chargeSec": 2.0, "commandRange": 8,
+        "range": 8,
+        "airborneSec": 1.0,
+        "airborneMaxMass": 2,
+        "desc": "부관이 조준점으로 뛰어들어 내려찍는다 — 병사들이 날아간다"
+      },
+      {
+        "id": "barrier",
+        "name": "베리어",
+        "effect": "areaShield",
+        "cost": 70,
+        "shield": 45, "durationSec": 4,
+        "radius": 2.0,
+        "dmg": 0, "postureDmg": 0, "knockback": 0,
+        "windupSec": 0, "chargeSec": 0, "commandRange": 8,
+        "range": 8,
+        "desc": "지정 범위 아군에게 즉시 보호막 부여 — 각자 45 흡수, 4초"
+      },
+      { "id": "lanceCharge", "name": "관통 돌진", "effect": "pathStrike", "cost": 60, "radius": 0.6, "dmg": 26, "postureDmg": 26, "knockback": 2.2, "windupSec": 0.25, "chargeSec": 0, "range": 7, "airborneSec": 0.6, "airborneMaxMass": 2, "speed": 9, "endRadius": 1.4, "endDmg": 12, "endPostureDmg": 12, "endKnockback": 1.2, "endAirborneSec": 0.35, "recoverSec": 0.6, "desc": "지정한 지점까지 실제로 달려 경로의 적을 관통한다 — 지나가는 순간 타격 · 종점 충격 · 끝나면 지휘관 곁으로 복귀" }
+    ],
+    "count": 3, "roster": ["deputy", "sorceress", "lancer"],
+    "formation": { "enabled": true, "slots": [[-0.85, -0.8], [-0.85, 0.8], [-1.6, 0.0], [-2.3, 0.0]], "turn": 0.2, "engageRange": 3.5 },
+    "follow": [
+      [
+        -1.2,
+        -0.6
+      ],
+      [
+        -1.2,
+        0.6
+      ],
+      [
+        -2.2,
+        -0.6
+      ],
+      [
+        -2.2,
+        0.6
+      ]
+    ],
+    "lead": {
+      "enabled": true,
+      "attackLeash": 5.0,
+      "attackSeek": 8.0,
+      "defendLeash": 3.5,
+      "holdDist": 1.0,
+      "holdPerSoldier": 0.3,
+      "shout": { "attack": "이 전선을 밀어붙여라!", "defend": "이 전선을 지켜라!" }
+    },
+    "dispatch": {
+      "speedMul": 1.0,
+      "leash": 1.75,
+      "escortDist": 1.3,
+      "leadRange": 2.2,
+      "leadSec": 2.0,
+      "pickRadius": 0.9,
+      "leadResetMul": 1.6,
+      "shout": {
+        "move": "저기로 가라!",
+        "attack": "저놈을 맡아라!",
+        "escort": "저 부대를 맡아!",
+        "return": "돌아와라!",
+        "lead": "이 부대는 내가 맡는다!"
+      }
+    }
+  },
+  "orders": {
+    "move": {
+      "radius": 6.0,
+      "speedMul": 1.0,
+      "spreadMul": 0.35,
+      "arriveDist": 0.45,
+      "minSec": 2.0,
+      "slackMul": 1.6,
+      "shout": "전진!"
+    },
+    "squad": {
+      "enabled": true,
+      "radius": 6.0,
+      "cost": { "mode": "cooldown", "perSquadCdMul": 0.5, "orderPerSquad": 10, "firstFree": true }
+    }
+  },
+  "strength": { "enabled": true, "model": "weighted", "weights": { "soldier": 1, "knight": 8, "deputy": 8, "commander": 10 }, "stages": { "dominate": 0.35, "lead": 0.12 }, "collapse": { "enabled": false, "threshold": 0.0 } },
+  "merit": { "enabled": false },
+  "enemyUlt": { "enabled": true, "telegraphSec": 3.0, "phase1Sec": 1.8, "cooldownSec": 15, "firstUseSec": 10, "range": 6.0, "minDist": 1.0, "breakGroggySec": 1.5 },
+  "enemyAi": {
+    "flank": {
+      "enabled": false,
+      "trigger": "ai",
+      "startSec": 5,
+      "squads": [16],
+      "targetTypes": ["archer", "sorceressSoldier"],
+      "edgeMargin": 1.0,
+      "behindX": 2.0,
+      "spread": 0.5,
+      "pushMul": 0.3,
+      "engageDist": 1.3,
+      "blockFrac": 0.4,
+      "blockSec": 2.0,
+      "stallFrac": 0.3,
+      "wipeFrac": 0.5,
+      "reachDist": 1.5,
+      "giveUpSec": 45,
+      "detectRadius": 40.0,
+      "frontEngaged": 4
+    }
+  },
+  "classes": { "swordShield": { "name": "검·방패" }, "sorceress": { "name": "소서리스" }, "spear": { "name": "창" }, "lance": { "name": "장창" } },
+  "weapons": {
+    "spear": {
+      "name": "창(일반 창병)", "label": "창", "seq": ["thrust"], "resetSec": 2.5,
+      "steps": { "thrust": { "name": "찌르기", "windupSec": 0.2, "recoverSec": 0.9, "dmgMul": 1.0, "postureMul": 1.0, "shape": "line", "range": 1.0, "width": 0.4, "maxTargets": 2, "knockback": 0.25, "activeSec": 0.06 } }
+    },
+    "lance": {
+      "name": "장창(아군 장창 기사)", "label": "장창", "seq": ["thrust", "thrust2", "heavyThrust"], "resetSec": 2.5, "comboRestSec": 1.5,
+      "steps": {
+        "thrust": { "name": "찌르기", "windupSec": 0.25, "recoverSec": 0.6, "dmgMul": 1.0, "postureMul": 1.0, "shape": "line", "range": 1.4, "width": 0.5, "maxTargets": 2, "knockback": 0.5, "activeSec": 0.06, "motion": { "kind": "thrust", "fromDeg": 0, "toDeg": 0, "raiseDeg": 8, "thrust": 0.5 } },
+        "thrust2": { "name": "되찌르기", "windupSec": 0.25, "recoverSec": 0.65, "dmgMul": 1.0, "postureMul": 1.1, "shape": "line", "range": 1.4, "width": 0.5, "maxTargets": 2, "knockback": 0.5, "activeSec": 0.06, "motion": { "kind": "thrust", "fromDeg": 0, "toDeg": 0, "raiseDeg": 14, "thrust": 0.55 } },
+        "heavyThrust": { "name": "강한 찌르기", "windupSec": 0.7, "recoverSec": 1.0, "dmgMul": 1.5, "postureMul": 1.6, "shape": "line", "range": 1.9, "width": 0.6, "maxTargets": 3, "knockback": 1.3, "staggerSec": 0.5, "telegraph": true, "activeSec": 0.08, "holdSec": 0.12, "motion": { "kind": "thrust", "fromDeg": 0, "toDeg": 0, "raiseDeg": 25, "thrust": 0.9 } }
+      }
+    },
+    "enemyLance": {
+      "name": "장창(적 장창 기사)", "label": "장창", "seq": ["thrust", "thrust2", "heavyThrust"], "resetSec": 2.5, "comboRestSec": 1.5,
+      "steps": {
+        "thrust": { "name": "찌르기", "windupSec": 0.3, "recoverSec": 0.8, "dmgMul": 1.0, "postureMul": 1.0, "shape": "line", "range": 1.4, "width": 0.5, "maxTargets": 2, "knockback": 0.5, "activeSec": 0.06, "motion": { "kind": "thrust", "fromDeg": 0, "toDeg": 0, "raiseDeg": 8, "thrust": 0.5 } },
+        "thrust2": { "name": "되찌르기", "windupSec": 0.3, "recoverSec": 0.8, "dmgMul": 1.0, "postureMul": 1.1, "shape": "line", "range": 1.4, "width": 0.5, "maxTargets": 2, "knockback": 0.5, "activeSec": 0.06, "motion": { "kind": "thrust", "fromDeg": 0, "toDeg": 0, "raiseDeg": 14, "thrust": 0.55 } },
+        "heavyThrust": { "name": "강한 찌르기", "windupSec": 1.2, "recoverSec": 1.4, "dmgMul": 1.5, "postureMul": 1.8, "shape": "line", "range": 1.9, "width": 0.6, "maxTargets": 4, "knockback": 1.3, "staggerSec": 0.6, "telegraph": true, "activeSec": 0.08, "holdSec": 0.3, "motion": { "kind": "thrust", "fromDeg": 0, "toDeg": 0, "raiseDeg": 25, "thrust": 0.9 } }
+      }
+    },
+    "swordShield": {
+      "name": "검·방패(아군 부관)", "label": "검·방패",
+      "seq": [
+        "slash",
+        "bash",
+        "sweep"
+      ],
+      "resetSec": 2.5,
+      "comboRestSec": 1.5,
+      "steps": {
+        "slash": {
+          "name": "베기",
+          "windupSec": 0.2,
+          "recoverSec": 0.6,
+          "dmgMul": 1.0,
+          "postureMul": 1.0,
+          "shape": "single",
+          "range": 0.9,
+          "knockback": 0.4,
+          "activeSec": 0.06,
+          "motion": {
+            "kind": "slash",
+            "fromDeg": -50,
+            "toDeg": 40,
+            "raiseDeg": 15
+          }
+        },
+        "bash": {
+          "name": "방패 치기",
+          "windupSec": 0.25,
+          "recoverSec": 0.65,
+          "dmgMul": 0.6,
+          "postureMul": 1.8,
+          "shape": "single",
+          "range": 0.8,
+          "knockback": 0.8,
+          "staggerSec": 0.35,
+          "activeSec": 0.07,
+          "motion": {
+            "kind": "bash",
+            "fromDeg": 0,
+            "toDeg": 0,
+            "thrust": 0.45
+          }
+        },
+        "sweep": {
+          "name": "넓게 휘두르기",
+          "windupSec": 0.7,
+          "recoverSec": 1.0,
+          "dmgMul": 1.4,
+          "postureMul": 1.5,
+          "shape": "cone",
+          "range": 1.7,
+          "coneCos": 0.5,
+          "maxTargets": 4,
+          "knockback": 1.5,
+          "staggerSec": 0.5,
+          "telegraph": true,
+          "activeSec": 0.08,
+          "holdSec": 0.12,
+          "motion": {
+            "kind": "slash",
+            "fromDeg": -110,
+            "toDeg": 75,
+            "raiseDeg": 45
+          }
+        }
+      }
+    },
+    "enemySwordShield": {
+      "name": "검·방패(적 기사)", "label": "검·방패",
+      "seq": [
+        "slash",
+        "slash2",
+        "sweep"
+      ],
+      "resetSec": 2.5,
+      "comboRestSec": 1.5,
+      "steps": {
+        "slash": {
+          "name": "베기",
+          "windupSec": 0.3,
+          "recoverSec": 0.8,
+          "dmgMul": 1.0,
+          "postureMul": 1.0,
+          "shape": "single",
+          "range": 0.9,
+          "knockback": 0.4,
+          "activeSec": 0.06,
+          "motion": {
+            "kind": "slash",
+            "fromDeg": -50,
+            "toDeg": 40,
+            "raiseDeg": 15
+          }
+        },
+        "slash2": {
+          "name": "되베기",
+          "windupSec": 0.3,
+          "recoverSec": 0.8,
+          "dmgMul": 1.0,
+          "postureMul": 1.0,
+          "shape": "single",
+          "range": 0.9,
+          "knockback": 0.4,
+          "activeSec": 0.06,
+          "motion": {
+            "kind": "slash",
+            "fromDeg": 50,
+            "toDeg": -40,
+            "raiseDeg": 15
+          }
+        },
+        "sweep": {
+          "name": "큰 휘두르기",
+          "windupSec": 1.55,
+          "recoverSec": 1.5,
+          "dmgMul": 1.1,
+          "postureMul": 2.0,
+          "shape": "cone",
+          "range": 1.2,
+          "coneCos": 0.5,
+          "maxTargets": 6,
+          "knockback": 1.5,
+          "staggerSec": 0.8,
+          "telegraph": true,
+          "activeSec": 0.05,
+          "holdSec": 0.32,
+          "motion": {
+            "kind": "slash",
+            "fromDeg": -120,
+            "toDeg": 80,
+            "raiseDeg": 55
+          }
+        }
+      }
+    }
+  }
+}

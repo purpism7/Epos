@@ -1,0 +1,3682 @@
+{
+ "format": "epos-musou-replay/1",
+ "rules": {
+  "_source": {
+   "battle.durationSec": "제제 지시(2026-10-11) 7: 약 1분 전투 — 볼트에는 결정 없음(새 전제)",
+   "squads": "제제 지시 7·10: 상·하 부대 그룹 조우, 대표 부하 병사 100~200명 — 볼트 Q1(규모·배치) 미결, 수치는 가정",
+   "tactics.slots": "제제 지시 7: 전법 3슬롯. ⚠ 볼트 EposLabDynasty D-003 의 3슬롯은 «부관 전용기 3슬롯»이고 전법은 1종(돌파) — G3 충돌 보고. 슬롯 수·종류는 데이터라 어느 쪽으로도 바꿀 수 있다",
+   "tactics.defs.*.cooldownSec": "볼트 재점검표 K4: 첫 Human Gate baseline 전법 쿨타임 ≈ 8초(최종 밸런스 아님)",
+   "tactics.defs.charge": "고도 baseline(재점검표 F): 돌파 준비 0.5초 · 속도 5.6 · 거리 5.13 · 피해 5/0.5초. 레인 폭 0.64 대신 «지휘관 반경 안 병사»로 근사(가정)",
+   "tactics.defs.guardWall/rally": "가정 — 볼트 Q2 «첫 플레이 전법 종류» 미결",
+   "tactics.slowSec/slowScale": "제제 결정(2026-10-11 피드백 4): «감속 말고 Q 를 누르자마자 정지» → slowSec 0. 감속을 다시 시험하려면 slowSec>0(데이터 스위치, 시뮬·세션 코드는 그대로 지원)",
+   "order": "고도 baseline(재점검표 B2·F): 최대 100 · 지휘관 타격 +20 · 돌파 타격 +5 · 적 영웅 격파 +30 · D-005 시간 경과로는 안 줌",
+   "deputy.skills": "고도 baseline: 스매싱 −50 · 반경 1.6 · 피해 30 · 밀기 1.0. 예비동작·사거리는 가정. 볼트 K4 «스매싱/부관 전용기 = 만들어진 판을 크게 거두는 명령»",
+   "unitTypes.commander": "고도 baseline: 기본공격 사거리 3.0 · 1.0초 · 피해 10 · 밀기 0.2 · 이동 2.0/초. 체력·체간·반경은 가정",
+   "unitTypes.hero": "고도 baseline: 적 영웅 HP 100. 나머지 가정",
+   "unitTypes.soldier": "재점검표 E10 권장안(미승인): 병사 자동 평타 사거리 0.32 · 피해 5 · 0.5초 · 밀기 0. 체력·이동 가정",
+   "dodge": "고도 baseline: 대시 6.0 · 0.2초 · 재사용 1.0초(그대로). 볼트 K2: 방어·회피는 «첫 플레이 검증 대상» → enabled 로 끌 수 있게. (처음엔 9·0.25·1.2 로 잘못 들어가 있었음 — 적대검증이 찾아 바로잡음)",
+   "defense": "볼트 K2 검증 대상. 수치 가정(Dynasty 의 «자세 30 → 방어 붕괴»는 체간으로 근사)",
+   "posture": "⚠ 볼트에 체간·그로기 정의 없음(Dynasty 는 지휘관 방어 게이지만) — 제제 지시 7 의 새 규칙. 수치 가정, enabled 로 끌 수 있게",
+   "combat.soldierAutoAttack": "제제 지시 7 «다수 병사 자동 교전». ⚠ 볼트 재점검표 D2·Q4: 병사 자동 평타 보류 — 끌 수 있게",
+   "그 밖": "가정(샌드박스 기본값) — 튜닝 창에서 바꾸고 «바뀐 값 복사»로 기록",
+   "balance(2026-10-11)": "가정: 병사 HP 90·평타 1.0초·양쪽 병사 34명씩·지휘관 HP 600 — «약 1분 전투». 제제 «지금 밸런스 괜찮다»(사람 플레이). 같은 봇 10판: 그때 규칙 1승 6패 3시간초과·52초 → 피드백2(빗나가는 화살·곡사) 뒤 3승 3패 4시간초과·53초. 봇은 사람이 아니라 참고만",
+   "tactics.defs.*.orderPerHit": "전법별 «맞힐 때마다 Order» — 없으면 0(볼트 K4 «전법과 Order는 별도 축»). 돌파 +5 는 고도 baseline(B2). 범위형 전법에 그대로 붙이면 한 번에 가득 찰 수 있음(AI 수정성 시험 T6 지적)",
+   "combat.knockbackDecay": "⚠ «틱당» 감쇠 계수(초 단위 아님 — TICK 을 바꾸면 다시 맞출 것). 초당 값으로 옮기려면 거듭제곱이 필요한데 시뮬에선 금지(구현 근사) → 필요해지면 표로 미리 계산. 수치는 가정",
+   "deputy.skills.smash.airborne": "제제 피드백 2(2026-10-11): 스매싱에 «병사들이 살짝 날아가는 듯» 쾌감 — 질량 2 이하(병사·궁병)는 0.35초 공중(그동안 행동 불가), 밀기 1.0(고도 baseline)→2.0. 높이·화면 흔들림·히트스톱은 화면 값(DEFAULT_VIEW). 크럼블 피격 데이터에도 AirborneDuration 칸이 있음(볼트 RG-20). 수치는 가정",
+   "combat.airKnockbackDecay": "⚠ 틱당 계수(공중에서는 덜 감쇠 = 더 멀리 날아감). 가정",
+   "*.desc": "화면 설명 글(시뮬은 안 읽음) — 전법 모드 카드에 표시",
+   "unitTypes.archer.projectile": "제제 결정(2026-10-11 피드백2-3): 빗나감이 있는 화살 — 쏘는 순간 대상 자리(+흩어짐)를 노림(유도 없음). 앞(쏘는 선 위)에 아군이 있으면 곡사(느림 → 대상이 움직여 자주 빗나감 «재밌을 것»), 없으면 직사. 떨어진 자리 근처의 적만 맞음(아군 피해 없음). 속도·흩어짐·판정 반경은 가정 · 2026-10-11 실측 맞춤: 곡사 3.5유닛/초·흩어짐 1.0 → 곡사 명중 57%(전엔 77% — «잘 안 맞는 재미»에 부족), 직사 약 93% · 제제 피드백3(2026-10-11): 곡사가 «유도미사일 같다» → 곡사는 특정 병사가 아니라 노린 적 둘레(areaRadius 2.0) 적 무리의 한가운데를 겨냥하고 그 둘레 원(scatterLob) 안에 흩뿌림. 직사는 대상 + 작은 흩어짐 · 무리 겨냥 뒤 실측 맞춤: 흩어짐 1.5·판정 0.2 → 곡사 명중 약 52%, 직사 약 96%",
+   "tactics.defs.*.voice": "제제 피드백(2026-10-11): 전법마다 함성 — 돌파 «와!»(wa) · 방진 «우!»(u) · 집결 «오오!»(oo). 화면·소리용(시뮬은 안 읽음)"
+  },
+  "battle": {
+   "durationSec": 60,
+   "halfW": 16,
+   "halfD": 9,
+   "laneZ": 4,
+   "winEnemyRatio": 0.2
+  },
+  "unitTypes": {
+   "soldier": {
+    "role": "soldier",
+    "hp": 90,
+    "posture": 20,
+    "atk": 5,
+    "postureDmg": 3,
+    "atkIntervalSec": 1,
+    "atkWindupSec": 0.15,
+    "range": 0.32,
+    "speed": 1.8,
+    "radius": 0.3,
+    "mass": 1,
+    "aggroRange": 5,
+    "shape": "soldier",
+    "size": [
+     0.7,
+     0.9
+    ],
+    "showBars": false,
+    "knockback": 0
+   },
+   "archer": {
+    "role": "soldier",
+    "hp": 22,
+    "posture": 14,
+    "atk": 4,
+    "postureDmg": 2,
+    "atkIntervalSec": 1.4,
+    "atkWindupSec": 0.3,
+    "range": 4.5,
+    "speed": 1.6,
+    "radius": 0.28,
+    "mass": 1,
+    "aggroRange": 6,
+    "shape": "archer",
+    "size": [
+     0.65,
+     0.85
+    ],
+    "showBars": false,
+    "knockback": 0,
+    "projectile": {
+     "directSpeed": 16,
+     "lobSpeed": 3.5,
+     "hitRadius": 0.2,
+     "scatterDirect": 0.15,
+     "scatterLob": 1.5,
+     "blockWidth": 0.5,
+     "areaRadius": 2
+    }
+   },
+   "hero": {
+    "role": "knight",
+    "hp": 100,
+    "posture": 60,
+    "atk": 14,
+    "postureDmg": 10,
+    "atkIntervalSec": 1.2,
+    "atkWindupSec": 0.35,
+    "range": 0.9,
+    "speed": 1.7,
+    "radius": 0.45,
+    "mass": 4,
+    "aggroRange": 6,
+    "shape": "knight",
+    "size": [
+     1,
+     1.25
+    ],
+    "showBars": true,
+    "heroic": true,
+    "knockback": 1.5
+   },
+   "commander": {
+    "role": "commander",
+    "hp": 600,
+    "posture": 100,
+    "atk": 10,
+    "postureDmg": 8,
+    "atkIntervalSec": 1,
+    "atkWindupSec": 0.15,
+    "range": 3,
+    "speed": 2,
+    "radius": 0.45,
+    "mass": 5,
+    "aggroRange": 1.6,
+    "shape": "commander",
+    "size": [
+     1,
+     1.4
+    ],
+    "showBars": true,
+    "knockback": 0.2
+   },
+   "deputy": {
+    "role": "deputy",
+    "hp": 360,
+    "posture": 90,
+    "atk": 15,
+    "postureDmg": 10,
+    "atkIntervalSec": 1,
+    "atkWindupSec": 0.25,
+    "range": 0.9,
+    "speed": 3,
+    "radius": 0.45,
+    "mass": 4,
+    "aggroRange": 2.5,
+    "shape": "knight",
+    "size": [
+     1,
+     1.25
+    ],
+    "showBars": true,
+    "knockback": 1
+   }
+  },
+  "squads": [
+   {
+    "team": 0,
+    "lane": "upper",
+    "type": "soldier",
+    "count": 34,
+    "x": -9,
+    "spread": [
+     3,
+     4
+    ]
+   },
+   {
+    "team": 0,
+    "lane": "upper",
+    "type": "archer",
+    "count": 6,
+    "x": -12,
+    "spread": [
+     1,
+     4
+    ]
+   },
+   {
+    "team": 0,
+    "lane": "lower",
+    "type": "soldier",
+    "count": 34,
+    "x": -9,
+    "spread": [
+     3,
+     4
+    ]
+   },
+   {
+    "team": 0,
+    "lane": "lower",
+    "type": "archer",
+    "count": 6,
+    "x": -12,
+    "spread": [
+     1,
+     4
+    ]
+   },
+   {
+    "team": 1,
+    "lane": "upper",
+    "type": "soldier",
+    "count": 34,
+    "x": 9,
+    "spread": [
+     3,
+     4
+    ],
+    "leader": "hero"
+   },
+   {
+    "team": 1,
+    "lane": "upper",
+    "type": "archer",
+    "count": 6,
+    "x": 12,
+    "spread": [
+     1,
+     4
+    ]
+   },
+   {
+    "team": 1,
+    "lane": "lower",
+    "type": "soldier",
+    "count": 34,
+    "x": 9,
+    "spread": [
+     3,
+     4
+    ],
+    "leader": "hero"
+   },
+   {
+    "team": 1,
+    "lane": "lower",
+    "type": "archer",
+    "count": 6,
+    "x": 12,
+    "spread": [
+     1,
+     4
+    ]
+   }
+  ],
+  "player": {
+   "commander": "commander",
+   "deputy": "deputy",
+   "startX": -12,
+   "startZ": 0
+  },
+  "tactics": {
+   "slots": [
+    "charge",
+    "guardWall",
+    "rally"
+   ],
+   "defs": [
+    {
+     "id": "charge",
+     "name": "돌파",
+     "kind": "charge",
+     "cooldownSec": 8,
+     "prepSec": 0.5,
+     "radius": 4.5,
+     "durationSec": 1.2,
+     "range": 5.13,
+     "speed": 5.6,
+     "knockback": 3,
+     "postureMul": 2.5,
+     "hitIntervalSec": 0.5,
+     "orderPerHit": 5,
+     "desc": "주변 병사가 조준점으로 돌격 — 부딪힌 적을 밀치고 체간을 깎는다",
+     "voice": "wa"
+    },
+    {
+     "id": "guardWall",
+     "name": "방진",
+     "kind": "guardWall",
+     "cooldownSec": 8,
+     "prepSec": 0,
+     "radius": 4.5,
+     "durationSec": 4,
+     "range": 0,
+     "dmgTakenMul": 0.4,
+     "desc": "주변 병사가 제자리에서 버틴다 — 받는 피해 감소",
+     "voice": "u"
+    },
+    {
+     "id": "rally",
+     "name": "집결",
+     "kind": "rally",
+     "cooldownSec": 8,
+     "prepSec": 0,
+     "radius": 7,
+     "durationSec": 3,
+     "range": 12,
+     "speed": 3.2,
+     "desc": "주변 병사를 조준점으로 빠르게 모은다",
+     "voice": "oo"
+    }
+   ],
+   "slowSec": 0,
+   "slowScale": 0.25
+  },
+  "order": {
+   "max": 100,
+   "start": 0,
+   "gain": {
+    "commanderHit": 20,
+    "heroFirstKill": 30
+   }
+  },
+  "posture": {
+   "groggySec": 2,
+   "regenDelaySec": 1.5,
+   "regenPerSec": 12,
+   "groggyDmgMul": 1.5,
+   "enabled": true
+  },
+  "defense": {
+   "enabled": true,
+   "dmgTakenMul": 0.4,
+   "postureTakenMul": 0.6,
+   "speedMul": 0.4
+  },
+  "dodge": {
+   "enabled": true,
+   "durationSec": 0.2,
+   "cooldownSec": 1,
+   "speed": 6
+  },
+  "combat": {
+   "separation": 0.5,
+   "knockbackDecay": 0.86,
+   "retargetSec": 0.25,
+   "soldierAutoAttack": true,
+   "airKnockbackDecay": 0.95
+  },
+  "deputy": {
+   "skills": [
+    {
+     "id": "smash",
+     "name": "스매싱",
+     "cost": 50,
+     "radius": 1.6,
+     "dmg": 30,
+     "postureDmg": 30,
+     "knockback": 2,
+     "windupSec": 0.4,
+     "range": 8,
+     "airborneSec": 0.35,
+     "airborneMaxMass": 2,
+     "desc": "부관이 조준점으로 뛰어들어 내려찍는다 — 병사들이 날아간다"
+    }
+   ]
+  }
+ },
+ "log": {
+  "version": 1,
+  "seed": 1,
+  "rulesHash": "33c9bbd2",
+  "commands": [
+   {
+    "tick": 0,
+    "cmd": {
+     "type": "move",
+     "x": 0.55,
+     "z": 0.84
+    }
+   },
+   {
+    "tick": 2,
+    "cmd": {
+     "type": "move",
+     "x": 0.55,
+     "z": 0.83
+    }
+   },
+   {
+    "tick": 4,
+    "cmd": {
+     "type": "move",
+     "x": 0.56,
+     "z": 0.83
+    }
+   },
+   {
+    "tick": 7,
+    "cmd": {
+     "type": "move",
+     "x": 0.57,
+     "z": 0.83
+    }
+   },
+   {
+    "tick": 8,
+    "cmd": {
+     "type": "move",
+     "x": 0.57,
+     "z": 0.82
+    }
+   },
+   {
+    "tick": 11,
+    "cmd": {
+     "type": "move",
+     "x": 0.58,
+     "z": 0.82
+    }
+   },
+   {
+    "tick": 13,
+    "cmd": {
+     "type": "move",
+     "x": 0.58,
+     "z": 0.81
+    }
+   },
+   {
+    "tick": 15,
+    "cmd": {
+     "type": "move",
+     "x": 0.59,
+     "z": 0.81
+    }
+   },
+   {
+    "tick": 18,
+    "cmd": {
+     "type": "move",
+     "x": 0.59,
+     "z": 0.8
+    }
+   },
+   {
+    "tick": 19,
+    "cmd": {
+     "type": "move",
+     "x": 0.6,
+     "z": 0.8
+    }
+   },
+   {
+    "tick": 22,
+    "cmd": {
+     "type": "move",
+     "x": 0.61,
+     "z": 0.8
+    }
+   },
+   {
+    "tick": 23,
+    "cmd": {
+     "type": "move",
+     "x": 0.61,
+     "z": 0.79
+    }
+   },
+   {
+    "tick": 26,
+    "cmd": {
+     "type": "move",
+     "x": 0.62,
+     "z": 0.79
+    }
+   },
+   {
+    "tick": 28,
+    "cmd": {
+     "type": "move",
+     "x": 0.62,
+     "z": 0.78
+    }
+   },
+   {
+    "tick": 30,
+    "cmd": {
+     "type": "move",
+     "x": 0.63,
+     "z": 0.78
+    }
+   },
+   {
+    "tick": 32,
+    "cmd": {
+     "type": "move",
+     "x": 0.63,
+     "z": 0.77
+    }
+   },
+   {
+    "tick": 34,
+    "cmd": {
+     "type": "move",
+     "x": 0.64,
+     "z": 0.77
+    }
+   },
+   {
+    "tick": 37,
+    "cmd": {
+     "type": "move",
+     "x": 0.65,
+     "z": 0.76
+    }
+   },
+   {
+    "tick": 38,
+    "cmd": {
+     "type": "move",
+     "x": 0.84,
+     "z": 0.54
+    }
+   },
+   {
+    "tick": 40,
+    "cmd": {
+     "type": "move",
+     "x": 0.85,
+     "z": 0.53
+    }
+   },
+   {
+    "tick": 45,
+    "cmd": {
+     "type": "move",
+     "x": 0.85,
+     "z": 0.52
+    }
+   },
+   {
+    "tick": 47,
+    "cmd": {
+     "type": "move",
+     "x": 0.86,
+     "z": 0.52
+    }
+   },
+   {
+    "tick": 49,
+    "cmd": {
+     "type": "move",
+     "x": 0.86,
+     "z": 0.51
+    }
+   },
+   {
+    "tick": 53,
+    "cmd": {
+     "type": "move",
+     "x": 0.86,
+     "z": 0.5
+    }
+   },
+   {
+    "tick": 55,
+    "cmd": {
+     "type": "move",
+     "x": 0.87,
+     "z": 0.5
+    }
+   },
+   {
+    "tick": 57,
+    "cmd": {
+     "type": "move",
+     "x": 0.87,
+     "z": 0.49
+    }
+   },
+   {
+    "tick": 62,
+    "cmd": {
+     "type": "move",
+     "x": 0.88,
+     "z": 0.48
+    }
+   },
+   {
+    "tick": 66,
+    "cmd": {
+     "type": "move",
+     "x": 0.88,
+     "z": 0.47
+    }
+   },
+   {
+    "tick": 71,
+    "cmd": {
+     "type": "move",
+     "x": 0.89,
+     "z": 0.46
+    }
+   },
+   {
+    "tick": 77,
+    "cmd": {
+     "type": "move",
+     "x": 0.89,
+     "z": 0.45
+    }
+   },
+   {
+    "tick": 82,
+    "cmd": {
+     "type": "move",
+     "x": 0.9,
+     "z": 0.44
+    }
+   },
+   {
+    "tick": 88,
+    "cmd": {
+     "type": "move",
+     "x": 0.9,
+     "z": 0.43
+    }
+   },
+   {
+    "tick": 93,
+    "cmd": {
+     "type": "move",
+     "x": 0.91,
+     "z": 0.42
+    }
+   },
+   {
+    "tick": 99,
+    "cmd": {
+     "type": "move",
+     "x": 0.91,
+     "z": 0.41
+    }
+   },
+   {
+    "tick": 104,
+    "cmd": {
+     "type": "move",
+     "x": 0.91,
+     "z": 0.4
+    }
+   },
+   {
+    "tick": 105,
+    "cmd": {
+     "type": "move",
+     "x": 0.92,
+     "z": 0.4
+    }
+   },
+   {
+    "tick": 109,
+    "cmd": {
+     "type": "move",
+     "x": 0.92,
+     "z": 0.39
+    }
+   },
+   {
+    "tick": 114,
+    "cmd": {
+     "type": "move",
+     "x": 0.92,
+     "z": 0.38
+    }
+   },
+   {
+    "tick": 116,
+    "cmd": {
+     "type": "move",
+     "x": 0.93,
+     "z": 0.38
+    }
+   },
+   {
+    "tick": 119,
+    "cmd": {
+     "type": "move",
+     "x": 0.93,
+     "z": 0.37
+    }
+   },
+   {
+    "tick": 123,
+    "cmd": {
+     "type": "move",
+     "x": 0.93,
+     "z": 0.36
+    }
+   },
+   {
+    "tick": 128,
+    "cmd": {
+     "type": "move",
+     "x": 0.94,
+     "z": 0.35
+    }
+   },
+   {
+    "tick": 133,
+    "cmd": {
+     "type": "move",
+     "x": 0.94,
+     "z": 0.34
+    }
+   },
+   {
+    "tick": 138,
+    "cmd": {
+     "type": "move",
+     "x": 0.94,
+     "z": 0.33
+    }
+   },
+   {
+    "tick": 141,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.33
+    }
+   },
+   {
+    "tick": 142,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.32
+    }
+   },
+   {
+    "tick": 147,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.31
+    }
+   },
+   {
+    "tick": 150,
+    "cmd": {
+     "type": "dodge",
+     "x": -1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 151,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.3
+    }
+   },
+   {
+    "tick": 152,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.29
+    }
+   },
+   {
+    "tick": 153,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.28
+    }
+   },
+   {
+    "tick": 154,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.27
+    }
+   },
+   {
+    "tick": 156,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.26
+    }
+   },
+   {
+    "tick": 158,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.25
+    }
+   },
+   {
+    "tick": 160,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.24
+    }
+   },
+   {
+    "tick": 169,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.23
+    }
+   },
+   {
+    "tick": 180,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 183,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 189,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.21
+    }
+   },
+   {
+    "tick": 198,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.2
+    }
+   },
+   {
+    "tick": 204,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.19
+    }
+   },
+   {
+    "tick": 212,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.18
+    }
+   },
+   {
+    "tick": 219,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 221,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 227,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.16
+    }
+   },
+   {
+    "tick": 234,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.15
+    }
+   },
+   {
+    "tick": 242,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.14
+    }
+   },
+   {
+    "tick": 250,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.13
+    }
+   },
+   {
+    "tick": 270,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true
+    }
+   },
+   {
+    "tick": 270,
+    "cmd": {
+     "type": "tactic",
+     "slot": 1,
+     "x": 1.34,
+     "z": 3.91
+    }
+   },
+   {
+    "tick": 273,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.14
+    }
+   },
+   {
+    "tick": 281,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.13
+    }
+   },
+   {
+    "tick": 285,
+    "cmd": {
+     "type": "move",
+     "x": 0.82,
+     "z": 0.57
+    }
+   },
+   {
+    "tick": 292,
+    "cmd": {
+     "type": "move",
+     "x": 0.83,
+     "z": 0.56
+    }
+   },
+   {
+    "tick": 295,
+    "cmd": {
+     "type": "move",
+     "x": 0.83,
+     "z": 0.55
+    }
+   },
+   {
+    "tick": 297,
+    "cmd": {
+     "type": "move",
+     "x": 0.84,
+     "z": 0.55
+    }
+   },
+   {
+    "tick": 300,
+    "cmd": {
+     "type": "move",
+     "x": 0.84,
+     "z": 0.54
+    }
+   },
+   {
+    "tick": 313,
+    "cmd": {
+     "type": "move",
+     "x": 0.84,
+     "z": 0.55
+    }
+   },
+   {
+    "tick": 322,
+    "cmd": {
+     "type": "move",
+     "x": 0.83,
+     "z": 0.55
+    }
+   },
+   {
+    "tick": 326,
+    "cmd": {
+     "type": "move",
+     "x": 0.83,
+     "z": 0.56
+    }
+   },
+   {
+    "tick": 332,
+    "cmd": {
+     "type": "move",
+     "x": 0.82,
+     "z": 0.57
+    }
+   },
+   {
+    "tick": 337,
+    "cmd": {
+     "type": "move",
+     "x": 0.82,
+     "z": 0.58
+    }
+   },
+   {
+    "tick": 339,
+    "cmd": {
+     "type": "move",
+     "x": 0.81,
+     "z": 0.58
+    }
+   },
+   {
+    "tick": 341,
+    "cmd": {
+     "type": "move",
+     "x": 0.81,
+     "z": 0.59
+    }
+   },
+   {
+    "tick": 343,
+    "cmd": {
+     "type": "move",
+     "x": 0.8,
+     "z": 0.59
+    }
+   },
+   {
+    "tick": 344,
+    "cmd": {
+     "type": "move",
+     "x": 0.8,
+     "z": 0.6
+    }
+   },
+   {
+    "tick": 348,
+    "cmd": {
+     "type": "move",
+     "x": 0.79,
+     "z": 0.61
+    }
+   },
+   {
+    "tick": 352,
+    "cmd": {
+     "type": "move",
+     "x": 0.79,
+     "z": 0.62
+    }
+   },
+   {
+    "tick": 353,
+    "cmd": {
+     "type": "move",
+     "x": 0.78,
+     "z": 0.62
+    }
+   },
+   {
+    "tick": 355,
+    "cmd": {
+     "type": "move",
+     "x": 0.78,
+     "z": 0.63
+    }
+   },
+   {
+    "tick": 358,
+    "cmd": {
+     "type": "move",
+     "x": 0.77,
+     "z": 0.63
+    }
+   },
+   {
+    "tick": 359,
+    "cmd": {
+     "type": "move",
+     "x": 0.77,
+     "z": 0.64
+    }
+   },
+   {
+    "tick": 363,
+    "cmd": {
+     "type": "move",
+     "x": 0.76,
+     "z": 0.65
+    }
+   },
+   {
+    "tick": 367,
+    "cmd": {
+     "type": "move",
+     "x": 0.75,
+     "z": 0.66
+    }
+   },
+   {
+    "tick": 370,
+    "cmd": {
+     "type": "move",
+     "x": 0.74,
+     "z": 0.67
+    }
+   },
+   {
+    "tick": 372,
+    "cmd": {
+     "type": "move",
+     "x": 0.74,
+     "z": 0.68
+    }
+   },
+   {
+    "tick": 373,
+    "cmd": {
+     "type": "move",
+     "x": 0.73,
+     "z": 0.68
+    }
+   },
+   {
+    "tick": 375,
+    "cmd": {
+     "type": "move",
+     "x": 0.73,
+     "z": 0.69
+    }
+   },
+   {
+    "tick": 376,
+    "cmd": {
+     "type": "move",
+     "x": 0.72,
+     "z": 0.69
+    }
+   },
+   {
+    "tick": 377,
+    "cmd": {
+     "type": "move",
+     "x": 0.72,
+     "z": 0.7
+    }
+   },
+   {
+    "tick": 378,
+    "cmd": {
+     "type": "move",
+     "x": 0.71,
+     "z": 0.7
+    }
+   },
+   {
+    "tick": 379,
+    "cmd": {
+     "type": "move",
+     "x": 0.71,
+     "z": 0.71
+    }
+   },
+   {
+    "tick": 380,
+    "cmd": {
+     "type": "move",
+     "x": 0.7,
+     "z": 0.71
+    }
+   },
+   {
+    "tick": 381,
+    "cmd": {
+     "type": "move",
+     "x": 0.7,
+     "z": 0.72
+    }
+   },
+   {
+    "tick": 382,
+    "cmd": {
+     "type": "move",
+     "x": 0.53,
+     "z": 0.85
+    }
+   },
+   {
+    "tick": 388,
+    "cmd": {
+     "type": "move",
+     "x": 0.52,
+     "z": 0.85
+    }
+   },
+   {
+    "tick": 391,
+    "cmd": {
+     "type": "move",
+     "x": 0.52,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 392,
+    "cmd": {
+     "type": "move",
+     "x": 0.51,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 395,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 396,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 398,
+    "cmd": {
+     "type": "move",
+     "x": 0.49,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 400,
+    "cmd": {
+     "type": "move",
+     "x": 0.48,
+     "z": 0.88
+    }
+   },
+   {
+    "tick": 402,
+    "cmd": {
+     "type": "move",
+     "x": 0.47,
+     "z": 0.88
+    }
+   },
+   {
+    "tick": 404,
+    "cmd": {
+     "type": "move",
+     "x": 0.46,
+     "z": 0.89
+    }
+   },
+   {
+    "tick": 405,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": 0.89
+    }
+   },
+   {
+    "tick": 407,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 409,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 411,
+    "cmd": {
+     "type": "move",
+     "x": 0.42,
+     "z": 0.91
+    }
+   },
+   {
+    "tick": 420,
+    "cmd": {
+     "type": "move",
+     "x": 0.14,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 423,
+    "cmd": {
+     "type": "move",
+     "x": 0.12,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 428,
+    "cmd": {
+     "type": "move",
+     "x": 0.13,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 437,
+    "cmd": {
+     "type": "move",
+     "x": 0.23,
+     "z": -0.97
+    }
+   },
+   {
+    "tick": 438,
+    "cmd": {
+     "type": "move",
+     "x": 0.24,
+     "z": -0.97
+    }
+   },
+   {
+    "tick": 444,
+    "cmd": {
+     "type": "move",
+     "x": 0.25,
+     "z": -0.97
+    }
+   },
+   {
+    "tick": 450,
+    "cmd": {
+     "type": "dodge",
+     "x": -1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 450,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true
+    }
+   },
+   {
+    "tick": 450,
+    "cmd": {
+     "type": "tactic",
+     "slot": 2,
+     "x": -0.05,
+     "z": 3.33
+    }
+   },
+   {
+    "tick": 451,
+    "cmd": {
+     "type": "move",
+     "x": 0.27,
+     "z": -0.96
+    }
+   },
+   {
+    "tick": 452,
+    "cmd": {
+     "type": "move",
+     "x": 0.28,
+     "z": -0.96
+    }
+   },
+   {
+    "tick": 453,
+    "cmd": {
+     "type": "move",
+     "x": 0.3,
+     "z": -0.95
+    }
+   },
+   {
+    "tick": 454,
+    "cmd": {
+     "type": "move",
+     "x": 0.31,
+     "z": -0.95
+    }
+   },
+   {
+    "tick": 455,
+    "cmd": {
+     "type": "move",
+     "x": 0.32,
+     "z": -0.95
+    }
+   },
+   {
+    "tick": 456,
+    "cmd": {
+     "type": "move",
+     "x": 0.34,
+     "z": -0.94
+    }
+   },
+   {
+    "tick": 457,
+    "cmd": {
+     "type": "move",
+     "x": 0.35,
+     "z": -0.94
+    }
+   },
+   {
+    "tick": 458,
+    "cmd": {
+     "type": "move",
+     "x": 0.37,
+     "z": -0.93
+    }
+   },
+   {
+    "tick": 459,
+    "cmd": {
+     "type": "move",
+     "x": 0.38,
+     "z": -0.93
+    }
+   },
+   {
+    "tick": 460,
+    "cmd": {
+     "type": "move",
+     "x": 0.39,
+     "z": -0.92
+    }
+   },
+   {
+    "tick": 461,
+    "cmd": {
+     "type": "move",
+     "x": 0.4,
+     "z": -0.91
+    }
+   },
+   {
+    "tick": 462,
+    "cmd": {
+     "type": "move",
+     "x": 0.41,
+     "z": -0.91
+    }
+   },
+   {
+    "tick": 466,
+    "cmd": {
+     "type": "move",
+     "x": 0.42,
+     "z": -0.91
+    }
+   },
+   {
+    "tick": 468,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": -0.9
+    }
+   },
+   {
+    "tick": 471,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": -0.9
+    }
+   },
+   {
+    "tick": 473,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": -0.89
+    }
+   },
+   {
+    "tick": 475,
+    "cmd": {
+     "type": "move",
+     "x": 0.18,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 484,
+    "cmd": {
+     "type": "move",
+     "x": 0.26,
+     "z": -0.97
+    }
+   },
+   {
+    "tick": 495,
+    "cmd": {
+     "type": "move",
+     "x": 0.18,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 533,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 537,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 542,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 551,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 583,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 587,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 622,
+    "cmd": {
+     "type": "move",
+     "x": 0.19,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 630,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true,
+     "mode": "deputy"
+    }
+   },
+   {
+    "tick": 630,
+    "cmd": {
+     "type": "deputy",
+     "skill": 0,
+     "x": 0.38,
+     "z": 0.51
+    }
+   },
+   {
+    "tick": 636,
+    "cmd": {
+     "type": "move",
+     "x": 0.2,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 647,
+    "cmd": {
+     "type": "move",
+     "x": 0.16,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 654,
+    "cmd": {
+     "type": "move",
+     "x": 0.15,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 672,
+    "cmd": {
+     "type": "move",
+     "x": 0.16,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 696,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.99
+    }
+   },
+   {
+    "tick": 707,
+    "cmd": {
+     "type": "move",
+     "x": 0.17,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 712,
+    "cmd": {
+     "type": "move",
+     "x": 0.18,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 746,
+    "cmd": {
+     "type": "move",
+     "x": 0.19,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 750,
+    "cmd": {
+     "type": "dodge",
+     "x": -1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 751,
+    "cmd": {
+     "type": "move",
+     "x": 0.2,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 752,
+    "cmd": {
+     "type": "move",
+     "x": 0.22,
+     "z": -0.98
+    }
+   },
+   {
+    "tick": 753,
+    "cmd": {
+     "type": "move",
+     "x": 0.24,
+     "z": -0.97
+    }
+   },
+   {
+    "tick": 754,
+    "cmd": {
+     "type": "move",
+     "x": 0.25,
+     "z": -0.97
+    }
+   },
+   {
+    "tick": 755,
+    "cmd": {
+     "type": "move",
+     "x": 0.27,
+     "z": -0.96
+    }
+   },
+   {
+    "tick": 756,
+    "cmd": {
+     "type": "move",
+     "x": 0.29,
+     "z": -0.96
+    }
+   },
+   {
+    "tick": 757,
+    "cmd": {
+     "type": "move",
+     "x": 0.3,
+     "z": -0.95
+    }
+   },
+   {
+    "tick": 758,
+    "cmd": {
+     "type": "move",
+     "x": 0.32,
+     "z": -0.95
+    }
+   },
+   {
+    "tick": 759,
+    "cmd": {
+     "type": "move",
+     "x": 0.33,
+     "z": -0.94
+    }
+   },
+   {
+    "tick": 760,
+    "cmd": {
+     "type": "move",
+     "x": 0.35,
+     "z": -0.94
+    }
+   },
+   {
+    "tick": 761,
+    "cmd": {
+     "type": "move",
+     "x": 0.36,
+     "z": -0.93
+    }
+   },
+   {
+    "tick": 781,
+    "cmd": {
+     "type": "move",
+     "x": 0.35,
+     "z": -0.94
+    }
+   },
+   {
+    "tick": 802,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": -0.89
+    }
+   },
+   {
+    "tick": 806,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": -0.9
+    }
+   },
+   {
+    "tick": 807,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": -0.9
+    }
+   },
+   {
+    "tick": 810,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true,
+     "mode": "deputy"
+    }
+   },
+   {
+    "tick": 810,
+    "cmd": {
+     "type": "deputy",
+     "skill": 0,
+     "x": 0.27,
+     "z": -3.19
+    }
+   },
+   {
+    "tick": 812,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": -0.9
+    }
+   },
+   {
+    "tick": 817,
+    "cmd": {
+     "type": "move",
+     "x": 0.42,
+     "z": -0.91
+    }
+   },
+   {
+    "tick": 821,
+    "cmd": {
+     "type": "move",
+     "x": 0.41,
+     "z": -0.91
+    }
+   },
+   {
+    "tick": 825,
+    "cmd": {
+     "type": "move",
+     "x": 0.4,
+     "z": -0.92
+    }
+   },
+   {
+    "tick": 828,
+    "cmd": {
+     "type": "move",
+     "x": 0.39,
+     "z": -0.92
+    }
+   },
+   {
+    "tick": 831,
+    "cmd": {
+     "type": "move",
+     "x": 0.38,
+     "z": -0.92
+    }
+   },
+   {
+    "tick": 833,
+    "cmd": {
+     "type": "move",
+     "x": 0.38,
+     "z": -0.93
+    }
+   },
+   {
+    "tick": 834,
+    "cmd": {
+     "type": "move",
+     "x": 0.37,
+     "z": -0.93
+    }
+   },
+   {
+    "tick": 837,
+    "cmd": {
+     "type": "move",
+     "x": 0.36,
+     "z": -0.93
+    }
+   },
+   {
+    "tick": 840,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 878,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 880,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": 0.89
+    }
+   },
+   {
+    "tick": 891,
+    "cmd": {
+     "type": "move",
+     "x": 0.46,
+     "z": 0.89
+    }
+   },
+   {
+    "tick": 904,
+    "cmd": {
+     "type": "move",
+     "x": 0.47,
+     "z": 0.88
+    }
+   },
+   {
+    "tick": 914,
+    "cmd": {
+     "type": "move",
+     "x": 0.48,
+     "z": 0.88
+    }
+   },
+   {
+    "tick": 924,
+    "cmd": {
+     "type": "move",
+     "x": 0.48,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 925,
+    "cmd": {
+     "type": "move",
+     "x": 0.49,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 936,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 944,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 949,
+    "cmd": {
+     "type": "move",
+     "x": 0.51,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 969,
+    "cmd": {
+     "type": "move",
+     "x": 0.39,
+     "z": 0.92
+    }
+   },
+   {
+    "tick": 980,
+    "cmd": {
+     "type": "move",
+     "x": 0.38,
+     "z": 0.92
+    }
+   },
+   {
+    "tick": 981,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 987,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 990,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true
+    }
+   },
+   {
+    "tick": 990,
+    "cmd": {
+     "type": "tactic",
+     "slot": 2,
+     "x": 0.57,
+     "z": -0.53
+    }
+   },
+   {
+    "tick": 992,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 1002,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 1014,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 1031,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 1038,
+    "cmd": {
+     "type": "move",
+     "x": 0.42,
+     "z": 0.91
+    }
+   },
+   {
+    "tick": 1043,
+    "cmd": {
+     "type": "move",
+     "x": 0.41,
+     "z": 0.91
+    }
+   },
+   {
+    "tick": 1048,
+    "cmd": {
+     "type": "move",
+     "x": 0.4,
+     "z": 0.92
+    }
+   },
+   {
+    "tick": 1050,
+    "cmd": {
+     "type": "dodge",
+     "x": -1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1051,
+    "cmd": {
+     "type": "move",
+     "x": 0.41,
+     "z": 0.91
+    }
+   },
+   {
+    "tick": 1052,
+    "cmd": {
+     "type": "move",
+     "x": 0.43,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 1053,
+    "cmd": {
+     "type": "move",
+     "x": 0.44,
+     "z": 0.9
+    }
+   },
+   {
+    "tick": 1054,
+    "cmd": {
+     "type": "move",
+     "x": 0.45,
+     "z": 0.89
+    }
+   },
+   {
+    "tick": 1055,
+    "cmd": {
+     "type": "move",
+     "x": 0.47,
+     "z": 0.89
+    }
+   },
+   {
+    "tick": 1056,
+    "cmd": {
+     "type": "move",
+     "x": 0.48,
+     "z": 0.88
+    }
+   },
+   {
+    "tick": 1057,
+    "cmd": {
+     "type": "move",
+     "x": 0.49,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 1058,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 1059,
+    "cmd": {
+     "type": "move",
+     "x": 0.51,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 1060,
+    "cmd": {
+     "type": "move",
+     "x": 0.52,
+     "z": 0.85
+    }
+   },
+   {
+    "tick": 1061,
+    "cmd": {
+     "type": "move",
+     "x": 0.53,
+     "z": 0.85
+    }
+   },
+   {
+    "tick": 1064,
+    "cmd": {
+     "type": "move",
+     "x": 0.52,
+     "z": 0.85
+    }
+   },
+   {
+    "tick": 1067,
+    "cmd": {
+     "type": "move",
+     "x": 0.52,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 1068,
+    "cmd": {
+     "type": "move",
+     "x": 0.51,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 1072,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.86
+    }
+   },
+   {
+    "tick": 1074,
+    "cmd": {
+     "type": "move",
+     "x": 0.5,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 1076,
+    "cmd": {
+     "type": "move",
+     "x": 0.49,
+     "z": 0.87
+    }
+   },
+   {
+    "tick": 1078,
+    "cmd": {
+     "type": "move",
+     "x": 0.66,
+     "z": 0.75
+    }
+   },
+   {
+    "tick": 1079,
+    "cmd": {
+     "type": "move",
+     "x": 0.65,
+     "z": 0.76
+    }
+   },
+   {
+    "tick": 1085,
+    "cmd": {
+     "type": "move",
+     "x": 0.64,
+     "z": 0.77
+    }
+   },
+   {
+    "tick": 1097,
+    "cmd": {
+     "type": "move",
+     "x": 0.63,
+     "z": 0.77
+    }
+   },
+   {
+    "tick": 1108,
+    "cmd": {
+     "type": "move",
+     "x": 0.64,
+     "z": 0.77
+    }
+   },
+   {
+    "tick": 1117,
+    "cmd": {
+     "type": "move",
+     "x": 0.65,
+     "z": 0.76
+    }
+   },
+   {
+    "tick": 1123,
+    "cmd": {
+     "type": "move",
+     "x": 0.66,
+     "z": 0.76
+    }
+   },
+   {
+    "tick": 1124,
+    "cmd": {
+     "type": "move",
+     "x": 0.66,
+     "z": 0.75
+    }
+   },
+   {
+    "tick": 1129,
+    "cmd": {
+     "type": "move",
+     "x": 0.67,
+     "z": 0.75
+    }
+   },
+   {
+    "tick": 1131,
+    "cmd": {
+     "type": "move",
+     "x": 0.67,
+     "z": 0.74
+    }
+   },
+   {
+    "tick": 1138,
+    "cmd": {
+     "type": "move",
+     "x": 0.68,
+     "z": 0.74
+    }
+   },
+   {
+    "tick": 1139,
+    "cmd": {
+     "type": "move",
+     "x": 0.68,
+     "z": 0.73
+    }
+   },
+   {
+    "tick": 1140,
+    "cmd": {
+     "type": "move",
+     "x": 0.83,
+     "z": 0.56
+    }
+   },
+   {
+    "tick": 1141,
+    "cmd": {
+     "type": "move",
+     "x": 0.84,
+     "z": 0.55
+    }
+   },
+   {
+    "tick": 1142,
+    "cmd": {
+     "type": "move",
+     "x": 0.84,
+     "z": 0.54
+    }
+   },
+   {
+    "tick": 1143,
+    "cmd": {
+     "type": "move",
+     "x": 0.85,
+     "z": 0.53
+    }
+   },
+   {
+    "tick": 1144,
+    "cmd": {
+     "type": "move",
+     "x": 0.86,
+     "z": 0.51
+    }
+   },
+   {
+    "tick": 1145,
+    "cmd": {
+     "type": "move",
+     "x": 0.87,
+     "z": 0.5
+    }
+   },
+   {
+    "tick": 1146,
+    "cmd": {
+     "type": "move",
+     "x": 0.88,
+     "z": 0.48
+    }
+   },
+   {
+    "tick": 1147,
+    "cmd": {
+     "type": "move",
+     "x": 0.88,
+     "z": 0.47
+    }
+   },
+   {
+    "tick": 1148,
+    "cmd": {
+     "type": "move",
+     "x": 0.89,
+     "z": 0.46
+    }
+   },
+   {
+    "tick": 1149,
+    "cmd": {
+     "type": "move",
+     "x": 0.9,
+     "z": 0.45
+    }
+   },
+   {
+    "tick": 1150,
+    "cmd": {
+     "type": "move",
+     "x": 0.9,
+     "z": 0.44
+    }
+   },
+   {
+    "tick": 1151,
+    "cmd": {
+     "type": "move",
+     "x": 0.9,
+     "z": 0.43
+    }
+   },
+   {
+    "tick": 1152,
+    "cmd": {
+     "type": "move",
+     "x": 0.91,
+     "z": 0.42
+    }
+   },
+   {
+    "tick": 1155,
+    "cmd": {
+     "type": "move",
+     "x": 0.91,
+     "z": 0.41
+    }
+   },
+   {
+    "tick": 1158,
+    "cmd": {
+     "type": "move",
+     "x": 0.92,
+     "z": 0.4
+    }
+   },
+   {
+    "tick": 1161,
+    "cmd": {
+     "type": "move",
+     "x": 0.92,
+     "z": 0.39
+    }
+   },
+   {
+    "tick": 1163,
+    "cmd": {
+     "type": "move",
+     "x": 0.92,
+     "z": 0.38
+    }
+   },
+   {
+    "tick": 1165,
+    "cmd": {
+     "type": "move",
+     "x": 0.93,
+     "z": 0.38
+    }
+   },
+   {
+    "tick": 1167,
+    "cmd": {
+     "type": "move",
+     "x": 0.93,
+     "z": 0.37
+    }
+   },
+   {
+    "tick": 1170,
+    "cmd": {
+     "type": "move",
+     "x": 0.93,
+     "z": 0.36
+    }
+   },
+   {
+    "tick": 1170,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true,
+     "mode": "deputy"
+    }
+   },
+   {
+    "tick": 1170,
+    "cmd": {
+     "type": "deputy",
+     "skill": 0,
+     "x": 0.88,
+     "z": -0.48
+    }
+   },
+   {
+    "tick": 1172,
+    "cmd": {
+     "type": "move",
+     "x": 0.94,
+     "z": 0.35
+    }
+   },
+   {
+    "tick": 1174,
+    "cmd": {
+     "type": "move",
+     "x": 0.94,
+     "z": 0.34
+    }
+   },
+   {
+    "tick": 1176,
+    "cmd": {
+     "type": "move",
+     "x": 0.94,
+     "z": 0.33
+    }
+   },
+   {
+    "tick": 1177,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.32
+    }
+   },
+   {
+    "tick": 1179,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.31
+    }
+   },
+   {
+    "tick": 1181,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.3
+    }
+   },
+   {
+    "tick": 1183,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.29
+    }
+   },
+   {
+    "tick": 1185,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.28
+    }
+   },
+   {
+    "tick": 1186,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.27
+    }
+   },
+   {
+    "tick": 1188,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.26
+    }
+   },
+   {
+    "tick": 1189,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.26
+    }
+   },
+   {
+    "tick": 1190,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.25
+    }
+   },
+   {
+    "tick": 1191,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.24
+    }
+   },
+   {
+    "tick": 1192,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.23
+    }
+   },
+   {
+    "tick": 1193,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 1194,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 1200,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 1202,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.23
+    }
+   },
+   {
+    "tick": 1206,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.24
+    }
+   },
+   {
+    "tick": 1208,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.23
+    }
+   },
+   {
+    "tick": 1220,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 1221,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 1223,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.21
+    }
+   },
+   {
+    "tick": 1225,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.2
+    }
+   },
+   {
+    "tick": 1227,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.19
+    }
+   },
+   {
+    "tick": 1228,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.18
+    }
+   },
+   {
+    "tick": 1232,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 1236,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.18
+    }
+   },
+   {
+    "tick": 1239,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 1242,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 1245,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 1247,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.18
+    }
+   },
+   {
+    "tick": 1251,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.19
+    }
+   },
+   {
+    "tick": 1253,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.2
+    }
+   },
+   {
+    "tick": 1255,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.21
+    }
+   },
+   {
+    "tick": 1257,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.22
+    }
+   },
+   {
+    "tick": 1260,
+    "cmd": {
+     "type": "move",
+     "x": 0.62,
+     "z": -0.79
+    }
+   },
+   {
+    "tick": 1262,
+    "cmd": {
+     "type": "move",
+     "x": 0.62,
+     "z": -0.78
+    }
+   },
+   {
+    "tick": 1266,
+    "cmd": {
+     "type": "move",
+     "x": 0.62,
+     "z": -0.79
+    }
+   },
+   {
+    "tick": 1267,
+    "cmd": {
+     "type": "move",
+     "x": 0.61,
+     "z": -0.79
+    }
+   },
+   {
+    "tick": 1269,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1287,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.31
+    }
+   },
+   {
+    "tick": 1289,
+    "cmd": {
+     "type": "move",
+     "x": 0.95,
+     "z": 0.3
+    }
+   },
+   {
+    "tick": 1291,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.3
+    }
+   },
+   {
+    "tick": 1292,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.29
+    }
+   },
+   {
+    "tick": 1294,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.28
+    }
+   },
+   {
+    "tick": 1295,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.27
+    }
+   },
+   {
+    "tick": 1296,
+    "cmd": {
+     "type": "move",
+     "x": 0.96,
+     "z": 0.26
+    }
+   },
+   {
+    "tick": 1297,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.25
+    }
+   },
+   {
+    "tick": 1298,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.24
+    }
+   },
+   {
+    "tick": 1299,
+    "cmd": {
+     "type": "move",
+     "x": 0.97,
+     "z": 0.23
+    }
+   },
+   {
+    "tick": 1300,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.21
+    }
+   },
+   {
+    "tick": 1301,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.2
+    }
+   },
+   {
+    "tick": 1302,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.18
+    }
+   },
+   {
+    "tick": 1303,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.17
+    }
+   },
+   {
+    "tick": 1304,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.15
+    }
+   },
+   {
+    "tick": 1305,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.14
+    }
+   },
+   {
+    "tick": 1306,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.13
+    }
+   },
+   {
+    "tick": 1307,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.12
+    }
+   },
+   {
+    "tick": 1308,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.11
+    }
+   },
+   {
+    "tick": 1310,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": 0.1
+    }
+   },
+   {
+    "tick": 1311,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.09
+    }
+   },
+   {
+    "tick": 1313,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.08
+    }
+   },
+   {
+    "tick": 1316,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.07
+    }
+   },
+   {
+    "tick": 1319,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.06
+    }
+   },
+   {
+    "tick": 1321,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.05
+    }
+   },
+   {
+    "tick": 1324,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1325,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.04
+    }
+   },
+   {
+    "tick": 1326,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1329,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.02
+    }
+   },
+   {
+    "tick": 1330,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1350,
+    "cmd": {
+     "type": "dodge",
+     "x": -1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1350,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true,
+     "mode": "deputy"
+    }
+   },
+   {
+    "tick": 1350,
+    "cmd": {
+     "type": "deputy",
+     "skill": 0,
+     "x": 0.78,
+     "z": -0.39
+    }
+   },
+   {
+    "tick": 1351,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.04
+    }
+   },
+   {
+    "tick": 1352,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.03
+    }
+   },
+   {
+    "tick": 1357,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.04
+    }
+   },
+   {
+    "tick": 1358,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.05
+    }
+   },
+   {
+    "tick": 1359,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.06
+    }
+   },
+   {
+    "tick": 1360,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.07
+    }
+   },
+   {
+    "tick": 1361,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.09
+    }
+   },
+   {
+    "tick": 1362,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.1
+    }
+   },
+   {
+    "tick": 1363,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": -0.1
+    }
+   },
+   {
+    "tick": 1367,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": -0.11
+    }
+   },
+   {
+    "tick": 1370,
+    "cmd": {
+     "type": "move",
+     "x": 0.99,
+     "z": -0.1
+    }
+   },
+   {
+    "tick": 1372,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.1
+    }
+   },
+   {
+    "tick": 1374,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.09
+    }
+   },
+   {
+    "tick": 1377,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.08
+    }
+   },
+   {
+    "tick": 1381,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.07
+    }
+   },
+   {
+    "tick": 1383,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.06
+    }
+   },
+   {
+    "tick": 1384,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.05
+    }
+   },
+   {
+    "tick": 1386,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.04
+    }
+   },
+   {
+    "tick": 1387,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.03
+    }
+   },
+   {
+    "tick": 1388,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.02
+    }
+   },
+   {
+    "tick": 1390,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.01
+    }
+   },
+   {
+    "tick": 1391,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1392,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.01
+    }
+   },
+   {
+    "tick": 1394,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.02
+    }
+   },
+   {
+    "tick": 1396,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.03
+    }
+   },
+   {
+    "tick": 1397,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.04
+    }
+   },
+   {
+    "tick": 1399,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.05
+    }
+   },
+   {
+    "tick": 1402,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1410,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.09
+    }
+   },
+   {
+    "tick": 1411,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1429,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.1
+    }
+   },
+   {
+    "tick": 1430,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1434,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.07
+    }
+   },
+   {
+    "tick": 1438,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": 0.06
+    }
+   },
+   {
+    "tick": 1440,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1484,
+    "cmd": {
+     "type": "move",
+     "x": 1,
+     "z": -0.01
+    }
+   },
+   {
+    "tick": 1485,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1493,
+    "cmd": {
+     "type": "move",
+     "x": 0.98,
+     "z": 0.19
+    }
+   },
+   {
+    "tick": 1494,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1497,
+    "cmd": {
+     "type": "move",
+     "x": 0.01,
+     "z": -1
+    }
+   },
+   {
+    "tick": 1530,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true,
+     "mode": "deputy"
+    }
+   },
+   {
+    "tick": 1530,
+    "cmd": {
+     "type": "deputy",
+     "skill": 0,
+     "x": 0.87,
+     "z": -0.05
+    }
+   },
+   {
+    "tick": 1544,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": -1
+    }
+   },
+   {
+    "tick": 1545,
+    "cmd": {
+     "type": "move",
+     "x": 0.01,
+     "z": -1
+    }
+   },
+   {
+    "tick": 1546,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": -1
+    }
+   },
+   {
+    "tick": 1547,
+    "cmd": {
+     "type": "move",
+     "x": 0.01,
+     "z": -1
+    }
+   },
+   {
+    "tick": 1548,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": -1
+    }
+   },
+   {
+    "tick": 1549,
+    "cmd": {
+     "type": "move",
+     "x": 0,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1650,
+    "cmd": {
+     "type": "dodge",
+     "x": -1,
+     "z": 0
+    }
+   },
+   {
+    "tick": 1652,
+    "cmd": {
+     "type": "move",
+     "x": 0.34,
+     "z": -0.94
+    }
+   },
+   {
+    "tick": 1653,
+    "cmd": {
+     "type": "move",
+     "x": 0.47,
+     "z": -0.88
+    }
+   },
+   {
+    "tick": 1654,
+    "cmd": {
+     "type": "move",
+     "x": 0.58,
+     "z": -0.82
+    }
+   },
+   {
+    "tick": 1655,
+    "cmd": {
+     "type": "move",
+     "x": 0.66,
+     "z": -0.75
+    }
+   },
+   {
+    "tick": 1656,
+    "cmd": {
+     "type": "move",
+     "x": 0.73,
+     "z": -0.69
+    }
+   },
+   {
+    "tick": 1657,
+    "cmd": {
+     "type": "move",
+     "x": 0.78,
+     "z": -0.63
+    }
+   },
+   {
+    "tick": 1658,
+    "cmd": {
+     "type": "move",
+     "x": 0.82,
+     "z": -0.58
+    }
+   },
+   {
+    "tick": 1659,
+    "cmd": {
+     "type": "move",
+     "x": 0.85,
+     "z": -0.53
+    }
+   },
+   {
+    "tick": 1660,
+    "cmd": {
+     "type": "move",
+     "x": 0.87,
+     "z": -0.49
+    }
+   },
+   {
+    "tick": 1661,
+    "cmd": {
+     "type": "move",
+     "x": 0.89,
+     "z": -0.46
+    }
+   },
+   {
+    "tick": 1680,
+    "cmd": {
+     "type": "move",
+     "x": 0.33,
+     "z": 0.94
+    }
+   },
+   {
+    "tick": 1710,
+    "cmd": {
+     "type": "tacticMode",
+     "on": true
+    }
+   },
+   {
+    "tick": 1710,
+    "cmd": {
+     "type": "tactic",
+     "slot": 0,
+     "x": 1.27,
+     "z": -0.05
+    }
+   },
+   {
+    "tick": 1749,
+    "cmd": {
+     "type": "move",
+     "x": 0.33,
+     "z": 0.95
+    }
+   },
+   {
+    "tick": 1750,
+    "cmd": {
+     "type": "move",
+     "x": 0.32,
+     "z": 0.95
+    }
+   },
+   {
+    "tick": 1753,
+    "cmd": {
+     "type": "move",
+     "x": 0.31,
+     "z": 0.95
+    }
+   },
+   {
+    "tick": 1756,
+    "cmd": {
+     "type": "move",
+     "x": 0.3,
+     "z": 0.95
+    }
+   },
+   {
+    "tick": 1758,
+    "cmd": {
+     "type": "move",
+     "x": 0.3,
+     "z": 0.96
+    }
+   },
+   {
+    "tick": 1759,
+    "cmd": {
+     "type": "move",
+     "x": 0.29,
+     "z": 0.96
+    }
+   }
+  ],
+  "endTick": 1800
+ },
+ "summary": {
+  "outcome": "running",
+  "endTick": 1800,
+  "stateHash": "a044d164",
+  "eventsHash": "594e6522",
+  "commander": {
+   "hp": 572,
+   "posture": 96,
+   "alive": true
+  },
+  "deputy": {
+   "hp": 225,
+   "alive": true
+  },
+  "order": 95,
+  "allyAlive": 22,
+  "enemyAlive": 35,
+  "enemyHeroesDown": 0,
+  "counts": {
+   "dodge": 6,
+   "tacticMode": 18,
+   "tactic": 4,
+   "hit": 1785,
+   "shoot": 340,
+   "groggy": 134,
+   "arrowLand": 330,
+   "order": 29,
+   "death": 107,
+   "deputySkill": 5,
+   "airborne": 16,
+   "deputyLand": 5,
+   "land": 16
+  },
+  "tactics": [
+   "guardWall",
+   "rally",
+   "deputy:smash",
+   "deputy:smash",
+   "rally",
+   "deputy:smash",
+   "deputy:smash",
+   "deputy:smash",
+   "charge"
+  ]
+ }
+}

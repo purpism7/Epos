@@ -1,0 +1,1892 @@
+{
+  "_설명": "튜닝 창 행 목록(스키마). scope=sim 은 «다음 판»부터(시뮬 설정은 전투 시작 때 동결 — 리플레이 동일성), scope=view 는 즉시. path 는 rules.json(sim) 또는 view 설정(view.*) 의 점 경로.",
+  "rows": [
+    {
+      "group": "전투",
+      "path": "battle.durationSec",
+      "label": "전투 시간(초)",
+      "min": 20,
+      "max": 180,
+      "step": 5,
+      "scope": "sim"
+    },
+    {
+      "group": "전투",
+      "path": "combat.soldierAutoAttack",
+      "label": "병사 자동 평타(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "전투",
+      "path": "combat.seek",
+      "label": "남은 적 찾아가기(켬=1 · 끄면 옛 방식 = 둘레에 적 없으면 앞으로만)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "전투",
+      "path": "combat.soldierVsSoldierMul",
+      "label": "병사끼리 싸움 세기(1 = 원래 · 작을수록 약하게)",
+      "min": 0.1,
+      "max": 1,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "전투",
+      "path": "posture.enabled",
+      "label": "체간·그로기(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "전투",
+      "path": "defense.enabled",
+      "label": "방어(켬=1, 검증 대상)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "전투",
+      "path": "dodge.enabled",
+      "label": "회피(켬=1, 검증 대상)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "지휘관",
+      "path": "unitTypes.commander.speed",
+      "label": "이동 속도",
+      "min": 0.5,
+      "max": 6,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘관",
+      "path": "unitTypes.commander.range",
+      "label": "자동 공격 사거리",
+      "min": 0.3,
+      "max": 6,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘관",
+      "path": "unitTypes.commander.hp",
+      "label": "체력",
+      "min": 50,
+      "max": 2000,
+      "step": 10,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "unitTypes.soldier.hp",
+      "label": "병사 체력",
+      "min": 10,
+      "max": 300,
+      "step": 5,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "unitTypes.soldier.atk",
+      "label": "병사 평타 피해",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "unitTypes.soldier.atkIntervalSec",
+      "label": "병사 평타 간격(초)",
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "unitTypes.soldier.speed",
+      "label": "병사 이동 속도",
+      "min": 0.3,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "squads.0.count",
+      "label": "아군 위 병사 수",
+      "min": 0,
+      "max": 400,
+      "step": 2,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "squads.2.count",
+      "label": "아군 아래 병사 수",
+      "min": 0,
+      "max": 400,
+      "step": 2,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "squads.4.count",
+      "label": "적 위 병사 수",
+      "min": 0,
+      "max": 400,
+      "step": 2,
+      "scope": "sim"
+    },
+    {
+      "group": "병사",
+      "path": "squads.6.count",
+      "label": "적 아래 병사 수",
+      "min": 0,
+      "max": 400,
+      "step": 2,
+      "scope": "sim"
+    },
+    {
+      "group": "전법",
+      "path": "tactics.defs.0.cooldownSec",
+      "label": "돌파 쿨타임(초)",
+      "min": 0,
+      "max": 30,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "전법",
+      "path": "tactics.defs.1.cooldownSec",
+      "label": "방진 쿨타임(초)",
+      "min": 0,
+      "max": 30,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "전법",
+      "path": "tactics.defs.2.cooldownSec",
+      "label": "집결 쿨타임(초)",
+      "min": 0,
+      "max": 30,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "전법",
+      "path": "tactics.slowSec",
+      "label": "Q 감속 길이(초) — 0 = 즉시 정지(제제 결정)",
+      "min": 0,
+      "max": 0.5,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "전법",
+      "path": "tactics.slowScale",
+      "label": "Q 감속 배율(감속 길이가 0보다 클 때만)",
+      "min": 0.05,
+      "max": 1,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.move.radius",
+      "label": "병사 이동 명령 반경",
+      "min": 2,
+      "max": 14,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.move.spreadMul",
+      "label": "이동 도착 대형 배율(작을수록 좁게)",
+      "min": 0.2,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.squad.enabled",
+      "label": "분대 단위 명령 켜기(Round 17: 분대의 한 명이라도 반경 안이면 분대 전체 · 끄면 옛 병사 개별 반경 — 다음 판부터)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.squad.radius",
+      "label": "분대 직접 지휘 반경(Round 17 시험값 6 — 이동·전법 공통)",
+      "min": 2,
+      "max": 14,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.squad.cost.mode",
+      "label": "다중 분대 전법 비용 정책(Round 21 A 기본 = cooldown: 쿨타임 8초 × (1 + 0.5 × (적용 분대 수 − 1)) · none = 회귀 비교용(8초 고정·Order 0) · order = 분대마다 Order)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "sim",
+      "options": [
+        "none",
+        "cooldown",
+        "order"
+      ]
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.squad.cost.perSquadCdMul",
+      "label": "cooldown 정책: 분대 하나 늘 때마다 쿨타임 배율 +(0.5 = 3개 분대면 2배)",
+      "min": 0,
+      "max": 2,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.squad.cost.orderPerSquad",
+      "label": "order 정책: 분대마다 Order",
+      "min": 0,
+      "max": 50,
+      "step": 5,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "orders.squad.cost.firstFree",
+      "label": "order 정책: 첫 분대는 무료",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "deputy.dispatch.leadSec",
+      "label": "통솔 준비 시간(초)",
+      "min": 0.5,
+      "max": 6,
+      "step": 0.25,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "deputy.dispatch.leash",
+      "label": "부관 대기·호위 중 쫓는 거리",
+      "min": 0.5,
+      "max": 8,
+      "step": 0.25,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "deputy.count",
+      "label": "부관 수(스파이크 r-multi · 1 = 옛 동작 · 2~4 = 같은 종류 부관이 늘어남 · 다음 판부터)",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "지휘(명령)",
+      "path": "view.rSelectMode",
+      "label": "R 부관 고르기 방식(스파이크 r-multi · cards 카드 줄 · field 전장 번호표 · radial 지휘관 둘레 바퀴)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "view",
+      "options": [
+        "cards",
+        "field",
+        "radial"
+      ]
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "combat.knightPatterns",
+      "label": "기사 공격 패턴(켬=1 · 끄면 옛 단일 공격)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.windupSec",
+      "label": "적 기사 큰 휘두르기 예고(초)",
+      "min": 0.3,
+      "max": 2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.dmgMul",
+      "label": "적 기사 큰 휘두르기 피해 배율",
+      "min": 0.5,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.maxTargets",
+      "label": "적 기사 큰 휘두르기 최대 맞는 수",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.staggerSec",
+      "label": "적 기사 큰 휘두르기 경직(초)",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.range",
+      "label": "적 기사 큰 휘두르기 사거리",
+      "min": 0.8,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.swordShield.steps.sweep.windupSec",
+      "label": "부관 넓게 휘두르기 예비동작(초)",
+      "min": 0.2,
+      "max": 2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.swordShield.steps.sweep.dmgMul",
+      "label": "부관 넓게 휘두르기 피해 배율",
+      "min": 0.5,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.swordShield.steps.sweep.maxTargets",
+      "label": "부관 넓게 휘두르기 최대 맞는 수",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "combat.knightDmgMul",
+      "label": "기사 피해 배율(1 = 이전 값 · 2026-10-12 소폭 하향 가정 0.85 — 체간·밀침·경직은 그대로)",
+      "min": 0.5,
+      "max": 1.2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.holdSec",
+      "label": "적 큰 휘두르기 — 휘두르기 직전 멈춤(초)",
+      "min": 0,
+      "max": 0.6,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.activeSec",
+      "label": "적 큰 휘두르기 — 휘두르는 반폭(초, 타격 앞뒤)",
+      "min": 0.02,
+      "max": 0.3,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.recoverSec",
+      "label": "적 큰 휘두르기 — 회복(초)",
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.swordShield.steps.sweep.holdSec",
+      "label": "부관 넓게 휘두르기 — 멈춤(초)",
+      "min": 0,
+      "max": 0.6,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.swordShield.steps.sweep.activeSec",
+      "label": "부관 넓게 휘두르기 — 휘두르는 반폭(초)",
+      "min": 0.02,
+      "max": 0.3,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.show",
+      "label": "기사 검·방패 보이기(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.scale",
+      "label": "무기 전체 크기",
+      "min": 0.5,
+      "max": 2,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.swordLen",
+      "label": "검 길이",
+      "min": 0.5,
+      "max": 2.5,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.shieldSize",
+      "label": "방패 크기",
+      "min": 0.3,
+      "max": 1.5,
+      "step": 0.02,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.shieldTilt",
+      "label": "방패 면 젖힘(도 — 위에서 보이게)",
+      "min": 0,
+      "max": 90,
+      "step": 5,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.handHeight",
+      "label": "손 높이",
+      "min": 0.1,
+      "max": 1.2,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.handSide",
+      "label": "손 옆 거리",
+      "min": 0,
+      "max": 1,
+      "step": 0.02,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.arcMul",
+      "label": "평타 휘두르는 각 배율(강공격엔 안 씀)",
+      "min": 0.3,
+      "max": 2,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.trail",
+      "label": "휘두른 자국(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "기사 무기(화면)",
+      "path": "view.weapon.trailOpacity",
+      "label": "휘두른 자국 진하기",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "Order",
+      "path": "order.gain.commanderHit",
+      "label": "지휘관 타격 +Order",
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "tactics.defs.0.orderPerHit",
+      "label": "돌파 타격 +Order",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "deputy.skills.0.cost",
+      "label": "스매싱 Order 소모",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "deputy.skills.0.radius",
+      "label": "스매싱 반경",
+      "min": 0.5,
+      "max": 6,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "deputy.skills.0.dmg",
+      "label": "스매싱 피해",
+      "min": 0,
+      "max": 300,
+      "step": 5,
+      "scope": "sim"
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "deputy.skills.0.airborneSec",
+      "label": "맞은 병사 공중 시간(초)",
+      "min": 0,
+      "max": 1.2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "deputy.skills.0.knockback",
+      "label": "스매싱 밀기",
+      "min": 0,
+      "max": 8,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "view.airborneHeight",
+      "label": "공중 높이(화면)",
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "view.shakeMode",
+      "label": "화면 흔들기 방식(curve = 곡선 흔들기 · legacy = 옛 무작위 떨림)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "options": [
+        "curve",
+        "legacy"
+      ]
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "view.smashShakeLevel",
+      "label": "스매싱 착탄 흔들기 단계(curve 전용 · Light 0.5/0.2s · Medium 0.8/0.3s · Strong 1.5/0.5s · Extreme 2.0/0.5s — ⚠ 대응은 가정)",
+      "min": 0,
+      "max": 3,
+      "step": 1,
+      "scope": "view",
+      "options": [
+        "light",
+        "medium",
+        "strong",
+        "extreme"
+      ]
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "view.smashShake",
+      "label": "화면 흔들림(legacy 전용 — 옛 무작위 떨림 크기)",
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "scope": "view"
+    },
+    {
+      "group": "스매싱 손맛",
+      "path": "view.hitStopMs",
+      "label": "히트스톱(ms, 0 = 끔)",
+      "min": 0,
+      "max": 200,
+      "step": 5,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "unitTypes.archer.projectile.directSpeed",
+      "label": "직사 속도(유닛/초)",
+      "min": 4,
+      "max": 40,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수",
+      "path": "unitTypes.archer.projectile.lobSpeed",
+      "label": "곡사 속도(유닛/초) — 느릴수록 빗나감 많음",
+      "min": 1,
+      "max": 20,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수",
+      "path": "unitTypes.archer.projectile.scatterLob",
+      "label": "곡사 흩어짐",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수",
+      "path": "unitTypes.archer.projectile.areaRadius",
+      "label": "곡사가 겨누는 적 무리 범위",
+      "min": 0,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수",
+      "path": "unitTypes.archer.projectile.hitRadius",
+      "label": "화살 판정 반경",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowArcLob",
+      "label": "곡사 높이(화면)",
+      "min": 0.5,
+      "max": 8,
+      "step": 0.1,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "view.stuckArrowSec",
+      "label": "박힌 화살 남는 시간(초)",
+      "min": 0,
+      "max": 20,
+      "step": 0.5,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "unitTypes.archer.atkIntervalSec",
+      "label": "궁수 쏘는 간격(초) — 클수록 덜 자주 쏨",
+      "min": 0.4,
+      "max": 5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowScale",
+      "label": "화살 크기 배율(1 = 길이 0.4)",
+      "min": 0.2,
+      "max": 2,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowScreenLift",
+      "label": "화살 높이를 카메라 기준으로(켬=1 · 끄면 옛 방식 — 부메랑처럼 보일 수 있음)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowLiftMul",
+      "label": "카메라 기준 곡사 높이 배율(옆으로 쏜 곡사에 잘 보임)",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowNoBack",
+      "label": "화면 위아래로 쏜 곡사의 높이 한도(1 = 화면에서 뒤로 가기 직전까지 높게 · 작을수록 낮고 고르게)",
+      "min": 0.1,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowShadow",
+      "label": "나는 화살 땅 그림자(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowShadowOpacity",
+      "label": "화살 그림자 진하기",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowShadowSize",
+      "label": "화살 그림자 크기(1 = 땅에서 화살과 같은 길이)",
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "궁수",
+      "path": "view.arrowShadowShrink",
+      "label": "높이 오를수록 그림자가 작아지는 정도(0 = 그대로)",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "카메라",
+      "path": "view.camera.distance",
+      "label": "거리(기본 13, 줌 6~16)",
+      "min": 4,
+      "max": 30,
+      "step": 0.5,
+      "scope": "view"
+    },
+    {
+      "group": "카메라",
+      "path": "view.camera.pitch",
+      "label": "내림각(기본 64°)",
+      "min": 20,
+      "max": 89,
+      "step": 1,
+      "scope": "view"
+    },
+    {
+      "group": "카메라",
+      "path": "view.camera.positionAngle",
+      "label": "자리각(기본 49°)",
+      "min": 10,
+      "max": 89,
+      "step": 1,
+      "scope": "view"
+    },
+    {
+      "group": "카메라",
+      "path": "view.camera.fov",
+      "label": "세로 화각(기본 100°)",
+      "min": 20,
+      "max": 120,
+      "step": 1,
+      "scope": "view"
+    },
+    {
+      "group": "카메라",
+      "path": "view.tacticZoomOut",
+      "label": "전법 모드 줌아웃(+거리)",
+      "min": 0,
+      "max": 12,
+      "step": 0.5,
+      "scope": "view"
+    },
+    {
+      "group": "화면",
+      "path": "view.maxPixelRatio",
+      "label": "픽셀 비율 상한(성능)",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.25,
+      "scope": "view"
+    },
+    {
+      "group": "소리",
+      "path": "view.volume",
+      "label": "소리 크기",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.selectStyle",
+      "label": "명령받을 병사 표시(tint 몸 금색 · ring 발밑 고리 · both)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "view",
+      "enum": [
+        "tint",
+        "ring",
+        "both"
+      ]
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.movePreview",
+      "label": "이동 미리보기(flag 깃발 · ghost +도착 발자국 · arrow +무리→목적지 띠)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "view",
+      "enum": [
+        "flag",
+        "ghost",
+        "arrow"
+      ]
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.dangerCone",
+      "label": "적 강공격 바닥 부채꼴(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.warnBubble",
+      "label": "적 강공격 «!» 말풍선(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.edgeMarker",
+      "label": "화면 밖 부관 가장자리 화살표(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.depMission",
+      "label": "부관 머리 위 임무 글자(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.frontline",
+      "label": "전선 상태(none · edge 위/아래 칩 · ground 접점 바닥 띠)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "view",
+      "enum": [
+        "none",
+        "edge",
+        "ground"
+      ]
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.dimOthers",
+      "label": "정지 중 명령 못 받는 유닛 밝기(1 = 안 흐림)",
+      "min": 0.2,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.strongTint",
+      "label": "적 강공격 준비 몸체 강조(켬=1: 방어 가능 = 아이보리/흰 계열(위 색감 줄) · 방어불가 = 빨강 · 끄면 금색 강조)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.entryPulse",
+      "label": "Q/R 진입 파동 1회(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.guardPop",
+      "label": "막아낸 타격에 «막음» 표시(켬=1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.ux.outline",
+      "label": "명령받을 병사·대상 윤곽선(켬=1 · 모드 색)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "parry.enabled",
+      "label": "패링 켜기(사람 지휘관 전용 — 끄면 옛 방어만)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "parry.windowSec",
+      "label": "패링창(초, 타격 직전에 새로 누른 방어 — 제제 Round 10 조정 0.5 = 30틱, 최종 난이도 아님)",
+      "min": 0.1,
+      "max": 0.6,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "parry.stunSec",
+      "label": "공격자 역경직(초, 승인 범위 0.25~0.35 — 시험값 0.3)",
+      "min": 0.1,
+      "max": 0.8,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "parry.postureFrac",
+      "label": "공격자 체간 감소(최대 체간 비율 — 제제 Round 13 결정 0.15, 영웅 60 → 7회)",
+      "min": 0.05,
+      "max": 0.5,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "view.danger.heavyTone",
+      "label": "방어 가능 강공격 색감(ivory 아이보리 · white 순백 · yellow 연노랑 — 임시 기본값 ivory)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "view",
+      "enum": [
+        "ivory",
+        "white",
+        "yellow"
+      ]
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "parry.knockback",
+      "label": "패링당한 공격자 뒤로 밀림(지휘관 반대쪽 초속 — 시험값 1.2 ≈ 0.04 유닛 이동, 눈에 띄려면 ≈10)",
+      "min": 0,
+      "max": 12,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "view.parryZoom.amount",
+      "label": "⚡ 패링 카메라 줌인(화각 비율, 0 = 없음)",
+      "min": 0,
+      "max": 0.3,
+      "step": 0.01,
+      "scope": "view"
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "view.parryZoom.sec",
+      "label": "⚡ 패링 카메라 임팩트 길이(초)",
+      "min": 0.05,
+      "max": 0.5,
+      "step": 0.01,
+      "scope": "view"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "view.groggyPose.squash",
+      "label": "⚡ 그로기 자세 키 비율(Round 13: 거의 그대로 0.92)",
+      "min": 0.4,
+      "max": 1,
+      "step": 0.02,
+      "scope": "view"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "view.groggyPose.lean",
+      "label": "⚡ 그로기 비틀거림 진폭(라디안)",
+      "min": 0,
+      "max": 1.2,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.enabled",
+      "label": "집중 공격 켜기(연구판 실험: 그로기 적 기사 + 가까운 부관 → E)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.range",
+      "label": "집중 공격 부관 사거리(유닛, 이 안의 부관만 보냄)",
+      "min": 2,
+      "max": 12,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.dmgMul",
+      "label": "강타 피해 배율(부관 atk ×, 그로기 ×1.5 별도 — 시험값 1.4). 결정타 = 이 타격으로 격파될 때",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.knockback",
+      "label": "집중 타격 밀침",
+      "min": 0,
+      "max": 3,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.sweep.knockback",
+      "label": "적 강공격(큰 휘두르기) 밀침(Round 13: 1.5 — 수평 밀림은 신중하게, 타격감은 들림)",
+      "min": 0,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.enemySwordShield.steps.slash.knockback",
+      "label": "적 약공격(베기) 밀침(Round 10 시험값 0.4)",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "weapons.swordShield.steps.sweep.knockback",
+      "label": "부관 강공격(넓게 휘두르기) 밀침(Round 13: 1.5)",
+      "min": 0,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.separation",
+      "label": "겹침 밀어내기 세기(0.5 이전 · 0.8 연구판 — 반경은 그대로, 겹침만 빨리 풀림)",
+      "min": 0.2,
+      "max": 1.2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.engageSlack",
+      "label": "사거리 멈춤 여유(−0.05 = 살짝 파고듦(기본) · +0.05 = 사거리 끝 — 병사가 못 때려 폐기)",
+      "min": -0.3,
+      "max": 0.1,
+      "step": 0.01,
+      "scope": "sim"
+    },
+    {
+      "group": "공격 리듬(Round 13)",
+      "path": "weapons.enemySwordShield.comboRestSec",
+      "label": "적 기사 콤보 마지막 타격 뒤 실효 쉼(초) = max(회복, 이 값) — Round 16: 1.5(2.2 수용)",
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "공격 리듬(Round 13)",
+      "path": "weapons.swordShield.comboRestSec",
+      "label": "부관 콤보 마지막 타격 뒤 실효 쉼(초, max)",
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "공격 리듬(Round 13)",
+      "path": "view.weapon.easeOut",
+      "label": "⚡ 마지막 동작 감속 곡선(회복 단계 — 화면만)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "view",
+      "bool": true
+    },
+    {
+      "group": "에어본(Round 13)",
+      "path": "view.hitHop.light",
+      "label": "⚡ 약타 들림 높이(병사, 화면만)",
+      "min": 0,
+      "max": 0.6,
+      "step": 0.02,
+      "scope": "view"
+    },
+    {
+      "group": "에어본(Round 13)",
+      "path": "view.hitHop.heavy",
+      "label": "⚡ 강타 들림 높이(병사, 화면만)",
+      "min": 0,
+      "max": 1.2,
+      "step": 0.02,
+      "scope": "view"
+    },
+    {
+      "group": "에어본(Round 13)",
+      "path": "view.hitHop.lightSec",
+      "label": "⚡ 약타 체공(초)",
+      "min": 0.05,
+      "max": 0.6,
+      "step": 0.01,
+      "scope": "view"
+    },
+    {
+      "group": "에어본(Round 13)",
+      "path": "view.hitHop.heavySec",
+      "label": "⚡ 강타 체공(초)",
+      "min": 0.1,
+      "max": 1.0,
+      "step": 0.02,
+      "scope": "view"
+    },
+    {
+      "group": "에어본(Round 13)",
+      "path": "view.hitHop.knightMul",
+      "label": "⚡ 기사 들림 배율(무겁게)",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "패링(2026-10-13)",
+      "path": "parry.reachMul",
+      "label": "패링 공간 보정(사거리 ×, 부채꼴 방향 안 — Round 13: 1.25)",
+      "min": 1,
+      "max": 1.6,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.frontHold.enabled",
+      "label": "전열·후열 기다림 켜기(Round 16: 앞에 교전 중 아군이 있으면 후열은 대기)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.frontHold.aheadDist",
+      "label": "후열 기다림 — 앞 거리(유닛, 시험값 0.6)",
+      "min": 0.3,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.frontHold.sideDist",
+      "label": "후열 기다림 — 옆 폭(유닛, 시험값 0.3)",
+      "min": 0.1,
+      "max": 0.8,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.frontHold.engagedMassMul",
+      "label": "교전 중 전열 무게 배율(같은 편 밀어내기, 시험값 2)",
+      "min": 1,
+      "max": 6,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.cohesion.enabled",
+      "label": "부대 응집 켜기(Round 16: 한가운데에서 멀면 끌림)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.cohesion.dist",
+      "label": "응집 — 이 거리 밖이면 끌림(유닛, 시험값 2.5)",
+      "min": 1,
+      "max": 6,
+      "step": 0.25,
+      "scope": "sim"
+    },
+    {
+      "group": "전선 유지(Round 13)",
+      "path": "combat.cohesion.pull",
+      "label": "응집 — 끌림 비율(시험값 0.35)",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수(Round 16)",
+      "path": "unitTypes.archer.aimSec",
+      "label": "궁수 정렬(멈춘 뒤 장전까지, 초 — 시험값 0.35)",
+      "min": 0,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수(Round 16)",
+      "path": "unitTypes.archer.atkWindupSec",
+      "label": "궁수 장전(초 — 시험값 0.45)",
+      "min": 0.1,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수(Round 16)",
+      "path": "unitTypes.archer.atkIntervalSec",
+      "label": "궁수 사격 간격(초, 장전 포함 — 시험값 1.8 → 회복 1.35)",
+      "min": 0.5,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "궁수(Round 16)",
+      "path": "combat.squadAim",
+      "label": "분대 사격(같은 부대 궁수가 비슷한 쪽을 쏨)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "posture.groggySec",
+      "label": "그로기 길이(초 — 제제 Round 16: 2.5)",
+      "min": 0.5,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.cinematic.enabled",
+      "label": "강타 시네마틱 켜기(전장 정지 → 도약 → 타격 → 여운)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.cinematic.leapSec",
+      "label": "도약 시간(초, 시험값 0.45)",
+      "min": 0.1,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.cinematic.strikeSec",
+      "label": "착지 뒤 타격까지(초, 시험값 0.3)",
+      "min": 0.05,
+      "max": 1,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "focus.cinematic.afterSec",
+      "label": "타격 뒤 여운(초, 시험값 0.4)",
+      "min": 0,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "view.cine.zoom",
+      "label": "⚡ 시네마틱 줌(화각 배율, 0.5 = 두 배 확대)",
+      "min": 0.25,
+      "max": 1,
+      "step": 0.05,
+      "scope": "view"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "view.cine.leapHeight",
+      "label": "⚡ 도약 높이(화면)",
+      "min": 0,
+      "max": 4,
+      "step": 0.1,
+      "scope": "view"
+    },
+    {
+      "group": "기사 공격 패턴",
+      "path": "unitTypes.hero.hp",
+      "label": "적 기사 체력(제제 Round 16 채택 150)",
+      "min": 50,
+      "max": 300,
+      "step": 10,
+      "scope": "sim"
+    },
+    {
+      "group": "그로기·집중 공격(Round 10)",
+      "path": "view.cine.screenY",
+      "label": "⚡ 시네마틱 두 기사 세로 위치(화면 비율, 0.5 가운데 · 0.57 조금 아래 — Round 19)",
+      "min": 0.3,
+      "max": 0.8,
+      "step": 0.01,
+      "scope": "view"
+    },
+    {
+      "group": "UX 후보(화면)",
+      "path": "view.cmdPops.max",
+      "label": "⚡ 명령 피해 숫자 한 틱 최대 개수(넘치면 «+N명 합 X» 하나, Round 19)",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "scope": "view"
+    },
+    {
+      "group": "병사 체급(Round 19 시험)",
+      "path": "unitTypes.soldier.hp",
+      "label": "일반 병사 체력(기준 90 · 제제 시험 50 — 확정 아님)",
+      "min": 20,
+      "max": 150,
+      "step": 5,
+      "scope": "sim"
+    },
+    {
+      "group": "병사 체급(Round 19 시험)",
+      "path": "unitTypes.soldier.atk",
+      "label": "일반 병사 공격력(기준 5 · 제제 시험 3 — 확정 아님)",
+      "min": 1,
+      "max": 12,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "부관 수",
+      "path": "deputy.approach.enabled",
+      "label": "궁극기 이동 후 시전 켜기(Round 21: 피해 범위 인근까지 걸어가서 시전 · 끄면 옛 끌어당김)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "부관 수",
+      "path": "deputy.approach.nearMargin",
+      "label": "이동 후 시전 — 피해 범위 바깥 여유(유닛, 시전 시작 거리 = 반경 1.6 + 이 값 · 시험값 1.0)",
+      "min": 0,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "부관 수",
+      "path": "deputy.approach.timeoutSec",
+      "label": "이동 후 시전 — 못 가면 취소(초, 시험값 12 — 아군 무리 속에선 1유닛/초쯤)",
+      "min": 2,
+      "max": 30,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "deputy.skills.0.range",
+      "label": "스매싱 옛 사거리(유닛 — 옛 끌어당김 기준에만 쓰임, 명령 거리는 commandRange)",
+      "min": 2,
+      "max": 14,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "부관 수",
+      "path": "deputy.approach.plowMassMul",
+      "label": "이동 후 시전 — 아군 병사 헤치기 무게 배율(1 = 안 헤침, 시험값 3)",
+      "min": 1,
+      "max": 8,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "deputy.skills.0.chargeSec",
+      "label": "스매싱 기 모으기(초 — Round 24 시험값 2.0, 영구 확정 아님) → 뒤에 도약 0.4",
+      "min": 0,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "Order",
+      "path": "deputy.skills.0.commandRange",
+      "label": "스매싱 최대 명령 거리(유닛 — Round 24 첫 시험값 8, 넘으면 거부)",
+      "min": 2,
+      "max": 20,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "부관 수",
+      "path": "deputy.approach.refundFrac",
+      "label": "피해 판정 전 취소 환급 비율(Round 24 확정 0.5 — 접수 때 Order 소비)",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "이동(Round 24)",
+      "path": "combat.move.walkMul",
+      "label": "걷기 배율(기준 속도 ×, 시험값 0.95)",
+      "min": 0.5,
+      "max": 1.2,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "이동(Round 24)",
+      "path": "combat.move.runMul",
+      "label": "달리기 배율(걷기 ×, 시험값 1.6 — 1.5~1.7 비교)",
+      "min": 1,
+      "max": 2.5,
+      "step": 0.05,
+      "scope": "sim"
+    },
+    {
+      "group": "이동(Round 24)",
+      "path": "combat.move.runEnterDist",
+      "label": "교전 달리기 시작 거리(표적까지, 시험값 3.0)",
+      "min": 1,
+      "max": 8,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "이동(Round 24)",
+      "path": "combat.move.runExitDist",
+      "label": "교전 달리기 끝 거리(이보다 멀면 걷기, 시험값 3.8)",
+      "min": 1,
+      "max": 10,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "이동(Round 24)",
+      "path": "combat.move.runFrontDist",
+      "label": "병사 달리기 허용 — 앞 이 거리 안에 아군이 없을 때만(전열만 달림, 시험값 1.5)",
+      "min": 0,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "deputy.count",
+      "label": "부관 수(2 = 검·방패 + 소서리스 · 1 = 검·방패만, 옛 편성)",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "squads.8.leaders",
+      "label": "적 소서리스(1 켬 · 0 없음)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.castSec",
+      "label": "캐스팅(초 — 제제 확정 1.2, Round 27)",
+      "min": 0.2,
+      "max": 2.0,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.flightSec",
+      "label": "비행(초 — 제제 확정 0.7, Round 27)",
+      "min": 0.2,
+      "max": 1.5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.rechargeSec",
+      "label": "재충전(초 — 제제 확정 1.5, 발사 순간부터)",
+      "min": 0.5,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.range",
+      "label": "파이어볼 사거리(Round 27 시험값 3.5 — 전열 바로 뒤 · 궁수 4.5 보다 가깝게)",
+      "min": 1.5,
+      "max": 12,
+      "step": 0.5,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.radius",
+      "label": "폭발 반경(시험값 1.0 — 1.3 은 한 발 7.5명으로 과함)",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.dmg",
+      "label": "파이어볼 피해(시험값 12 — 22 는 봇 지휘관 7/10 사망)",
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.postureDmg",
+      "label": "파이어볼 체간 피해(시험값 8)",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.hp",
+      "label": "아군 소서리스 체력(시험값 260)",
+      "min": 100,
+      "max": 500,
+      "step": 10,
+      "scope": "sim"
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.sorceress.caster.targetMode",
+      "label": "착탄 고르기(확정 nearestCluster · nearest/cluster 는 비교용)",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "scope": "sim",
+      "enum": [
+        "nearest",
+        "cluster",
+        "nearestCluster"
+      ]
+    },
+    {
+      "group": "소서리스(Round 26)",
+      "path": "unitTypes.enemySorceress.caster.dmg",
+      "label": "적 소서리스 파이어볼 피해(시험값 12)",
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "사격 유닛 후퇴(Round 27)",
+      "path": "combat.kite.enabled",
+      "label": "제한적 후퇴 켜기(소서리스·궁수, 아군·적 공통)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "사격 유닛 후퇴(Round 27)",
+      "path": "combat.kite.startDist",
+      "label": "후퇴 시작 — 적이 이 거리 안(시험값 1.2)",
+      "min": 0.5,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "사격 유닛 후퇴(Round 27)",
+      "path": "combat.kite.stopDist",
+      "label": "후퇴 종료 거리(시험값 2.0 — 시작보다 커야 진동 없음)",
+      "min": 1,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "사격 유닛 후퇴(Round 27)",
+      "path": "combat.kite.stepMax",
+      "label": "한 번 후퇴 최대 거리(시험값 0.8)",
+      "min": 0.2,
+      "max": 3,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "사격 유닛 후퇴(Round 27)",
+      "path": "combat.kite.cooldownSec",
+      "label": "재평가 간격(초, 시험값 1.2)",
+      "min": 0.3,
+      "max": 4,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "임무 목표(Round 27)",
+      "path": "mission.required.hero",
+      "label": "적 기사(검·방패) 격파 필수(기본 1)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "임무 목표(Round 27)",
+      "path": "mission.required.enemySorceress",
+      "label": "적 소서리스 격파 필수(기본 0 = 일반 기사 취급 · 1 = 특별 임무)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "combat.secondary.enabled",
+      "label": "보조 공격 켜기(소서리스 마력 방출·궁수 단검, 아군·적 공통)",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "scope": "sim",
+      "bool": true
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "unitTypes.sorceress.secondary.dmg",
+      "label": "소서리스 마력 방출 피해(시험값 3)",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "unitTypes.sorceress.secondary.range",
+      "label": "마력 방출 사거리(시험값 1.3)",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "unitTypes.sorceress.secondary.cooldownSec",
+      "label": "마력 방출 재사용(초, 시험값 1.8)",
+      "min": 0.3,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "unitTypes.archer.secondary.dmg",
+      "label": "궁수 단검 피해(시험값 2)",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "scope": "sim"
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "unitTypes.archer.secondary.range",
+      "label": "단검 사거리(시험값 1.0)",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "근접 보조 공격(Round 28)",
+      "path": "unitTypes.archer.secondary.cooldownSec",
+      "label": "단검 재사용(초, 시험값 1.8)",
+      "min": 0.3,
+      "max": 5,
+      "step": 0.1,
+      "scope": "sim"
+    },
+    {
+      "group": "보호막(화면)",
+      "path": "view.shieldOpacity",
+      "label": "보호막 셸 불투명도 배율(1 = Round 11 · 0.7 = Round 13 −30%)",
+      "min": 0.2,
+      "max": 1.5,
+      "step": 0.05,
+      "scope": "view"
+    },
+    { "group": "적 기사 궁극기(Round 21)", "path": "view.ultCutin.enabled", "label": "전용 연출(줌인 + 상단 경고) 켜기 ⚡", "min": 0, "max": 1, "step": 1, "scope": "view", "bool": true },
+    { "group": "적 기사 궁극기(Round 21)", "path": "view.ultCutin.pause", "label": "연출 동안 게임 정지(제제 2026-10-30) ⚡", "min": 0, "max": 1, "step": 1, "scope": "view", "bool": true },
+    { "group": "적 기사 궁극기(Round 21)", "path": "view.ultCutin.sec", "label": "연출 길이(초, 제제 2.0) ⚡", "min": 0.5, "max": 4, "step": 0.1, "scope": "view" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "view.ultCutin.zoom", "label": "연출 줌인(화각 배율, 작을수록 가깝게) ⚡", "min": 0.5, "max": 1, "step": 0.02, "scope": "view" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "view.ultCutin.pan", "label": "연출 카메라가 적 기사 쪽으로 가는 비율 ⚡", "min": 0, "max": 1, "step": 0.05, "scope": "view" },
+    { "group": "군세(Round 21 연구판)", "path": "strength.enabled", "label": "군세 게이지 켜기(초기 전력 대비 보존율 · 표시만, 능력치 영향 없음)", "min": 0, "max": 1, "step": 1, "scope": "sim", "bool": true },
+    { "group": "군세(Round 21 연구판)", "path": "strength.model", "label": "게이지 기준(count = 머릿수 · weighted = 기사 가중 — 둘 다 늘 계산됨)", "min": 0, "max": 1, "step": 1, "scope": "sim", "options": ["count", "weighted"] },
+    { "group": "군세(Round 21 연구판)", "path": "strength.weights.knight", "label": "기사 가중치(시험값 8 — 미확정)", "min": 1, "max": 30, "step": 1, "scope": "sim" },
+    { "group": "군세(Round 21 연구판)", "path": "strength.weights.deputy", "label": "부관 가중치(시험값 8)", "min": 1, "max": 30, "step": 1, "scope": "sim" },
+    { "group": "군세(Round 21 연구판)", "path": "strength.weights.commander", "label": "지휘관 가중치(시험값 10)", "min": 1, "max": 40, "step": 1, "scope": "sim" },
+    { "group": "군세(Round 21 연구판)", "path": "strength.stages.lead", "label": "우세·열세 임계(보존율 차이, 시험값)", "min": 0.05, "max": 0.5, "step": 0.01, "scope": "sim" },
+    { "group": "군세(Round 21 연구판)", "path": "strength.stages.dominate", "label": "장악·위기 임계(보존율 차이, 시험값)", "min": 0.1, "max": 0.9, "step": 0.05, "scope": "sim" },
+    { "group": "군세(Round 21 연구판)", "path": "strength.collapse.enabled", "label": "군세 0 즉시 종료 켜기(독립 시연용 — 기본 승패 조건을 대신함, 다음 판부터)", "min": 0, "max": 1, "step": 1, "scope": "sim", "bool": true },
+    { "group": "군세(Round 21 연구판)", "path": "strength.collapse.threshold", "label": "붕괴 임계 보존율(미확정 — 0 = 전멸일 때만)", "min": 0, "max": 0.9, "step": 0.05, "scope": "sim" },
+    { "group": "군세(Round 21 연구판)", "path": "merit.enabled", "label": "군기 전과 이벤트 기록 켜기(점수 없음 · 결과 화면 집계)", "min": 0, "max": 1, "step": 1, "scope": "sim", "bool": true },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.enabled", "label": "적 기사 궁극기 켜기(검·방패 = 스매싱 · 장창 = 관통 돌진 — 끄면 옛 자동 돌진만, 다음 판부터)", "min": 0, "max": 1, "step": 1, "scope": "sim", "bool": true },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.telegraphSec", "label": "총 예고(초, 제제 확정 3.0)", "min": 1, "max": 6, "step": 0.5, "scope": "sim" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.phase1Sec", "label": "1단계 위험 인지 길이(초, 시험값 — 나머지가 2단계)", "min": 0.5, "max": 3, "step": 0.1, "scope": "sim" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.cooldownSec", "label": "재사용 대기(초)", "min": 5, "max": 40, "step": 1, "scope": "sim" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.firstUseSec", "label": "첫 사용 대기(초, 전투 시작부터)", "min": 0, "max": 40, "step": 1, "scope": "sim" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.range", "label": "시작 조건: 아군 기사급이 이 거리 안", "min": 2, "max": 10, "step": 0.5, "scope": "sim" },
+    { "group": "적 기사 궁극기(Round 21)", "path": "enemyUlt.breakGroggySec", "label": "시전 차단 그로기(초, 제제 확정 1.5)", "min": 0.5, "max": 3, "step": 0.1, "scope": "sim" },
+    { "group": "적 전술(Round 21)", "path": "enemyAi.flank.enabled", "label": "적 우회 켜기(Round 21 B: 아래 줄 적 창병 분대가 가장자리를 돌아 아군 후열로 — 다음 판부터)", "min": 0, "max": 1, "step": 1, "scope": "sim", "bool": true },
+    { "group": "적 전술(Round 21)", "path": "enemyAi.flank.trigger", "label": "우회 발동 근거(ai = 정면 교전 성립 뒤 상태 판단 · scripted = 시작 시각에 무조건)", "min": 0, "max": 1, "step": 1, "scope": "sim", "options": ["ai", "scripted"] },
+    { "group": "적 전술(Round 21)", "path": "enemyAi.flank.startSec", "label": "우회 시작 가능 시각(초)", "min": 0, "max": 40, "step": 1, "scope": "sim" },
+    { "group": "적 전술(Round 21)", "path": "enemyAi.flank.blockSec", "label": "저지 판정 창(초): 이 동안 가로막힌 채 진행이 걷기 30% 미만이면 저지", "min": 0.5, "max": 5, "step": 0.5, "scope": "sim" },
+    { "group": "적 전술(Round 21)", "path": "enemyAi.flank.blockFrac", "label": "저지 판정: 가로막힌 병사 비율", "min": 0.1, "max": 1, "step": 0.1, "scope": "sim" },
+    { "group": "적 전술(Round 21)", "path": "enemyAi.flank.detectRadius", "label": "우회 발견(부관 보고) 거리(40 = 출발 즉시)", "min": 3, "max": 48, "step": 0.5, "scope": "sim" }
+  ]
+}

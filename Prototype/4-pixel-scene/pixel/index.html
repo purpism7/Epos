@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a0f">
+  <title>에포스 점 그림 장면</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0a0f; overflow: hidden; }
+    body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    /* 캔버스는 왼쪽 위 기기 픽셀에 붙인다(가운데 맞추면 반 픽셀에 걸려 번질 수 있다) · 크기는 scene/screen.ts 가 정수배로 */
+    canvas { position: fixed; left: 0; top: 0; display: block; image-rendering: pixelated; touch-action: none; }
+  </style>
+</head>
+<body>
+  <canvas id="screen"></canvas>
+  <script type="module" src="./scene/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "_source": [
+    "aiDash(2026-11-30 — 대시로 피하기의 첫 판의 화면 · ⚑): AI 기사의 시뮬 이벤트 evade 에 조작 기사의 대시 표현을 빌림 — 대시하는 동안 흰 발자국(dash.trail · trailSec) · 소리 dodge(pitch — 조작 기사 1.1 보다 조금 높게) + 머리 위 말 하나(saySec 초 «대시» → 빠져나가면 같은 말풍선을 clearSec 초 «피함»으로 바꿔 씀 · 맞으면 말풍선을 내림 — 피해 숫자가 말함). 글자를 말풍선 하나로만 써서 피해 숫자 · 다른 기사의 말과 겹치지 않음(말풍선끼리는 overlays.ts 가 위로 쌓음 — 판 K 의 «겹쳐서 누가 했는지 안 보임» 3점 뒤). on false = 끔.",
+    "aiDashFx(2026-11-30 셋째 — 제제 3-38 «약한 바닥 차기 + 가속선 · 가속선은 유닛 몸 위에» · ⚑): 주소 ?dashfx=1 · 안 붙이면 옛 흰 발자국. 가속선 = 대시하는 동안 + 끝난 뒤 holdSec 초(줄어들며 옅어짐) 기사 몸에 붙어 함께 움직이고 가는 방향의 반대쪽으로 뻗는 흰 선 lines 개(높이 h · 옆 off = 기사 그림 크기의 비율 · 길이 = 그 대시의 거리 × lenK × len[i] — 민첩이 높을수록 길다) · 기사 그림 위 층(깊이 검사 없음 · 이름표 · 말풍선은 DOM 이라 더 위) · 몸 앞쪽에서 back 칸 뒤부터 시작. 바닥 차기 = 출발 자리의 작은 먼지만(dustD · 뒤쪽 부채꼴 puffs 개 puffD — 452ef84 의 절반 아래 · 도착까지의 자국 없음) · sec 초에 사라짐. 452ef84 의 보기 a · b 는 지움.",
+    "aiBlock(2026-11-30 — 막기를 스스로 고르는 첫 판의 화면 · ⚑): AI 기사의 시뮬 이벤트 block 에도 조작 기사의 막기 표현을 그대로 — 막는 동안 굵은 방어 고리(guard.ringD · color) · 막아 낸 순간 흰 번쩍 · 퍼지는 고리 · 짧은 멈칫(block.stopSec) · 소리(block.sound) + 머리 위 짧은 말(saySec 초 — arenaText.json block.start) · 피해 숫자 곁 «막음»(pop.guard 꼴). maxShown = 한 프레임에 굵은 고리를 그리는 AI 기사 수 위쪽 끝. on false = 끔(옛 화면).",
+    "조작의 화면 값(조작 다듬기 2026-11-16) — 전부 ⚑ 임시 · 시뮬과 무관(화면만). 조작 전용 파일로 따로 둠(화면 값의 원래 자리 DEFAULT_VIEW 는 여럿이 쓰는 파일이라 건드리지 않음).",
+    "출발값 = 팀 문서 «게임-체감-노하우-한장»: 스틱 데드존 12% + 경계 재매핑 · 왼쪽 절반에서만 생김(F절) · 번쩍 70ms · 멈칫 60ms(F절 «막는 순간 흰 번쩍 + 짧은 정지 60ms») · 누름 반응 1프레임(B절) · 카메라 보간 0.1~0.15/프레임 ≒ smoothSec 0.13~0.18 · 앞서 보기 1~2칸(F절).",
+    "⚑ 문서에 없는 값(클로드 추측): 스틱 반지름(화면 높이 × radiusK, minR~maxR px) · 따라 움직이는 받침(follow) · camera.followK 0.3(옆) · followKz 0.5(앞뒤 — 먼 쪽 줄의 기사가 위쪽 띠에 가리지 않게 더 많이)(경기장 전체가 보이던 고정 화면에서 조작 기사 쪽으로 이만큼만 다가감 — 다 따라가면 다른 기사가 화면 밖으로) · camera.zoom 0.92 · 딱 맞춘 막기의 멈칫 0.09 · 고리 크기·색.",
+    "camera.lingerSec 1.5(⚑): 손을 뗀 뒤 이 시간이 지나면 카메라가 경기장 전체가 보이는 고정 화면으로 돌아간다 — 재미 기준 한 장 1-1 ①(기사가 성향대로 움직이는 것을 보는 맛)을 조작이 가리지 않게: 손을 떼면 세 기사가 다시 다 보인다. 0 = 손을 떼도 계속 따라감(옛 동작).",
+    "색: 흰색·하늘색만 쓴다(금색은 전술 선택·배너 몫 — 확정 원리 «1초 층»)."
+  ],
+  "stick": { "zone": 0.5, "radiusK": 0.17, "minR": 40, "maxR": 62, "dead": 0.12, "follow": true },
+  "press": { "popSec": 0.16, "popScale": 1.7, "denySec": 0.18 },
+  "ring": { "d": 1.5, "handW": 1, "idleAlpha": 0.45, "handAlpha": 1, "fadeSec": 0.35, "arrowDist": 1.05, "arrowSize": 0.42 },
+  "dash": { "trail": 5, "trailSec": 0.28, "stretch": 1.5 },
+  "guard": { "ringD": 1.9, "color": "#9fe0ff", "perfectColor": "#ffffff" },
+  "aiBlock": { "on": true, "saySec": 1.0, "maxShown": 4 },
+  "aiDash": { "on": true, "saySec": 0.8, "clearSec": 0.9, "pitch": 1.25 },
+  "aiDashFx": { "sec": 0.45, "holdSec": 0.25, "lines": 4, "h": [0.25, 0.45, 0.65, 0.85], "off": [-0.22, 0.12, -0.06, 0.2], "len": [1, 0.75, 0.9, 0.6], "lenK": 1, "back": 0.15, "width": 0.07, "bright": 1, "dustD": 0.6, "dustBright": 0.4, "puffs": 3, "puffD": 0.25, "spread": 1.0, "reach": 0.4 },
+  "block": { "flashSec": 0.07, "stopSec": 0.06, "perfectStopSec": 0.09, "burstSec": 0.3, "burstD": 3.2, "perfectBurstD": 4.6, "minGapSec": 0.25, "sound": "parry", "perfectPitch": 1.35, "pitch": 0.9 },
+  "camera": { "on": true, "followK": 0.3, "followKz": 0.5, "zoom": 0.92, "lookAhead": 1.5, "smoothSec": 0.16, "lookSmoothSec": 0.35, "returnSec": 0.6, "lingerSec": 1.5 },
+  "text": {
+    "dash": "대시", "guard": "방어", "skill": "액티브", "cam": "화면 따라옴", "camOff": "화면 고정",
+    "hint": "왼쪽을 끌면 움직인다 · 손을 떼면 스스로 싸운다",
+    "pickHead": "직접 움직일 기사", "pickNone": "지켜보기", "pickOn": "조작 · {name}", "pickHint": "내 기사를 누르면 그 기사를 직접 움직인다(다시 누르면 지켜보기)",
+    "swapHint": "왼쪽 초상을 누르면 그 기사로 바꾼다"
+  }
+}

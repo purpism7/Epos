@@ -1,0 +1,115 @@
+{
+  "outcome": "win",
+  "endTick": 2187,
+  "stateHash": "b083aeb0",
+  "eventsHash": "5599e67c",
+  "counts": {
+    "intent": 17,
+    "guard": 3,
+    "castStart": 24,
+    "hit": 108,
+    "strike": 51,
+    "fireball": 21,
+    "skill": 12,
+    "fireballLand": 20,
+    "windup": 16,
+    "stagger": 9,
+    "groggy": 10,
+    "enemyUlt": 7,
+    "enemyUltPhase": 5,
+    "kite": 2,
+    "enemyUltEnd": 7,
+    "ultBreak": 3,
+    "ultLand": 2,
+    "combo": 3,
+    "retreat": 4,
+    "deputySkill": 2,
+    "dashStart": 2,
+    "dashHit": 1,
+    "dashEnd": 1,
+    "death": 4,
+    "castCancel": 3,
+    "secStart": 1,
+    "secHit": 1,
+    "dashCancel": 1,
+    "end": 1
+  },
+  "knights": [
+    {
+      "id": 1,
+      "team": 0,
+      "name": "검 기사",
+      "disp": "breakthrough",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    },
+    {
+      "id": 2,
+      "team": 0,
+      "name": "창 기사",
+      "disp": "protect",
+      "alive": true,
+      "hp": 88.92,
+      "kills": 2
+    },
+    {
+      "id": 3,
+      "team": 0,
+      "name": "마법 기사",
+      "disp": "rearguard",
+      "alive": true,
+      "hp": 223,
+      "kills": 1
+    },
+    {
+      "id": 4,
+      "team": 1,
+      "name": "적 검 기사",
+      "disp": "duel",
+      "alive": false,
+      "hp": 0,
+      "kills": 1
+    },
+    {
+      "id": 5,
+      "team": 1,
+      "name": "적 창 기사",
+      "disp": "pursuit",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    },
+    {
+      "id": 6,
+      "team": 1,
+      "name": "적 마법 기사",
+      "disp": "evasive",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    }
+  ],
+  "deaths": [
+    {
+      "t": 1332,
+      "id": 5,
+      "by": 2
+    },
+    {
+      "t": 1848,
+      "id": 1,
+      "by": 4
+    },
+    {
+      "t": 2037,
+      "id": 6,
+      "by": 3
+    },
+    {
+      "t": 2187,
+      "id": 4,
+      "by": 2
+    }
+  ]
+}

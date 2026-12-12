@@ -1,0 +1,72 @@
+{
+  "_source": {
+    "출처": "값은 ⚑ 출발값(제제 2026-11-16 «배운 값은 출발값으로 쓸 수 있다 · 왜 통하나와 언제 깨지나를 함께 적는다» · 처음 정함 2026-10-13). 곡선 전체·단계 표를 우리 식으로 다시 짤지는 제제 결정 대기(Epos/Docs/40_기술규약/그대로-쓴-곳-목록-한장.md ㉯1 · ㉯2).",
+    "식": "카메라 변위(월드유닛, 카메라 자기 Y축) = Force × ExplosionCurve(t / durationSec), 0 ≤ t < durationSec. 지나면 0. 수평 성분 0. 방향 = DefaultVelocity (0, −1, 0) × Force → 곡선이 음수인 처음 6.5% 동안 카메라가 «위»로 튄다(화면 내용은 아래로).",
+    "곡선": "큐빅 Hermite 곡선(각 키 inTangent = outTangent = tangent) — 처음에 한 번 크게 튀고 반대로 한 번 되돌아 잦아드는 꼴. 검산: 최소 −1.656 (t = 6.5%) · 최대 +1.306 (t = 31.8%). 왜 통하나: 짧고 또렷해 큰 사건 하나로 읽힌다(배운 원리 1-14).",
+    "우선순위": "type < 진행 중 단계면 무시(더 약한 것은 센 것을 못 끊음 — 배운 원리 1-15), 같거나 세면 끊고 다시 시작, durationSec 뒤 잠금 풀림. 우리 조건이 다르면: 센 흔들림이 다음 큰 사건을 먹으면 센 단계의 길이를 줄인다. ⚠ 가정: 단계 순서 light < medium < strong < extreme(설정표 순서).",
+    "참고치": "px 환산은 쓰지 않는다(3D 카메라 층에 월드유닛으로 적용). 참고: 1920px 세로 기준 Extreme 첫 튐 ≈ 3.31u. 화면이 작거나 카메라가 가까우면 세기를 낮춘다(배운 원리 1-14).",
+    "시계": "실제 시간(정지·배속과 무관 — 조작 표현 ★6). 옛 방식(legacy)도 실제 시간이었음."
+  },
+  "levels": {
+    "light": {
+      "force": 0.5,
+      "durationSec": 0.2
+    },
+    "medium": {
+      "force": 0.8,
+      "durationSec": 0.3
+    },
+    "strong": {
+      "force": 1.5,
+      "durationSec": 0.5
+    },
+    "extreme": {
+      "force": 2.0,
+      "durationSec": 0.5
+    }
+  },
+  "order": [
+    "light",
+    "medium",
+    "strong",
+    "extreme"
+  ],
+  "defaultVelocityY": -1,
+  "explosionCurve": [
+    {
+      "time": 0,
+      "value": -1.4,
+      "tangent": -7.9
+    },
+    {
+      "time": 0.27,
+      "value": 0.78,
+      "tangent": 23.4
+    },
+    {
+      "time": 0.54,
+      "value": -0.12,
+      "tangent": 22.6
+    },
+    {
+      "time": 0.75,
+      "value": 0.042,
+      "tangent": 9.23
+    },
+    {
+      "time": 0.9,
+      "value": -0.02,
+      "tangent": 5.8
+    },
+    {
+      "time": 0.95,
+      "value": -0.006,
+      "tangent": -3.0
+    },
+    {
+      "time": 1,
+      "value": 0,
+      "tangent": 0
+    }
+  ]
+}

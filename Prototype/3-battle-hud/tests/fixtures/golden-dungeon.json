@@ -1,0 +1,105 @@
+{
+  "outcome": "win",
+  "endTick": 1833,
+  "stateHash": "ed4d6b23",
+  "eventsHash": "2997b648",
+  "counts": {
+    "intent": 22,
+    "guard": 3,
+    "castStart": 11,
+    "hit": 92,
+    "strike": 35,
+    "fireball": 10,
+    "kite": 2,
+    "groggy": 7,
+    "fireballLand": 10,
+    "windup": 8,
+    "death": 6,
+    "enemyUlt": 4,
+    "enemyUltPhase": 4,
+    "ultLand": 2,
+    "enemyUltEnd": 3,
+    "deputySkill": 1,
+    "dashStart": 1,
+    "dashHit": 1,
+    "airborne": 1,
+    "dashEnd": 1,
+    "land": 1,
+    "stagger": 3,
+    "end": 1
+  },
+  "knights": [
+    {
+      "id": 1,
+      "team": 0,
+      "name": "검 기사",
+      "type": "knightSword",
+      "alive": false,
+      "hp": 0,
+      "kills": 1
+    },
+    {
+      "id": 2,
+      "team": 0,
+      "name": "창 기사",
+      "type": "knightLance",
+      "alive": true,
+      "hp": 180.57,
+      "kills": 3
+    },
+    {
+      "id": 3,
+      "team": 0,
+      "name": "마법 기사",
+      "type": "knightSorc",
+      "alive": true,
+      "hp": 247,
+      "kills": 1
+    },
+    {
+      "id": 4,
+      "team": 1,
+      "name": "잡몹",
+      "type": "mob",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    },
+    {
+      "id": 5,
+      "team": 1,
+      "name": "잡몹 2",
+      "type": "mob",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    },
+    {
+      "id": 6,
+      "team": 1,
+      "name": "잡몹 3",
+      "type": "mob",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    },
+    {
+      "id": 7,
+      "team": 1,
+      "name": "잡몹 4",
+      "type": "mob",
+      "alive": false,
+      "hp": 0,
+      "kills": 0
+    },
+    {
+      "id": 8,
+      "team": 1,
+      "name": "보스",
+      "type": "boss",
+      "alive": false,
+      "hp": 0,
+      "kills": 1
+    }
+  ]
+}
