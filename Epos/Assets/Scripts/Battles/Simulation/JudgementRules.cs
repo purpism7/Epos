@@ -57,6 +57,51 @@ namespace Battles.Simulation
     }
 
     /// <summary>
+    /// 성향의 구역 · 진형 규칙(판단 명세 2-10 · 2-11 · 성향 표 · ⚑ 임시값). 거리는 유니티 단위.
+    /// </summary>
+    public readonly struct ZoneRules
+    {
+        /// <summary>라인 고수: 진형 안의 내 칸 둘레 이 반경 안의 적(과 맞붙은 적)만 친다.</summary>
+        public float HoldRadius { get; }
+        /// <summary>보호 우선: 지킬 아군 둘레 이 반경 안에 적이 있으면 «위협» — 곁으로 돌아온다.</summary>
+        public float GuardThreatRadius { get; }
+        /// <summary>보호 우선: 위협 반경 + 이 값 안에 적이 하나도 없어야 앞줄로 나간다(떨림 막이).</summary>
+        public float GuardHysteresis { get; }
+        /// <summary>보호 우선(곁): 지킬 아군에서 그에게 가장 가까운 적 쪽으로 이만큼 막아선다.</summary>
+        public float GuardDistance { get; }
+        /// <summary>후방 유지: 자기 둘레 이 반경 안의 적(과 맞붙은 적)만 친다.</summary>
+        public float RearEngageRadius { get; }
+        /// <summary>후방 유지: 가장 앞 아군보다 이만큼 자기 진영 쪽에 선다.</summary>
+        public float RearDistance { get; }
+        /// <summary>진형: 팀이 아무와도 맞붙지 않았으면 칸을 적 가운데 쪽으로 이만큼 더 내민다(상대를 기다리지 않는다 🔵).</summary>
+        public float AdvanceStep { get; }
+        /// <summary>이웃 돕기: 라인 고수의 구역이 비었을 때 칸 둘레 이 반경 안에서 우리 편과 맞붙은 적 하나를 친다.</summary>
+        public float HelpRadius { get; }
+        /// <summary>갈 곳(칸 · 곁 · 뒤)에 이만큼 가까우면 닿은 것으로 보고 선다.</summary>
+        public float ArriveDistance { get; }
+
+        public ZoneRules(float holdRadius, float guardThreatRadius, float guardHysteresis, float guardDistance,
+            float rearEngageRadius, float rearDistance, float advanceStep, float helpRadius, float arriveDistance)
+        {
+            HoldRadius = holdRadius;
+            GuardThreatRadius = guardThreatRadius;
+            GuardHysteresis = guardHysteresis;
+            GuardDistance = guardDistance;
+            RearEngageRadius = rearEngageRadius;
+            RearDistance = rearDistance;
+            AdvanceStep = advanceStep;
+            HelpRadius = helpRadius;
+            ArriveDistance = arriveDistance;
+        }
+
+        /// <summary>
+        /// ⚑ 통의 값(라인 고수 2.0 · 보호 우선 위협 2.5 · 떨림 막이 1.0 · 막아섬 1.5 · 후방 유지 2.5 · 뒤 1.5 · 나아감 0.5 · 돕기 4.0 · 닿음 0.3)을
+        /// 몸 반경 비 1.78 로 늘린 값. 깨지는 조건: 유니티의 몸 · 사거리 눈금이 바뀌면 다시 잰다.
+        /// </summary>
+        public static ZoneRules Default => new ZoneRules(3.5f, 4.5f, 1.8f, 2.7f, 4.5f, 2.7f, 0.9f, 7.1f, 0.5f);
+    }
+
+    /// <summary>
     /// 판단 6단계(1~3단계 — 후보 · 점수 · 물러섬)의 규칙. 성향 칸이 있는 유닛만 쓴다. 만든 뒤 바뀌지 않는다(시뮬이 판단 차례마다 읽기만 한다).
     /// 표적 점수 = 100 × Σ(w·x) ÷ Σw · w = max(0, 기본 w × 성향 곱 + 성향 더함)(판단 명세 3-2 · 3-5). 임무 · 방침 · 외침의 더함은 아직 없다(0).
     /// 잘못된 값(음수 · NaN · 무한대)은 안전한 값으로 고쳐 쓴다.
@@ -86,12 +131,14 @@ namespace Battles.Simulation
         /// <summary>맞붙음 = 거리 ≤ 두 사거리 가운데 긴 것 + 이 값(유니티 사거리는 두 유닛 위치 사이 거리라 몸 반경을 더하지 않는다).</summary>
         public float EngagedSlack { get; }
         public RetreatRules Retreat { get; }
+        public ZoneRules Zones { get; }
 
         /// <param name="scoreRules">기본 셋(거리 · 잃은 HP · 유지)의 가중 · 정규화 반경 · 여유 — 성향 없는 유닛의 표적 점수와 같은 값.</param>
         /// <param name="tilts">성향 기울임 줄(없는 줄 = 곱 1 · 더함 0). 같은 성향 · 축이 둘이면 뒤의 것.</param>
         /// <param name="retreatHpByDisposition">성향마다 물러섬 문턱(없는 성향 = 기본 문턱). 0 이하 = 물러서지 않음(후퇴 거부).</param>
         public JudgementRules(TargetScoreRules scoreRules, float clusterRadius, int clusterMax, float depthMinSpan, float engagedSlack,
-            RetreatRules retreat, IReadOnlyList<DispositionTilt> tilts, IReadOnlyList<KeyValuePair<BattleDisposition, float>> retreatHpByDisposition)
+            RetreatRules retreat, IReadOnlyList<DispositionTilt> tilts, IReadOnlyList<KeyValuePair<BattleDisposition, float>> retreatHpByDisposition,
+            ZoneRules zones)
         {
             NormalizeRadius = Mathf.Max(MinRadius, FiniteNonNegative(scoreRules.NormalizeRadius));
             SwitchMargin = FiniteNonNegative(scoreRules.SwitchMargin);
@@ -100,6 +147,10 @@ namespace Battles.Simulation
             DepthMinSpan = Mathf.Max(MinRadius, FiniteNonNegative(depthMinSpan));
             EngagedSlack = FiniteNonNegative(engagedSlack);
             Retreat = retreat;
+            Zones = new ZoneRules(FiniteNonNegative(zones.HoldRadius), FiniteNonNegative(zones.GuardThreatRadius),
+                FiniteNonNegative(zones.GuardHysteresis), FiniteNonNegative(zones.GuardDistance), FiniteNonNegative(zones.RearEngageRadius),
+                FiniteNonNegative(zones.RearDistance), FiniteNonNegative(zones.AdvanceStep), FiniteNonNegative(zones.HelpRadius),
+                Mathf.Max(MinRadius, FiniteNonNegative(zones.ArriveDistance)));
 
             var baseWeights = new float[AxisCount];
             baseWeights[(int)JudgementAxis.Dist] = FiniteNonNegative(scoreRules.DistanceWeight);
@@ -225,7 +276,7 @@ namespace Battles.Simulation
         /// </summary>
         public static JudgementRules CreateDefault(TargetScoreRules scoreRules)
         {
-            return new JudgementRules(scoreRules, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default, DefaultTilts, DefaultRetreatHp);
+            return new JudgementRules(scoreRules, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default, DefaultTilts, DefaultRetreatHp, ZoneRules.Default);
         }
 
         private static bool IsValid(BattleDisposition disposition)

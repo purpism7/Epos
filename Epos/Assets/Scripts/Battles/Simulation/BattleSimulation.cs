@@ -268,24 +268,36 @@ namespace Battles.Simulation
             ChangeTarget(unit, selectedId, now);
         }
 
-        // ① 판단(성향): 물러설 때면 물러서고, 아니면 성향이 기울인 점수로 표적과 이유를 고른다.
+        // ① 판단(성향): 물러설 때면 물러서고, 아니면 성향의 구역 · 진형 안에서 표적과 이유를 고르거나, 고를 적이 없으면 갈 곳(칸 · 곁 · 뒤)으로 간다.
         private void DecideByDisposition(BattleUnit unit, int now)
         {
             unit.DecideAtTick = now + _decisionTicks;
 
-            if (_judge.ShouldRetreat(unit, _units, now))
+            var decision = _judge.Decide(unit, _units, now);
+            unit.GuardFront = decision.GuardFront;
+            unit.WardId = decision.WardId;
+
+            switch (decision.Action)
             {
-                StartRetreat(unit, now);
-                return;
+                case JudgementAction.Retreat:
+                    StartRetreat(unit, now);
+                    return;
+
+                case JudgementAction.Stay:
+                    unit.StayMode = decision.Stay;
+                    ChangeIntent(unit, BattleUnit.NoId, decision.Reason, now);
+                    return;
             }
 
-            int selectedId = _judge.SelectTarget(unit, _units, now, out var reason);
+            int selectedId = decision.TargetId;
+            var reason = decision.Reason;
             if (!IsValidTarget(unit, selectedId))
             {
                 selectedId = BattleUnit.NoId;
                 reason = IntentReason.Nearest;
             }
 
+            unit.StayMode = StayMode.None;
             ChangeIntent(unit, selectedId, reason, now);
         }
 
@@ -296,6 +308,7 @@ namespace Battles.Simulation
             unit.RetreatStartTick = now;
             unit.RetreatEndTick = now + _retreatTicks;
             unit.RetreatPoint = _judge.RetreatPoint(unit, _units, now);
+            unit.StayMode = StayMode.None;
             _events.Add(new BattleEvent(BattleEventKind.RetreatStart, now, unit.Id, BattleUnit.NoId, 0, unit.Position));
             ChangeIntent(unit, BattleUnit.NoId, IntentReason.Retreat, now);
         }
@@ -495,6 +508,24 @@ namespace Battles.Simulation
                 unit.PlannedStep = toPoint * (Mathf.Min(unit.MoveSpeedPerTick, pointDistance) / pointDistance);
                 unit.LookToward(toPoint);
                 unit.Activity = BattleUnitActivity.Retreating;
+                return;
+            }
+
+            // 갈 곳(칸 · 곁 · 뒤)으로 가는 중이면 그리로 걷는다. 갈 곳은 틱마다 다시 잰다(진형 · 아군 · 적을 따라 옮긴다). 닿으면 적 진영 쪽을 보고 선다.
+            if (unit.StayMode != StayMode.None && _judge != null)
+            {
+                Vector2 toStay = _judge.StayPoint(unit, unit.StayMode, unit.WardId, _units, now) - unit.Position;
+                float stayDistance = toStay.magnitude;
+                if (unit.MoveSpeedPerTick <= 0f || stayDistance <= _judge.Rules.Zones.ArriveDistance)
+                {
+                    unit.LookToward(new Vector2(unit.Team == BattleTeam.Ally ? 1f : -1f, 0f));
+                    unit.Activity = BattleUnitActivity.Idle;
+                    return;
+                }
+
+                unit.PlannedStep = toStay * (Mathf.Min(unit.MoveSpeedPerTick, stayDistance) / stayDistance);
+                unit.LookToward(toStay);
+                unit.Activity = BattleUnitActivity.Moving;
                 return;
             }
 
@@ -713,6 +744,7 @@ namespace Battles.Simulation
             EndDash(unit, now);
             EndEvade(unit);
             unit.IsRetreating = false;
+            unit.StayMode = StayMode.None;
 
             _events.Add(new BattleEvent(BattleEventKind.Down, now, unit.LastAttackerId, unit.Id, 0, unit.Position));
         }
@@ -783,6 +815,7 @@ namespace Battles.Simulation
 
         private void ChangeTarget(BattleUnit unit, int targetId, int now)
         {
+            unit.StayMode = StayMode.None;
             ChangeIntent(unit, targetId, IntentReason.Nearest, now);
         }
 

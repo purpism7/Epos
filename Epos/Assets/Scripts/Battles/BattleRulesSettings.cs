@@ -116,6 +116,26 @@ namespace Battles
         [Tooltip("성향의 물러섬 문턱(없는 성향 = 기본 문턱). 0 = 물러서지 않음. ⚑ 위험 회피 0.35 · 후퇴 거부 0")]
         [SerializeField] private List<DispositionRetreatSetting> dispositionRetreatHp = DispositionRetreatSetting.CreateDefaults();
 
+        [Header("성향 구역 · 진형 ⚑ — 라인 고수 · 보호 우선 · 후방 유지(판단 명세 2-10 · 2-11). 거리는 통의 값 × 1.78")]
+        [Tooltip("라인 고수: 진형 안의 내 칸 둘레 이 반경 안의 적(과 나와 맞붙은 적)만 친다. ⚑ 3.5(통 2.0)")]
+        [Min(0f)] [SerializeField] private float holdLineRadius = 3.5f;
+        [Tooltip("보호 우선: 지킬 아군 둘레 이 반경 안에 적이 있으면 위협 — 곁으로 돌아온다. ⚑ 4.5(통 2.5)")]
+        [Min(0f)] [SerializeField] private float guardThreatRadius = 4.5f;
+        [Tooltip("보호 우선: 위협 반경 + 이 값 안에 적이 하나도 없어야 앞줄로 나간다(왔다 갔다 떨림 막이). ⚑ 1.8(통 1.0)")]
+        [Min(0f)] [SerializeField] private float guardHysteresis = 1.8f;
+        [Tooltip("보호 우선(곁): 지킬 아군에서 그에게 가장 가까운 적 쪽으로 이만큼 막아선다. ⚑ 2.7(통 1.5)")]
+        [Min(0f)] [SerializeField] private float guardDistance = 2.7f;
+        [Tooltip("후방 유지: 자기 둘레 이 반경 안의 적(과 나와 맞붙은 적)만 친다. ⚑ 4.5(통 2.5)")]
+        [Min(0f)] [SerializeField] private float rearEngageRadius = 4.5f;
+        [Tooltip("후방 유지: 가장 앞 아군보다 이만큼 자기 진영 쪽에 선다. ⚑ 2.7(통 1.5)")]
+        [Min(0f)] [SerializeField] private float rearDistance = 2.7f;
+        [Tooltip("진형: 팀이 아무와도 맞붙지 않았으면 칸을 적 가운데 쪽으로 판단마다 이만큼 더 내민다(상대를 기다리지 않는다). ⚑ 0.9(통 0.5)")]
+        [Min(0f)] [SerializeField] private float formationAdvanceStep = 0.9f;
+        [Tooltip("이웃 돕기: 라인 고수의 구역이 비면 칸 둘레 이 반경 안에서 우리 편과 맞붙은 적 하나를 친다. ⚑ 7.1(통 4.0)")]
+        [Min(0f)] [SerializeField] private float helpRadius = 7.1f;
+        [Tooltip("갈 곳(칸 · 곁 · 뒤)에 이만큼 가까우면 닿은 것으로 보고 선다. ⚑ 0.5(통 0.3)")]
+        [Min(0f)] [SerializeField] private float stayArriveDistance = 0.5f;
+
         public BattleRules ToBattleRules()
         {
             return new BattleRules(ticksPerSecond, decisionSec);
@@ -156,7 +176,9 @@ namespace Battles
             }
 
             var retreat = new RetreatRules(retreatBaseHp, retreatTriggerDistance, retreatSec, retreatCooldownSec, retreatDistance, retreatBehindAllies);
-            return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp);
+            var zones = new ZoneRules(holdLineRadius, guardThreatRadius, guardHysteresis, guardDistance, rearEngageRadius, rearDistance,
+                formationAdvanceStep, helpRadius, stayArriveDistance);
+            return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones);
         }
     }
 

@@ -134,6 +134,15 @@ namespace Battles.Simulation
         /// <summary>물러설 자리(물러섬을 시작할 때 정한다).</summary>
         public Vector2 RetreatPoint { get; internal set; } = Vector2.zero;
 
+        /// <summary>처음 자리(배치된 자리 · 안 바뀜). 진형 안의 내 칸 = 처음 자리 + 팀의 진형 이동량(판단 명세 2-10).</summary>
+        public Vector2 AnchorPosition { get; }
+        /// <summary>표적 없이 갈 곳으로 가는 의도(성향 판단 — 칸 · 곁 · 뒤). 아니면 None.</summary>
+        public StayMode StayMode { get; internal set; } = StayMode.None;
+        /// <summary>보호 우선의 «앞줄» 상태(곁이면 거짓 · 처음 = 참 — 개전 때는 적이 멀다). 다른 성향은 늘 참.</summary>
+        public bool GuardFront { get; internal set; } = true;
+        /// <summary>보호 우선이 지키는 아군 번호(지난 판단 때). 없으면 NoId.</summary>
+        public int WardId { get; internal set; } = NoId;
+
         /// <summary>지금 휘두르는 강공격이 맞을 틱. 강공격 준비 중이 아니면(기본 공격 · 이미 맞음 · 휘두르지 않음) NoTick.</summary>
         public int HeavyHitTick => IsSwinging && IsHeavySwing && !HasHitThisSwing ? SwingStartTick + HeavyHitTicks : NoTick;
 
@@ -200,6 +209,7 @@ namespace Battles.Simulation
             Id = id;
             Team = team;
             Position = position;
+            AnchorPosition = position;
 
             MaxHp = Mathf.Max(1, stats.MaxHp);
             Hp = MaxHp;

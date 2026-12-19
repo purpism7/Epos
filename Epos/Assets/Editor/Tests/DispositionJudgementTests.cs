@@ -36,7 +36,7 @@ namespace Battles.Tests
         [Test]
         public void Case2_Protect_WeightsAllyThreat()
         {
-            // 보호 우선(구역은 다음 조각): A = (0.6 × 0.75 + 1.5 × 0.925) ÷ 2.6 = 70.7.
+            // 보호 우선(축 가중만 — 곁 / 앞줄은 아래 판 시험): A = (0.6 × 0.75 + 1.5 × 0.925) ÷ 2.6 = 70.7.
             Assert.AreEqual(2.6f, Judgement.WeightSum(BattleDisposition.Protect), 0.0001f);
             Assert.AreEqual(70.7f, Judgement.Score(BattleDisposition.Protect, Axes(dist: 0.75f, allyThreat: 0.925f)), Tolerance);
         }
@@ -292,6 +292,262 @@ namespace Battles.Tests
 
             for (int i = 0; i < rows.Length; i++)
                 Assert.AreEqual(downTicks[i], downTicks[i + rows.Length], $"줄 {i}: 마주 선 둘이 다른 틱에 쓰러졌다");
+        }
+
+        // ── 구역 · 진형(판단 명세 2-10 · 2-11) — 명세 케이스의 꼴을 유니티 거리로 다시 세웠다(라인 고수 3.5 · 위협 4.5 · 막이 1.8 · 돕기 7.1 · 맞붙음 2.6) ──
+
+        [Test]
+        public void Case11_HoldLine_SlotAdvances_WhenNoContact()
+        {
+            // 나(라인 고수) 처음 자리 (−5, 0) · 적 A (0, 0) · 아무도 맞붙지 않음 → 칸 = (−5, 0) + 0.9 → (−4.1, 0) · A 와 4.1 > 3.5 → 칸으로 간다.
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-5f, 0f), Knight(BattleDisposition.HoldLine));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, Vector2.zero, Dummy(100));
+            var judge = new DispositionJudge(Judgement);
+            var knight = Unit(simulation, knightId);
+
+            var decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Stay, decision.Action);
+            Assert.AreEqual(StayMode.Hold, decision.Stay);
+            Assert.AreEqual(IntentReason.Hold, decision.Reason);
+            AssertPoint(new Vector2(-4.1f, 0f), judge.StayPoint(knight, StayMode.Hold, BattleUnit.NoId, simulation.Units, 1));
+
+            // 칸에 닿으면 칸이 또 0.9 나아가 (−3.2, 0) · A 와 3.2 ≤ 3.5 → A 를 친다.
+            knight.Position = new Vector2(-4.1f, 0f);
+            decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Engage, decision.Action);
+            Assert.AreEqual(enemyId, decision.TargetId);
+            Assert.AreEqual(IntentReason.Nearest, decision.Reason);
+        }
+
+        [Test]
+        public void HoldLine_InBattle_WalksForward_ThenFights()
+        {
+            // 🔵 «상대를 기다리지 않는다»: 처음엔 칸으로 걸어 나가고(서 있지 않음), 칸이 적에 닿으면 친다.
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-5f, 0f), Knight(BattleDisposition.HoldLine));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(5f, 0f), Dummy(100000));
+            var knight = Unit(simulation, knightId);
+
+            simulation.Tick();
+            AssertIntent(simulation, knightId, BattleUnit.NoId, IntentReason.Hold);
+            Assert.AreEqual(StayMode.Hold, knight.StayMode);
+            Assert.AreEqual(BattleUnitActivity.Moving, knight.Activity);
+            Assert.Greater(knight.Position.x, -5f);
+
+            for (int i = 0; i < 3 * TicksPerSecond; i++)
+                simulation.Tick();
+
+            Assert.AreEqual(enemyId, knight.TargetId);
+            Assert.AreEqual(StayMode.None, knight.StayMode);
+            Assert.Less(Unit(simulation, enemyId).Hp, 100000, "칸이 닿은 뒤에는 친다.");
+        }
+
+        [Test]
+        public void Case21_HoldLine_HelpsNeighbour()
+        {
+            // 나 (−6, 0) · 아군 B 처음 (−6, 3) → 지금 (−1, 2) · 적 A (1, 2) — B 와 2.0 → 맞붙음 → 나아감 없음.
+            // 이동량 ((0, 0) + (5, −1)) ÷ 2 = (2.5, −0.5) → 칸 (−3.5, −0.5) · A 와 5.15 > 3.5 → 구역 빔 · 5.15 ≤ 7.1 · B 와 맞붙음 → 돕기 A.
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 0f), Knight(BattleDisposition.HoldLine));
+            int allyId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 3f), Dummy(100));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(1f, 2f), Dummy(100));
+            Unit(simulation, allyId).Position = new Vector2(-1f, 2f);
+            var judge = new DispositionJudge(Judgement);
+            var knight = Unit(simulation, knightId);
+
+            AssertPoint(new Vector2(-3.5f, -0.5f), judge.SlotOf(knight, simulation.Units));
+            var decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Engage, decision.Action);
+            Assert.AreEqual(enemyId, decision.TargetId);
+            Assert.AreEqual(IntentReason.Help, decision.Reason);
+
+            // B 가 (−1, 5.5)면 A 와 4.03 > 2.6 → 아무도 맞붙지 않음 → 돕기 없음 · 칸 (−3.5, 1.25)을 A 쪽으로 0.9 → A 와 3.66 > 3.5 → 칸으로 간다.
+            Unit(simulation, allyId).Position = new Vector2(-1f, 5.5f);
+            decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Stay, decision.Action);
+            Assert.AreEqual(StayMode.Hold, decision.Stay);
+        }
+
+        [Test]
+        public void HoldLine_CountersEngagedEnemy_OutsideZone()
+        {
+            // 칸 둘레 밖이어도 나와 맞붙은 적은 친다(반격 — 이유 Counter).
+            // 나 처음 (−6, 0) → 지금 (−6, −9) · 아군 (−6, 3) 그대로 → 이동량 (0, −4.5) → 칸 (−6, −4.5) · 적 A (−6, −11) — 칸과 6.5 > 3.5 · 나와 2.0(맞붙음).
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 0f), Knight(BattleDisposition.HoldLine));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 3f), Dummy(100));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(-6f, -11f), Dummy(100));
+            var knight = Unit(simulation, knightId);
+            knight.Position = new Vector2(-6f, -9f);
+
+            var decision = new DispositionJudge(Judgement).Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(enemyId, decision.TargetId);
+            Assert.AreEqual(IntentReason.Counter, decision.Reason);
+        }
+
+        [Test]
+        public void Case23_Protect_NoThreat_FightsInFront()
+        {
+            // 나 (0, 0) · 지킬 아군 W (0, 10) HP 50% · 지난 상태 = 곁 · 적 A (0, 3.5) — W 와 6.5 / 적 B (2.7, 0) — 나와 2.7(맞붙지 않음).
+            // 위협 4.5 + 막이 1.8 = 6.3 안에 적 없음 → 앞줄 · A 58.0 > B 47.8 · 가장 가까운 B 보다 allyThreat 로 앞섬 → 이유 Protect.
+            var setup = ProtectSetup(new Vector2(0f, 3.5f));
+            setup.Knight.GuardFront = false;
+
+            var decision = setup.Judge.Decide(setup.Knight, setup.Simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Engage, decision.Action);
+            Assert.AreEqual(setup.EnemyA, decision.TargetId);
+            Assert.AreEqual(IntentReason.Protect, decision.Reason);
+            Assert.IsTrue(decision.GuardFront);
+            Assert.AreEqual(setup.WardId, decision.WardId);
+            Assert.AreEqual(58.0f, setup.Judge.Score(setup.Knight, Unit(setup.Simulation, setup.EnemyA), setup.Simulation.Units, 1), Tolerance);
+            Assert.AreEqual(47.8f, setup.Judge.Score(setup.Knight, Unit(setup.Simulation, setup.EnemyB), setup.Simulation.Units, 1), Tolerance);
+        }
+
+        [Test]
+        public void Case24_Protect_Hysteresis()
+        {
+            // A 를 W 와 5.5(4.5 < 5.5 ≤ 6.3)에: ㉠ 지난 상태 앞줄 → 앞줄 그대로 · A 를 친다 ㉡ 지난 상태 곁 → 곁 그대로 · 위협 없음 → 곁으로 간다.
+            var setup = ProtectSetup(new Vector2(0f, 4.5f));
+
+            setup.Knight.GuardFront = true;
+            var front = setup.Judge.Decide(setup.Knight, setup.Simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Engage, front.Action);
+            Assert.AreEqual(setup.EnemyA, front.TargetId);
+            Assert.AreEqual(IntentReason.Protect, front.Reason);
+            Assert.IsTrue(front.GuardFront);
+
+            setup.Knight.GuardFront = false;
+            var side = setup.Judge.Decide(setup.Knight, setup.Simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Stay, side.Action);
+            Assert.AreEqual(StayMode.Guard, side.Stay);
+            Assert.AreEqual(IntentReason.Guard, side.Reason);
+            Assert.IsFalse(side.GuardFront);
+            // 곁 = W 에서 W 에게 가장 가까운 적(A) 쪽으로 2.7 → (0, 7.3).
+            AssertPoint(new Vector2(0f, 7.3f), setup.Judge.StayPoint(setup.Knight, StayMode.Guard, setup.WardId, setup.Simulation.Units, 1));
+
+            // ㉢ A 가 W 와 4.0(≤ 4.5) → 어느 상태든 곁 · 위협 A 를 친다.
+            Unit(setup.Simulation, setup.EnemyA).Position = new Vector2(0f, 6f);
+            foreach (bool previous in new[] { true, false })
+            {
+                setup.Knight.GuardFront = previous;
+                var threatened = setup.Judge.Decide(setup.Knight, setup.Simulation.Units, 1);
+                Assert.AreEqual(setup.EnemyA, threatened.TargetId);
+                Assert.AreEqual(IntentReason.Protect, threatened.Reason);
+                Assert.IsFalse(threatened.GuardFront);
+            }
+        }
+
+        [Test]
+        public void Protect_OnGuard_CountersEngagedEnemy()
+        {
+            // 곁을 지키는 중에 나와 맞붙은 적(B (2, 0))은 위협이 아니어도 친다(반격 — 이유 Counter · 곁 그대로).
+            var setup = ProtectSetup(new Vector2(0f, 4.5f));
+            Unit(setup.Simulation, setup.EnemyB).Position = new Vector2(2f, 0f);
+            setup.Knight.GuardFront = false;
+
+            var decision = setup.Judge.Decide(setup.Knight, setup.Simulation.Units, 1);
+            Assert.AreEqual(setup.EnemyB, decision.TargetId);
+            Assert.AreEqual(IntentReason.Counter, decision.Reason);
+            Assert.IsFalse(decision.GuardFront);
+        }
+
+        [Test]
+        public void Rearguard_StaysBehindFrontAlly()
+        {
+            // 나 (−6, 0) · 앞 아군 F (−2, 1) · 적 A (4, 0) — 나와 10 > 4.5 → F 보다 2.7 뒤 (−4.7, 1)로 간다.
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 0f), Knight(BattleDisposition.Rearguard));
+            int frontId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-2f, 1f), Dummy(100));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(4f, 0f), Dummy(100));
+            var judge = new DispositionJudge(Judgement);
+            var knight = Unit(simulation, knightId);
+
+            var decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Stay, decision.Action);
+            Assert.AreEqual(StayMode.Rear, decision.Stay);
+            Assert.AreEqual(IntentReason.Hold, decision.Reason);
+            AssertPoint(new Vector2(-4.7f, 1f), judge.StayPoint(knight, StayMode.Rear, BattleUnit.NoId, simulation.Units, 1));
+
+            // 적이 4.5 안에 오면 친다.
+            Unit(simulation, enemyId).Position = new Vector2(-2f, 0f);
+            decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(enemyId, decision.TargetId);
+
+            // 앞에 설 아군이 쓰러지면 구역을 풀고 먼 적도 친다.
+            Unit(simulation, enemyId).Position = new Vector2(4f, 0f);
+            Unit(simulation, frontId).IsDown = true;
+            decision = judge.Decide(knight, simulation.Units, 1);
+            Assert.AreEqual(JudgementAction.Engage, decision.Action);
+            Assert.AreEqual(enemyId, decision.TargetId);
+        }
+
+        [Test]
+        public void MirrorWithZoneDispositions_StaysSymmetric()
+        {
+            // 거울 판에 줄마다 라인 고수 · 보호 우선 · 후방 유지: 마주 선 둘은 같은 틱에 쓰러진다(구역 · 진형 판단이 등록 순서에 기대지 않는다).
+            var dispositions = new[] { BattleDisposition.HoldLine, BattleDisposition.Protect, BattleDisposition.Rearguard };
+            var rows = new[] { 3f, 0f, -3f };
+            var units = new List<BattleScenario.Unit>();
+            foreach (var team in new[] { BattleTeam.Ally, BattleTeam.Enemy })
+            {
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var stats = new BattleUnitStats(338, 14, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, disposition: dispositions[i]);
+                    units.Add(new BattleScenario.Unit(team, new Vector2(team == BattleTeam.Ally ? -8f : 8f, rows[i]), stats));
+                }
+            }
+
+            var scenario = new BattleScenario("MirrorZoneDispositions", Rules, units);
+            var first = BattleRegressionRunner.Run(scenario, 60 * 120, Judgement);
+            var second = BattleRegressionRunner.Run(scenario, 60 * 120, Judgement);
+
+            Assert.AreEqual(first.TraceHash, second.TraceHash, "같은 입력 → 같은 기록");
+            Assert.AreEqual(BattleOutcome.Draw, first.Outcome);
+            var downTicks = new Dictionary<int, int>();
+            foreach (var down in first.Downs)
+                downTicks[down.UnitId] = down.Tick;
+
+            for (int i = 0; i < rows.Length; i++)
+                Assert.AreEqual(downTicks[i], downTicks[i + rows.Length], $"줄 {i}: 마주 선 둘이 다른 틱에 쓰러졌다");
+        }
+
+        // ── 도움 ──
+
+        private sealed class ProtectFixture
+        {
+            public BattleSimulation Simulation;
+            public DispositionJudge Judge;
+            public BattleUnit Knight;
+            public int WardId;
+            public int EnemyA;
+            public int EnemyB;
+        }
+
+        // 보호 우선 판: 나 (0, 0) · 지킬 아군 W (0, 10) HP 50% · 적 A(자리를 받음) · 적 B (2.7, 0).
+        private static ProtectFixture ProtectSetup(Vector2 enemyA)
+        {
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Protect));
+            int wardId = simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 10f), Dummy(100));
+            Unit(simulation, wardId).Hp = 50;
+            int a = simulation.AddUnit(BattleTeam.Enemy, enemyA, Dummy(100));
+            int b = simulation.AddUnit(BattleTeam.Enemy, new Vector2(2.7f, 0f), Dummy(100));
+            return new ProtectFixture
+            {
+                Simulation = simulation,
+                Judge = new DispositionJudge(Judgement),
+                Knight = Unit(simulation, knightId),
+                WardId = wardId,
+                EnemyA = a,
+                EnemyB = b,
+            };
+        }
+
+        private static void AssertPoint(Vector2 expected, Vector2 actual)
+        {
+            Assert.AreEqual(expected.x, actual.x, 0.01f, "x");
+            Assert.AreEqual(expected.y, actual.y, 0.01f, "y");
         }
 
         // ── 도움 ──

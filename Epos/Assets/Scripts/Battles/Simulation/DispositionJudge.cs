@@ -3,15 +3,53 @@ using UnityEngine;
 
 namespace Battles.Simulation
 {
+    /// <summary>판단 하나의 결과에서 할 일의 갈래.</summary>
+    public enum JudgementAction
+    {
+        /// <summary>물러선다(표적 없음).</summary>
+        Retreat = 0,
+        /// <summary>표적을 친다(표적이 없으면 NoId — 적이 하나도 없음).</summary>
+        Engage = 1,
+        /// <summary>표적 없이 갈 곳(칸 · 곁 · 뒤)으로 간다.</summary>
+        Stay = 2,
+    }
+
+    /// <summary>판단 하나의 결과. 유닛을 바꾸지 않고 돌려주기만 한다(시뮬이 적용한다).</summary>
+    public readonly struct JudgementDecision
+    {
+        public JudgementAction Action { get; }
+        public int TargetId { get; }
+        public IntentReason Reason { get; }
+        public StayMode Stay { get; }
+        /// <summary>보호 우선의 지킬 아군(없으면 NoId — 다른 성향은 늘 NoId).</summary>
+        public int WardId { get; }
+        /// <summary>보호 우선의 «앞줄» 상태(곁이면 거짓). 다른 성향은 늘 참.</summary>
+        public bool GuardFront { get; }
+
+        public JudgementDecision(JudgementAction action, int targetId, IntentReason reason, StayMode stay, int wardId, bool guardFront)
+        {
+            Action = action;
+            TargetId = targetId;
+            Reason = reason;
+            Stay = stay;
+            WardId = wardId;
+            GuardFront = guardFront;
+        }
+    }
+
     /// <summary>
-    /// 판단 6단계의 1~3단계(인지 · 후보 · 점수) — 성향이 있는 유닛의 물러섬과 표적 고르기. BattleSimulation 이 판단 차례에만 부른다.
+    /// 판단 6단계의 1~3단계(인지 · 후보 · 점수) — 성향이 있는 유닛의 물러섬 · 구역 · 진형 · 표적 고르기. BattleSimulation 이 판단 차례에만 부른다.
     /// 지킬 것(ITargetSelector 와 같다): 틱 시작 때의 상태만 읽는다 · 유닛을 바꾸지 않는다 · 난수 · 시계를 쓰지 않는다 ·
     /// 같은 입력 → 같은 답 · 동점은 번호가 작은 쪽 · 판단 차례마다 힙을 쓰지 않는다(축 값 칸 두 개를 다시 쓴다 — 시뮬 하나에 하나).
-    /// «틱 시작 때»: 다른 유닛의 물러섬은 «지난 틱까지 시작돼 지난 틱에 아직 이어진 것»만 본다(같은 틱에 앞 번호가 시작한 것을 뒷 번호가 보지 않게).
-    /// 아직 없는 것(다음 조각 ⚑): 성향의 구역(라인 고수 · 보호 우선 · 후방 유지의 자리) · 진형 칸 · 이웃 돕기 · 임무 · 방침 · 스킬(4단계 아낌).
+    /// «틱 시작 때»: 다른 유닛의 물러섬은 «지난 틱까지 시작돼 지난 틱에 아직 이어진 것»만 본다. 다른 유닛의 의도(물러섬 밖의 것)는 읽지 않는다.
+    /// 진형 · 맞붙음에 드는 «팀원»은 성향과 상관없이 살아 있는 같은 편 전부다(유니티에는 원거리 유닛이 없어 모두 근접으로 센다 ⚑).
+    /// 아직 없는 것(⚑): 임무 · 방침 · 외침 · 원거리(사거리 더한 구역 · 거리 두기) · 스킬(4단계 아낌).
     /// </summary>
     public sealed class DispositionJudge
     {
+        // 두 점이 이보다 가까우면 방향을 잴 수 없다고 본다.
+        private const float MinDirectionLength = 0.000001f;
+
         private readonly JudgementRules _rules = null;
         // 판단 하나 동안 쓰는 축 값 칸(지금 후보 · 가장 가까운 후보).
         private readonly float[] _axes = new float[JudgementRules.AxisCount];
@@ -22,6 +60,136 @@ namespace Battles.Simulation
         public DispositionJudge(JudgementRules rules)
         {
             _rules = rules ?? throw new System.ArgumentNullException(nameof(rules));
+        }
+
+        // 후보의 폭(판단 명세 2단계) — 힙을 쓰지 않게 갈래 · 가운데 · 반경으로 적는다.
+        private enum CandidateKind
+        {
+            /// <summary>겨눌 수 있는 적 전부.</summary>
+            All = 0,
+            /// <summary>가운데 둘레 반경 안의 적 + (IncludeEngaged 면) 나와 맞붙은 적.</summary>
+            Zone = 1,
+            /// <summary>적 하나만(이웃 돕기).</summary>
+            Single = 2,
+        }
+
+        private readonly struct Candidates
+        {
+            public readonly CandidateKind Kind;
+            public readonly Vector2 Center;
+            public readonly float Radius;
+            public readonly bool IncludeEngaged;
+            public readonly int SingleId;
+
+            public Candidates(CandidateKind kind, Vector2 center, float radius, bool includeEngaged, int singleId)
+            {
+                Kind = kind;
+                Center = center;
+                Radius = radius;
+                IncludeEngaged = includeEngaged;
+                SingleId = singleId;
+            }
+
+            public static Candidates All => new Candidates(CandidateKind.All, Vector2.zero, 0f, false, BattleUnit.NoId);
+        }
+
+        /// <summary>
+        /// 한 유닛의 판단(판단 명세 2 · 3단계): ① 물러섬 → ② 성향의 구역(라인 고수 · 후방 유지 · 보호 우선의 곁) · 이웃 돕기 → ③ 점수 · 여유 → 의도.
+        /// 유닛을 바꾸지 않는다 — 보호 우선의 곁 / 앞줄 새 상태도 결과에 담아 돌려준다.
+        /// </summary>
+        public JudgementDecision Decide(BattleUnit self, IReadOnlyList<BattleUnit> units, int now)
+        {
+            if (ShouldRetreat(self, units, now))
+                return new JudgementDecision(JudgementAction.Retreat, BattleUnit.NoId, IntentReason.Retreat, StayMode.None, BattleUnit.NoId, true);
+
+            if (!HasEnemy(self, units))
+                return new JudgementDecision(JudgementAction.Engage, BattleUnit.NoId, IntentReason.Nearest, StayMode.None, BattleUnit.NoId, true);
+
+            var zones = _rules.Zones;
+            var candidates = Candidates.All;
+            bool hasForcedReason = false;
+            var forcedReason = IntentReason.Nearest;
+            bool countsAsZone = false;
+            int wardId = BattleUnit.NoId;
+            bool guardFront = true;
+
+            switch (self.Disposition)
+            {
+                case BattleDisposition.HoldLine:
+                {
+                    // 진형 안의 내 칸 둘레 + 나와 맞붙은 적. 비었으면 이웃 돕기 · 없으면 칸으로 간다(쫓지 않는다).
+                    var slot = SlotOf(self, units);
+                    candidates = new Candidates(CandidateKind.Zone, slot, zones.HoldRadius, true, BattleUnit.NoId);
+                    countsAsZone = true;
+                    if (CountCandidates(self, units, candidates) == 0)
+                    {
+                        int helpId = HelpTargetOf(self, units, slot);
+                        if (helpId == BattleUnit.NoId)
+                            return Stay(StayMode.Hold, IntentReason.Hold, wardId, guardFront);
+
+                        candidates = new Candidates(CandidateKind.Single, Vector2.zero, 0f, false, helpId);
+                        hasForcedReason = true;
+                        forcedReason = IntentReason.Help;
+                    }
+
+                    break;
+                }
+
+                case BattleDisposition.Rearguard:
+                {
+                    // 자기 둘레 + 나와 맞붙은 적. 비었으면 가장 앞 아군 뒤에 선다(앞에 설 아군이 없으면 구역을 푼다).
+                    candidates = new Candidates(CandidateKind.Zone, self.Position, zones.RearEngageRadius, true, BattleUnit.NoId);
+                    countsAsZone = true;
+                    if (CountCandidates(self, units, candidates) == 0)
+                    {
+                        if (FrontAllyOf(self, units, now) != null)
+                            return Stay(StayMode.Rear, IntentReason.Hold, wardId, guardFront);
+
+                        candidates = Candidates.All;
+                        countsAsZone = false;
+                    }
+
+                    break;
+                }
+
+                case BattleDisposition.Protect:
+                {
+                    // 곁 / 앞줄(판단 명세 2-11): 앞줄 → 곁 = 위협(지킬 아군 둘레 위협 반경 안의 적)이 생김 · 곁 → 앞줄 = 위협 반경 + 떨림 막이 안에 적이 없음.
+                    var ward = WeakAllyOf(self, units);
+                    if (ward == null)
+                        break;   // 지킬 아군이 없으면(혼자 남음) 앞줄.
+
+                    wardId = ward.Id;
+                    bool hasThreat = CountCandidates(self, units,
+                        new Candidates(CandidateKind.Zone, ward.Position, zones.GuardThreatRadius, false, BattleUnit.NoId)) > 0;
+                    bool hasNear = CountCandidates(self, units,
+                        new Candidates(CandidateKind.Zone, ward.Position, zones.GuardThreatRadius + zones.GuardHysteresis, false, BattleUnit.NoId)) > 0;
+                    guardFront = self.GuardFront ? !hasThreat : !hasNear;
+
+                    if (guardFront)
+                        break;   // 앞줄: 성향 구역 없이 교전(축 가중은 보호 우선 그대로).
+
+                    // 곁: 위협 후보(+ 나와 맞붙은 적 — 반격 2-4)에서 고른다. 없으면 곁으로 간다.
+                    candidates = new Candidates(CandidateKind.Zone, ward.Position, zones.GuardThreatRadius, true, BattleUnit.NoId);
+                    countsAsZone = true;
+                    if (CountCandidates(self, units, candidates) == 0)
+                        return Stay(StayMode.Guard, IntentReason.Guard, wardId, guardFront);
+
+                    hasForcedReason = true;
+                    forcedReason = IntentReason.Protect;
+                    break;
+                }
+            }
+
+            int targetId = SelectTarget(self, units, now, candidates, out var reason);
+            if (hasForcedReason)
+                reason = forcedReason;
+
+            // 구역 밖인데 맞붙어서 고른 표적 = 반격.
+            if (countsAsZone && targetId != BattleUnit.NoId && !IsInZone(units[targetId], candidates))
+                reason = IntentReason.Counter;
+
+            return new JudgementDecision(JudgementAction.Engage, targetId, reason, StayMode.None, wardId, guardFront);
         }
 
         /// <summary>
@@ -58,7 +226,7 @@ namespace Battles.Simulation
         /// </summary>
         public Vector2 RetreatPoint(BattleUnit self, IReadOnlyList<BattleUnit> units, int now)
         {
-            float direction = self.Team == BattleTeam.Ally ? 1f : -1f;
+            float direction = TeamDirection(self);
             var retreat = _rules.Retreat;
             float x = self.Position.x - direction * retreat.Distance;
             float y = self.Position.y;
@@ -87,13 +255,102 @@ namespace Battles.Simulation
         }
 
         /// <summary>
-        /// 표적 고르기(판단 명세 3단계): 후보 = 겨눌 수 있는 적 전부 · 점수 최대(동점 = 번호가 작은 쪽) ·
-        /// 지금 표적이 아직 후보면 «새 1순위 > 지금 표적 + 여유»일 때만 바꾼다.
-        /// 이유 = 가장 가까운 후보면 Nearest, 아니면 그 후보보다 가중값이 가장 크게 앞선 축(거리 · 유지 제외)의 이유.
-        /// 표적이 그대로면 지난번 이유를 잇는다(같은 상대를 계속 치는데 이유가 깜박이지 않게 · 지난 이유가 물러섬이면 새로 낸다).
+        /// 갈 곳(판단 명세 2-7): 칸(라인 고수) · 곁(보호 우선 — wardId 의 아군과 그에게 가장 가까운 적 사이) · 뒤(후방 유지 — 가장 앞 아군의 뒤).
+        /// 틱마다 다시 잰다(진형 · 아군 · 적이 움직이면 따라 옮긴다). 갈 곳이 없으면 지금 자리.
         /// </summary>
-        /// <returns>표적 번호. 없으면 BattleUnit.NoId(이유 Nearest).</returns>
-        public int SelectTarget(BattleUnit self, IReadOnlyList<BattleUnit> units, int now, out IntentReason reason)
+        public Vector2 StayPoint(BattleUnit self, StayMode stay, int wardId, IReadOnlyList<BattleUnit> units, int now)
+        {
+            switch (stay)
+            {
+                case StayMode.Hold:
+                    return SlotOf(self, units);
+
+                case StayMode.Rear:
+                {
+                    var front = FrontAllyOf(self, units, now);
+                    if (front == null)
+                        return self.AnchorPosition;
+
+                    return new Vector2(front.Position.x - TeamDirection(self) * _rules.Zones.RearDistance, front.Position.y);
+                }
+
+                case StayMode.Guard:
+                    return (uint)wardId < (uint)units.Count && !units[wardId].IsDown
+                        ? GuardPoint(self, units[wardId], units)
+                        : self.Position;
+
+                default:
+                    return self.Position;
+            }
+        }
+
+        /// <summary>
+        /// 진형 안의 내 칸(판단 명세 2-10 ② ③) = 처음 자리 + 팀의 진형 이동량(살아 있는 팀원이 처음 자리에서 옮겨 간 평균 · 자기 포함) ·
+        /// 팀이 아무와도 맞붙지 않았으면 적 가운데 쪽으로 AdvanceStep 더(판단마다 내밀어 걸음 빠르기로 계속 나아간다).
+        /// </summary>
+        public Vector2 SlotOf(BattleUnit self, IReadOnlyList<BattleUnit> units)
+        {
+            int count = 0;
+            Vector2 shift = Vector2.zero;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var ally = units[i];
+                if (ally.Team != self.Team || ally.IsDown)
+                    continue;
+
+                count++;
+                shift += ally.Position - ally.AnchorPosition;
+            }
+
+            var slot = self.AnchorPosition + (count > 0 ? shift / count : Vector2.zero);
+            if (IsTeamInContact(self.Team, units))
+                return slot;
+
+            int enemyCount = 0;
+            Vector2 enemySum = Vector2.zero;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var enemy = units[i];
+                if (enemy.Team == self.Team || enemy.IsDown)
+                    continue;
+
+                enemyCount++;
+                enemySum += enemy.Position;
+            }
+
+            if (enemyCount == 0)
+                return slot;
+
+            var toCenter = enemySum / enemyCount - slot;
+            float length = toCenter.magnitude;
+            return length > MinDirectionLength ? slot + toCenter * (_rules.Zones.AdvanceStep / length) : slot;
+        }
+
+        /// <summary>self 가 target 을 겨눌 때의 점수(0~100) — 화면 · 시험이 같은 계산을 쓴다. 겨눌 수 있는지 · 구역은 보지 않는다.</summary>
+        public float Score(BattleUnit self, BattleUnit target, IReadOnlyList<BattleUnit> units, int now)
+        {
+            if (!FindContext(self, units, out var context))
+                context = new Context(target.Position.x, target.Position.x, target.MaxHp, null);
+
+            FillAxes(self, target, units, context, now, _axes);
+            return _rules.Score(self.Disposition, _axes);
+        }
+
+        // 맞붙음(판단 명세 1-4 · 2-6 · 반격): 거리 ≤ 두 사거리 가운데 긴 것 + 여유. 유니티 사거리는 두 위치 사이 거리라 몸 반경을 더하지 않는다.
+        internal bool IsEngaged(BattleUnit a, BattleUnit b, float distance)
+        {
+            return distance <= Mathf.Max(a.AttackRange, b.AttackRange) + _rules.EngagedSlack;
+        }
+
+        private bool IsEngaged(BattleUnit a, BattleUnit b)
+        {
+            return IsEngaged(a, b, (a.Position - b.Position).magnitude);
+        }
+
+        // 표적 고르기(판단 명세 3단계): 후보 가운데 점수 최대(동점 = 번호가 작은 쪽) · 지금 표적이 아직 후보면 «새 1순위 > 지금 표적 + 여유»일 때만 바꾼다.
+        // 이유 = 후보 가운데 가장 가까운 것이면 Nearest, 아니면 그보다 가중값이 가장 크게 앞선 축(거리 · 유지 제외)의 이유.
+        // 표적이 그대로면 지난번 축 이유를 잇는다(같은 상대를 계속 치는데 이유가 깜박이지 않게).
+        private int SelectTarget(BattleUnit self, IReadOnlyList<BattleUnit> units, int now, in Candidates candidates, out IntentReason reason)
         {
             reason = IntentReason.Nearest;
             if (!FindContext(self, units, out var context))
@@ -104,12 +361,21 @@ namespace Battles.Simulation
             float bestScore = float.NegativeInfinity;
             bool hasCurrent = false;
             float currentScore = 0f;
+            BattleUnit nearest = null;
+            float nearestSqr = float.PositiveInfinity;
 
             for (int i = 0; i < units.Count; i++)
             {
                 var candidate = units[i];
-                if (!self.CanTarget(candidate))
+                if (!IsCandidate(self, candidate, candidates))
                     continue;
+
+                float sqr = (candidate.Position - self.Position).sqrMagnitude;
+                if (sqr < nearestSqr)
+                {
+                    nearestSqr = sqr;
+                    nearest = candidate;
+                }
 
                 FillAxes(self, candidate, units, context, now, _axes);
                 float score = _rules.Score(disposition, _axes);
@@ -128,44 +394,221 @@ namespace Battles.Simulation
                 }
             }
 
+            if (bestId == BattleUnit.NoId)
+                return BattleUnit.NoId;
+
             int pickedId = hasCurrent && bestId != self.TargetId && !(bestScore > currentScore + _rules.SwitchMargin)
                 ? self.TargetId
                 : bestId;
 
-            if (pickedId == self.TargetId && self.IntentReason != IntentReason.Retreat)
+            if (pickedId == self.TargetId && IsAxisReason(self.IntentReason))
             {
                 reason = self.IntentReason;
                 return pickedId;
             }
 
-            reason = ReasonOf(self, units[pickedId], units, context, now);
+            reason = ReasonOf(self, units[pickedId], nearest, units, context, now);
             return pickedId;
         }
 
-        /// <summary>self 가 target 을 겨눌 때의 점수(0~100) — 화면 · 시험이 같은 계산을 쓴다. 겨눌 수 있는지는 보지 않는다.</summary>
-        public float Score(BattleUnit self, BattleUnit target, IReadOnlyList<BattleUnit> units, int now)
+        private static bool IsAxisReason(IntentReason reason)
         {
-            if (!FindContext(self, units, out var context))
-                context = new Context(target.Position.x, target.Position.x, target.MaxHp, null, target);
-
-            FillAxes(self, target, units, context, now, _axes);
-            return _rules.Score(self.Disposition, _axes);
+            return reason >= IntentReason.Nearest && reason <= IntentReason.Ranged;
         }
 
-        // 맞붙음(판단 명세 2-6 · 반격): 거리 ≤ 두 사거리 가운데 긴 것 + 여유. 유니티 사거리는 두 위치 사이 거리라 몸 반경을 더하지 않는다.
-        internal bool IsEngaged(BattleUnit a, BattleUnit b, float distance)
+        private bool IsCandidate(BattleUnit self, BattleUnit enemy, in Candidates candidates)
         {
-            return distance <= Mathf.Max(a.AttackRange, b.AttackRange) + _rules.EngagedSlack;
+            if (!self.CanTarget(enemy))
+                return false;
+
+            switch (candidates.Kind)
+            {
+                case CandidateKind.Single:
+                    return enemy.Id == candidates.SingleId;
+                case CandidateKind.Zone:
+                    return IsInZone(enemy, candidates) || (candidates.IncludeEngaged && IsEngaged(self, enemy));
+                default:
+                    return true;
+            }
         }
 
-        // 가장 가까운 후보가 아니면, 가장 가까운 후보보다 가중값이 가장 크게 앞선 축(거리 · 유지 제외)의 이유.
-        private IntentReason ReasonOf(BattleUnit self, BattleUnit picked, IReadOnlyList<BattleUnit> units, in Context context, int now)
+        private static bool IsInZone(BattleUnit enemy, in Candidates candidates)
         {
-            if (picked == context.Nearest)
+            return candidates.Kind != CandidateKind.Zone || (enemy.Position - candidates.Center).magnitude <= candidates.Radius;
+        }
+
+        private int CountCandidates(BattleUnit self, IReadOnlyList<BattleUnit> units, in Candidates candidates)
+        {
+            int count = 0;
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (IsCandidate(self, units[i], candidates))
+                    count++;
+            }
+
+            return count;
+        }
+
+        private static bool HasEnemy(BattleUnit self, IReadOnlyList<BattleUnit> units)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (self.CanTarget(units[i]))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private JudgementDecision Stay(StayMode stay, IntentReason reason, int wardId, bool guardFront)
+        {
+            return new JudgementDecision(JudgementAction.Stay, BattleUnit.NoId, reason, stay, wardId, guardFront);
+        }
+
+        // 팀이 맞붙었나(판단 명세 2-10 ③): 살아 있는 팀원 누구든 살아 있는 적과 맞붙음.
+        private bool IsTeamInContact(BattleTeam team, IReadOnlyList<BattleUnit> units)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                var ally = units[i];
+                if (ally.Team != team || ally.IsDown)
+                    continue;
+
+                for (int j = 0; j < units.Count; j++)
+                {
+                    var enemy = units[j];
+                    if (enemy.Team != team && !enemy.IsDown && IsEngaged(ally, enemy))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        // 이웃 돕기(판단 명세 2-10 ④): 팀이 맞붙었을 때 칸 둘레 HelpRadius 안에서 «나 아닌 우리 편»과 맞붙은 적 가운데 칸에 가장 가까운 하나(동점 = 번호가 작은 쪽).
+        private int HelpTargetOf(BattleUnit self, IReadOnlyList<BattleUnit> units, Vector2 slot)
+        {
+            if (!IsTeamInContact(self.Team, units))
+                return BattleUnit.NoId;
+
+            int bestId = BattleUnit.NoId;
+            float bestDistance = float.PositiveInfinity;
+            float radius = _rules.Zones.HelpRadius;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var enemy = units[i];
+                if (!self.CanTarget(enemy))
+                    continue;
+
+                float distance = (enemy.Position - slot).magnitude;
+                if (distance > radius || distance >= bestDistance || !IsEngagedWithTeammate(self, enemy, units))
+                    continue;
+
+                bestDistance = distance;
+                bestId = enemy.Id;
+            }
+
+            return bestId;
+        }
+
+        private bool IsEngagedWithTeammate(BattleUnit self, BattleUnit enemy, IReadOnlyList<BattleUnit> units)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                var ally = units[i];
+                if (ally != self && ally.Team == self.Team && !ally.IsDown && IsEngaged(ally, enemy))
+                    return true;
+            }
+
+            return false;
+        }
+
+        // 가장 앞 아군(후방 유지가 뒤에 설 기준): 적 쪽으로 가장 나간 살아 있는 아군.
+        // 후방 유지 아군 · 틱 시작 때 물러서던 아군은 뺀다(둘이 서로의 뒤로 물러나는 고리가 없게 — 의도가 아니라 성향으로 가려 등록 순서에 기대지 않는다 ⚑).
+        private static BattleUnit FrontAllyOf(BattleUnit self, IReadOnlyList<BattleUnit> units, int now)
+        {
+            float direction = TeamDirection(self);
+            BattleUnit best = null;
+            float bestAdvance = float.NegativeInfinity;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var ally = units[i];
+                if (ally == self || ally.Team != self.Team || ally.IsDown || ally.Disposition == BattleDisposition.Rearguard ||
+                    ally.WasRetreatingAtTickStart(now))
+                    continue;
+
+                float advance = ally.Position.x * direction;
+                if (advance > bestAdvance)
+                {
+                    bestAdvance = advance;
+                    best = ally;
+                }
+            }
+
+            return best;
+        }
+
+        // 곁(보호 우선): 지킬 아군에서 «그 아군에게 가장 가까운 적» 쪽으로 GuardDistance. 적이 없거나 겹쳐 있으면 아군 자리.
+        private Vector2 GuardPoint(BattleUnit self, BattleUnit ward, IReadOnlyList<BattleUnit> units)
+        {
+            BattleUnit nearest = null;
+            float nearestDistance = float.PositiveInfinity;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var enemy = units[i];
+                if (!self.CanTarget(enemy))
+                    continue;
+
+                float distance = (enemy.Position - ward.Position).magnitude;
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearest = enemy;
+                }
+            }
+
+            if (nearest == null || nearestDistance < MinDirectionLength)
+                return ward.Position;
+
+            return ward.Position + (nearest.Position - ward.Position) * (_rules.Zones.GuardDistance / nearestDistance);
+        }
+
+        // 약한 아군 = HP 비가 가장 낮은 살아 있는 아군(자기 제외 · 동점 = 번호가 작은 쪽). 원거리 배수는 원거리 유닛이 생기면 ⚑.
+        private static BattleUnit WeakAllyOf(BattleUnit self, IReadOnlyList<BattleUnit> units)
+        {
+            BattleUnit weakAlly = null;
+            float weakRatio = float.PositiveInfinity;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var other = units[i];
+                if (other == self || other.Team != self.Team || other.IsDown)
+                    continue;
+
+                float ratio = (float)other.Hp / other.MaxHp;
+                if (ratio < weakRatio)
+                {
+                    weakRatio = ratio;
+                    weakAlly = other;
+                }
+            }
+
+            return weakAlly;
+        }
+
+        // 자기 진영에서 상대 진영 쪽(아군 = 왼쪽에서 오른쪽 +1 · 적 = −1).
+        private static float TeamDirection(BattleUnit unit)
+        {
+            return unit.Team == BattleTeam.Ally ? 1f : -1f;
+        }
+
+        // 후보 가운데 가장 가까운 것이 아니면, 그보다 가중값이 가장 크게 앞선 축(거리 · 유지 제외)의 이유.
+        private IntentReason ReasonOf(BattleUnit self, BattleUnit picked, BattleUnit nearest, IReadOnlyList<BattleUnit> units, in Context context, int now)
+        {
+            if (picked == nearest || nearest == null)
                 return IntentReason.Nearest;
 
             FillAxes(self, picked, units, context, now, _axes);
-            FillAxes(self, context.Nearest, units, context, now, _nearestAxes);
+            FillAxes(self, nearest, units, context, now, _nearestAxes);
 
             var disposition = self.Disposition;
             var bestAxis = JudgementAxis.Dist;
@@ -202,22 +645,20 @@ namespace Battles.Simulation
             }
         }
 
-        // 판단 하나의 공통 값(1단계 인지): 적 무리의 x 범위 · 가장 큰 최대 HP · 약한 아군 · 가장 가까운 적.
+        // 판단 하나의 공통 값(1단계 인지): 적 무리의 x 범위 · 가장 큰 최대 HP · 약한 아군 — 후보의 폭과 상관없이 살아 있는 적 전부로 잰다.
         private readonly struct Context
         {
             public readonly float MinX;
             public readonly float MaxX;
             public readonly int MaxStrength;
             public readonly BattleUnit WeakAlly;
-            public readonly BattleUnit Nearest;
 
-            public Context(float minX, float maxX, int maxStrength, BattleUnit weakAlly, BattleUnit nearest)
+            public Context(float minX, float maxX, int maxStrength, BattleUnit weakAlly)
             {
                 MinX = minX;
                 MaxX = maxX;
                 MaxStrength = maxStrength;
                 WeakAlly = weakAlly;
-                Nearest = nearest;
             }
         }
 
@@ -226,41 +667,22 @@ namespace Battles.Simulation
             float minX = float.PositiveInfinity;
             float maxX = float.NegativeInfinity;
             int maxStrength = 0;
-            BattleUnit nearest = null;
-            float nearestSqr = float.PositiveInfinity;
-            BattleUnit weakAlly = null;
-            float weakRatio = float.PositiveInfinity;
+            bool hasEnemy = false;
 
             for (int i = 0; i < units.Count; i++)
             {
                 var other = units[i];
-                if (self.CanTarget(other))
-                {
-                    minX = Mathf.Min(minX, other.Position.x);
-                    maxX = Mathf.Max(maxX, other.Position.x);
-                    maxStrength = Mathf.Max(maxStrength, other.MaxHp);
+                if (!self.CanTarget(other))
+                    continue;
 
-                    float sqr = (other.Position - self.Position).sqrMagnitude;
-                    if (sqr < nearestSqr)
-                    {
-                        nearestSqr = sqr;
-                        nearest = other;
-                    }
-                }
-                else if (other != self && other.Team == self.Team && !other.IsDown)
-                {
-                    // 약한 아군 = HP 비가 가장 낮은 살아 있는 아군(자기 제외 · 동점 = 번호가 작은 쪽). 원거리 배수는 원거리 유닛이 생기면 ⚑.
-                    float ratio = (float)other.Hp / other.MaxHp;
-                    if (ratio < weakRatio)
-                    {
-                        weakRatio = ratio;
-                        weakAlly = other;
-                    }
-                }
+                hasEnemy = true;
+                minX = Mathf.Min(minX, other.Position.x);
+                maxX = Mathf.Max(maxX, other.Position.x);
+                maxStrength = Mathf.Max(maxStrength, other.MaxHp);
             }
 
-            context = new Context(minX, maxX, maxStrength, weakAlly, nearest);
-            return nearest != null;
+            context = new Context(minX, maxX, maxStrength, WeakAllyOf(self, units));
+            return hasEnemy;
         }
 
         private void FillAxes(BattleUnit self, BattleUnit target, IReadOnlyList<BattleUnit> units, in Context context, int now, float[] axes)

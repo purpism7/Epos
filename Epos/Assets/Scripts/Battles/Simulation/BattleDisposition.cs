@@ -10,9 +10,9 @@ namespace Battles.Simulation
         None = 0,
         /// <summary>결투 선호 — 센 적과 붙고 표적을 오래 잡는다.</summary>
         Duel = 1,
-        /// <summary>보호 우선 — 약한 아군을 노리는 적을 친다(구역 · 곁 지킴은 다음 조각 ⚑).</summary>
+        /// <summary>보호 우선 — 약한 아군을 노리는 적을 친다 · 위협이 없으면 앞줄에서 싸우고 생기면 곁으로 돌아온다(판단 명세 2-11).</summary>
         Protect = 2,
-        /// <summary>후방 유지 — 원거리 적을 친다(뒤에 서기는 다음 조각 ⚑).</summary>
+        /// <summary>후방 유지 — 원거리 적을 친다 · 둘레에 적이 없으면 가장 앞 아군 뒤에 선다.</summary>
         Rearguard = 3,
         /// <summary>전방 돌파 — 적 뒷줄로 파고든다.</summary>
         Breakthrough = 4,
@@ -26,7 +26,7 @@ namespace Battles.Simulation
         NoRetreat = 8,
         /// <summary>추격 집착 — 다치고 물러서는 적을 쫓는다.</summary>
         Pursuit = 9,
-        /// <summary>라인 고수 — 가까운 적을 더 본다(자리 구역 · 진형은 다음 조각 ⚑).</summary>
+        /// <summary>라인 고수 — 진형 안의 내 칸 둘레만 지킨다(판단 명세 2-10) · 칸 밖의 적은 쫓지 않는다.</summary>
         HoldLine = 10,
     }
 
@@ -70,5 +70,25 @@ namespace Battles.Simulation
         Ranged = 7,
         /// <summary>물러섬(표적 없음).</summary>
         Retreat = 8,
+        /// <summary>구역 밖인데 나와 맞붙어서 고른 표적(반격).</summary>
+        Counter = 9,
+        /// <summary>이웃 돕기 — 우리 편과 맞붙은 적(판단 명세 2-10 ④).</summary>
+        Help = 10,
+        /// <summary>자리 지킴(표적 없음) — 라인 고수는 칸으로 · 후방 유지는 앞 아군 뒤로 간다.</summary>
+        Hold = 11,
+        /// <summary>곁 지킴(표적 없음) — 보호 우선이 지킬 아군 곁으로 간다.</summary>
+        Guard = 12,
+    }
+
+    /// <summary>표적 없이 갈 곳으로 가는 의도(판단 명세 2-7 «stay» — 서 있음이 아니라 갈 곳으로 감).</summary>
+    public enum StayMode
+    {
+        None = 0,
+        /// <summary>라인 고수: 진형 안의 내 칸으로.</summary>
+        Hold = 1,
+        /// <summary>보호 우선(곁): 지킬 아군과 그에게 가장 가까운 적 사이로.</summary>
+        Guard = 2,
+        /// <summary>후방 유지: 가장 앞 아군의 뒤로.</summary>
+        Rear = 3,
     }
 }
