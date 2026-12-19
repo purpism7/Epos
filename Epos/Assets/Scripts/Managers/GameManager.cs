@@ -33,8 +33,12 @@ namespace Managers
         [Tooltip("까닭 말풍선 ⚑(판단이 읽히게 한 장 · 시험 A): 우리 기사의 판단이 바뀔 때 그 까닭을 성향의 말투로 짧게 띄운다. 끄면 띄우지 않는다. 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private bool showReasonSpeech = true;
 
-        [Tooltip("싸움을 담는 카메라 ⚑: 기사끼리 맞붙는 판(양 편 모두 기사)이면 서 있는 유닛 모두를 한 화면에 담고 그 안에서 가까이 다가간다(기사 키 = 화면 세로의 20%까지). 끄거나 몬스터 판이면 조종하는 기사를 따라가는 옛 카메라. 플레이를 시작할 때 한 번 읽는다.")]
+        [Tooltip("싸움을 담는 카메라 ⚑: 기사끼리 맞붙는 판(양 편 모두 기사)이면 서 있는 유닛 모두를 한 화면에 담고 그 안에서 가까이 다가간다(얼마나 가까이는 아래 칸). 끄거나 몬스터 판이면 조종하는 기사를 따라가는 옛 카메라. 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private bool frameKnightBattle = true;
+
+        [Tooltip("싸움을 담는 카메라가 가장 가까이 갔을 때 기사 키 ÷ 화면 세로 ⚑. 작을수록 멀리서 본다. 플레이 중에 바꾸면 바로 따라간다.")]
+        [Range(0.08f, 0.3f)]
+        [SerializeField] private float knightScreenShare = BattleCameraFraming.DefaultMaxUnitScreenShare;
 
         private GameState _gameState = null;
 
@@ -116,7 +120,10 @@ namespace Managers
         {
             // 기사끼리 맞붙는 판이면 싸움 전체를 담는 카메라, 아니면 조종하는 기사를 따라가는 카메라.
             if (_battleCamera != null && _battleCamera.IsFramingBattle)
+            {
+                _battleCamera.MaxUnitScreenShare = knightScreenShare;
                 _battleCamera.ChainLateUpdate();
+            }
             else
                 _cameraManager?.ChainLateUpdate();
         }

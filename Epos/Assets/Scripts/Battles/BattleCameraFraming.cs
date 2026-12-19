@@ -19,7 +19,9 @@ namespace Battles
     public sealed class BattleCameraFraming : Entity
     {
         // ── ⚑ 임시값 ──
-        private const float MaxUnitScreenShare = 0.2f;   // 기사 키 ÷ 화면 세로의 상한(통의 선례: 싸움을 따라가는 카메라로 10~11% → 14~16% — 그보다 조금 크게)
+        public const float DefaultMaxUnitScreenShare = 0.15f;   // 기사 키 ÷ 화면 세로의 상한(통의 선례: 싸움을 따라가는 카메라로 10~11% → 14~16%) — 20%는 너무 가깝다(12-19 플레이 판정)
+        private const float MinUnitScreenShare = 0.05f;
+        private const float MaxUnitScreenShareLimit = 0.5f;
         private const float SideUiShare = 0.11f;         // 양옆 초상화 띠가 덮는 화면 가로의 몫(한쪽)
         private const float MarginX = 0.8f;              // 그림 상자 둘레 여유(유니티 단위)
         private const float MarginY = 0.6f;
@@ -38,6 +40,16 @@ namespace Battles
         private bool _hasFramed = false;
         private Vector2 _moveVelocity = Vector2.zero;
         private float _sizeVelocity = 0f;
+        private float _maxUnitScreenShare = DefaultMaxUnitScreenShare;
+
+        /// <summary>가장 가까이 다가갔을 때 기사 키 ÷ 화면 세로. 플레이 중에 바꿔도 부드럽게 따라간다(잘못된 값은 기본값 · 범위 안으로).</summary>
+        public float MaxUnitScreenShare
+        {
+            get => _maxUnitScreenShare;
+            set => _maxUnitScreenShare = float.IsNaN(value) || float.IsInfinity(value)
+                ? DefaultMaxUnitScreenShare
+                : Mathf.Clamp(value, MinUnitScreenShare, MaxUnitScreenShareLimit);
+        }
 
         /// <summary>이 판을 이 카메라가 맡는가(기사끼리 맞붙는 판 · 켜 둠). Initialize 때 한 번 정한다.</summary>
         public bool IsFramingBattle { get; private set; } = false;
@@ -73,7 +85,7 @@ namespace Battles
             float usableWidthShare = Mathf.Max(0.2f, 1f - SideUiShare * 2f);
             float sizeForHeight = (max.y - min.y) * 0.5f;
             float sizeForWidth = (max.x - min.x) * 0.5f / (aspect * usableWidthShare);
-            float minSize = Mathf.Min(_maxSize, _unitHeight / (2f * MaxUnitScreenShare));
+            float minSize = Mathf.Min(_maxSize, _unitHeight / (2f * _maxUnitScreenShare));
             float targetSize = Mathf.Clamp(Mathf.Max(sizeForHeight, sizeForWidth), minSize, _maxSize);
             Vector2 targetCenter = (min + max) * 0.5f;
 
