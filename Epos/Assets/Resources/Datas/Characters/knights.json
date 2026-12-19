@@ -19,7 +19,8 @@
     {
       "id": "노르테",
       "name": "노르테",
-      "kind": "archer"
+      "kind": "archer",
+      "guardArt": 8
     },
     {
       "id": "노아",
@@ -39,7 +40,8 @@
     {
       "id": "라디아애버하트",
       "name": "라디아 애버하트",
-      "kind": "fighter"
+      "kind": "fighter",
+      "guardArt": 15
     },
     {
       "id": "라이히스레이야미르코",
@@ -309,7 +311,8 @@
     {
       "id": "포치",
       "name": "포치",
-      "kind": "lancer"
+      "kind": "lancer",
+      "guardArt": 10
     },
     {
       "id": "하모니",
