@@ -27,6 +27,7 @@ namespace Battles
         private const float SideShift = 0.45f;      // 풍선의 진영 쪽 끝이 기사 가운데에서 이만큼 진영 쪽으로 비켜 선다(아군 = 왼쪽)
         private const float PopSec = 0.15f;
         private const float FadeSec = 0.3f;
+        private const float StackGap = 0.15f;       // 두 풍선이 겹치면 나중 풍선을 먼저 풍선 위로 이만큼 띄워 올린다 ⚑
         private const string SortingLayerName = "Character";
         private const int SortingOrder = 32020;     // 피해 숫자(32010)보다 위
 
@@ -64,6 +65,8 @@ namespace Battles
             public Vector2 BodySize;
             public float Age;
             public float Life;
+            public int ShowOrder;      // 띄운 차례(작을수록 먼저) — 겹치면 나중 것이 비켜 선다
+            public Vector2 Center;     // 마지막으로 놓은 자리(풍선 가운데)
         }
 
         private readonly List<Bubble> _bubbles = new List<Bubble>(PoolSize);
@@ -74,6 +77,7 @@ namespace Battles
         private TMP_FontAsset _font = null;
         private GameObject _root = null;
         private int _lastTick = -1;
+        private int _showCounter = 0;
 
         private Sprite _roundBody;
         private Sprite _spikyBody;
@@ -206,6 +210,7 @@ namespace Battles
             var style = StyleOf(command.Form);
             bubble.UnitId = command.UnitId;
             bubble.Form = command.Form;
+            bubble.ShowOrder = ++_showCounter;
             bubble.Age = 0f;
             bubble.Life = Mathf.Max(0.1f, (command.EndTick - _lastTick) / (float)_ticksPerSecond);
 
@@ -256,7 +261,8 @@ namespace Battles
 
             Vector2 size = bubble.BodySize;
             float centerX = feet.x + side * (SideShift + size.x * 0.5f);
-            float centerY = headY + HeadGap + size.y * 0.5f;
+            float centerY = LiftAboveEarlierBubbles(bubble, centerX, headY + HeadGap + size.y * 0.5f);
+            bubble.Center = new Vector2(centerX, centerY);
             bubble.Root.transform.position = new Vector3(centerX, centerY, 0f);
 
             // 꼬리 · 동그라미: 풍선의 기사 쪽 아래에서 머리를 가리킨다(풍선 가운데 기준 지역 좌표).
@@ -280,6 +286,35 @@ namespace Battles
             }
 
             return true;
+        }
+
+        // 먼저 뜬 풍선과 겹치면 그 위로 올린다(꼬리는 늘어나 그대로 머리를 가리킨다). 먼저 풍선의 자리는 지난 프레임 값이어도 된다.
+        private float LiftAboveEarlierBubbles(Bubble bubble, float centerX, float centerY)
+        {
+            Vector2 size = bubble.BodySize;
+            for (int pass = 0; pass < PoolSize; pass++)
+            {
+                bool moved = false;
+                for (int i = 0; i < _bubbles.Count; i++)
+                {
+                    var other = _bubbles[i];
+                    if (other == bubble || other.Root == null || !other.Root.activeSelf || other.ShowOrder >= bubble.ShowOrder)
+                        continue;
+
+                    float halfWidths = (size.x + other.BodySize.x) * 0.5f + StackGap;
+                    float halfHeights = (size.y + other.BodySize.y) * 0.5f + StackGap;
+                    if (Mathf.Abs(other.Center.x - centerX) < halfWidths && Mathf.Abs(other.Center.y - centerY) < halfHeights)
+                    {
+                        centerY = other.Center.y + halfHeights;
+                        moved = true;
+                    }
+                }
+
+                if (!moved)
+                    break;
+            }
+
+            return centerY;
         }
 
         private static Style StyleOf(SpeechForm form)
