@@ -20,6 +20,7 @@ namespace Managers
         private readonly BattleDamageNumbers _damageNumbers = new BattleDamageNumbers();
         private readonly BattleSpeechBubbles _speechBubbles = new BattleSpeechBubbles();
         private readonly BattleCameraFraming _battleCamera = new BattleCameraFraming();
+        private readonly BattleOcclusionOutlines _occlusionOutlines = new BattleOcclusionOutlines();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -39,6 +40,9 @@ namespace Managers
         [Tooltip("싸움을 담는 카메라가 가장 가까이 갔을 때 기사 키 ÷ 화면 세로 ⚑. 작을수록 멀리서 본다. 플레이 중에 바꾸면 바로 따라간다.")]
         [Range(0.08f, 0.3f)]
         [SerializeField] private float knightScreenShare = BattleCameraFraming.DefaultMaxUnitScreenShare;
+
+        [Tooltip("가려진 기사 윤곽 ⚑(배운 원리 3-7): 앞에 선 유닛에 그림이 4분의 1 넘게 가려진 기사는 윤곽만 편 색으로 앞 기사 위에 비친다. 끄면 그리지 않는다. 플레이를 시작할 때 한 번 읽는다.")]
+        [SerializeField] private bool showOcclusionOutlines = true;
 
         private GameState _gameState = null;
 
@@ -69,6 +73,8 @@ namespace Managers
             if (showReasonSpeech)
                 _speechBubbles?.Initialize(_battleManager, battleResultFont, rulesSettings.ToBattleRules().TicksPerSecond);
             _battleCamera?.Initialize(_battleManager, frameKnightBattle);
+            if (showOcclusionOutlines)
+                _occlusionOutlines?.Initialize(_battleManager);
 
             Activate();
         }
@@ -83,6 +89,8 @@ namespace Managers
             _damageNumbers?.Activate();
             _speechBubbles?.Activate();
             _battleCamera?.Activate();
+            if (showOcclusionOutlines)
+                _occlusionOutlines?.Activate();
 
             base.Activate();
         }
@@ -97,6 +105,7 @@ namespace Managers
             _damageNumbers?.Deactivate();
             _speechBubbles?.Deactivate();
             _battleCamera?.Deactivate();
+            _occlusionOutlines?.Deactivate();
 
             base.Deactivate();
         }
@@ -114,6 +123,8 @@ namespace Managers
             _damageNumbers?.ChainUpdate();
             // 까닭 말풍선(표현): 말한 기사를 따라가고 흐려진다.
             _speechBubbles?.ChainUpdate();
+            // 가려진 기사 윤곽(표현): 캐릭터 그림을 옮긴 뒤 가림을 잰다.
+            _occlusionOutlines?.ChainUpdate();
         }
 
         private void LateUpdate()
