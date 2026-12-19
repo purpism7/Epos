@@ -37,7 +37,8 @@ namespace Battles
         private const float MinShowSec = 0.5f;           // 켠 뒤 적어도 이만큼은 둔다
         private const float WidthPerHeight = 0.32f;      // 그림 반 너비 ÷ 키(BattleCameraFraming 과 같은 상자)
         private const float FallbackHeight = 3.3f;
-        private const float OutlineWidthShare = 0.003f;  // 윤곽 굵기 = 화면 세로의 몫(720 줄 화면에서 약 2픽셀)
+        public const float DefaultOutlineWidthShare = 0.006f;   // 윤곽 굵기 = 화면 세로의 몫(720 줄 화면에서 약 4픽셀) — 0.003(약 2픽셀)은 가늘다(12-19)
+        private const float MaxOutlineWidthShare = 0.02f;
         private const int MaskSortingOrder = 30999;      // 모든 기사(발 자리로 ±수천) 위 — 모든 표시가 모든 윤곽보다 먼저
         private const int SortingOrder = 31000;          // HP 바(32000)보다 아래
         private static readonly Color AllyOutlineColor = new Color(0.25f, 0.55f, 1f, 1f);   // HP 바와 같은 편 색(3-5 한 색에 한 뜻)
@@ -71,6 +72,29 @@ namespace Battles
         private IBattleManager _battleManager = null;
         private Shader _shader = null;
         private bool _built = false;
+        private float _outlineWidthShare = DefaultOutlineWidthShare;
+
+        /// <summary>윤곽 굵기(화면 세로의 몫). 플레이 중에 바꾸면 이미 만든 윤곽 재질에도 바로 적용한다(잘못된 값은 기본값 · 범위 안으로).</summary>
+        public float OutlineWidthShare
+        {
+            get => _outlineWidthShare;
+            set
+            {
+                float width = float.IsNaN(value) || float.IsInfinity(value)
+                    ? DefaultOutlineWidthShare
+                    : Mathf.Clamp(value, 0f, MaxOutlineWidthShare);
+                if (Mathf.Approximately(width, _outlineWidthShare))
+                    return;
+
+                _outlineWidthShare = width;
+                foreach (var pair in _materials)
+                {
+                    int part = pair.Key.Item2;
+                    if (part != MaskPart && pair.Value != null)
+                        pair.Value.SetVector("_Offset", EdgeOffset(part));
+                }
+            }
+        }
 
         public void Initialize(IBattleManager battleManager)
         {
@@ -264,7 +288,6 @@ namespace Battles
             }
             else
             {
-                Vector2 offset = Directions[part - 1] * OutlineWidthShare;
                 material.SetColor("_Color", color);
                 material.SetFloat("_ColorMask", 15f);
                 material.SetFloat("_StencilRef", stencilBit);
@@ -272,11 +295,17 @@ namespace Battles
                 material.SetFloat("_StencilWriteMask", 0f);
                 material.SetFloat("_StencilComp", (float)UnityEngine.Rendering.CompareFunction.NotEqual);
                 material.SetFloat("_StencilPass", (float)UnityEngine.Rendering.StencilOp.Keep);
-                material.SetVector("_Offset", new Vector4(offset.x, offset.y, 0f, 0f));
+                material.SetVector("_Offset", EdgeOffset(part));
             }
 
             _materials.Add(key, material);
             return material;
+        }
+
+        private Vector4 EdgeOffset(int part)
+        {
+            Vector2 offset = Directions[part - 1] * _outlineWidthShare;
+            return new Vector4(offset.x, offset.y, 0f, 0f);
         }
 
         private void MeasureBox(Outline outline)

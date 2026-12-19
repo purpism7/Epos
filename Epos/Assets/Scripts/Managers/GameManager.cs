@@ -44,6 +44,10 @@ namespace Managers
         [Tooltip("가려진 기사 윤곽 ⚑(배운 원리 3-7): 앞에 선 유닛에 그림이 4분의 1 넘게 가려진 기사는 윤곽만 편 색으로 앞 기사 위에 비친다. 끄면 그리지 않는다. 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private bool showOcclusionOutlines = true;
 
+        [Tooltip("가려진 기사 윤곽의 굵기 ⚑(화면 세로의 몫 — 0.006 = 720 줄 화면에서 약 4픽셀). 플레이 중에 바꾸면 바로 바뀐다.")]
+        [Range(0.001f, 0.015f)]
+        [SerializeField] private float occlusionOutlineWidth = BattleOcclusionOutlines.DefaultOutlineWidthShare;
+
         private GameState _gameState = null;
 
         private void Awake()
@@ -124,7 +128,11 @@ namespace Managers
             // 까닭 말풍선(표현): 말한 기사를 따라가고 흐려진다.
             _speechBubbles?.ChainUpdate();
             // 가려진 기사 윤곽(표현): 캐릭터 그림을 옮긴 뒤 가림을 잰다.
-            _occlusionOutlines?.ChainUpdate();
+            if (_occlusionOutlines != null)
+            {
+                _occlusionOutlines.OutlineWidthShare = occlusionOutlineWidth;
+                _occlusionOutlines.ChainUpdate();
+            }
         }
 
         private void LateUpdate()
