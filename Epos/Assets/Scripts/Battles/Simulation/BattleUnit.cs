@@ -141,6 +141,9 @@ namespace Battles.Simulation
         /// <summary>액티브 스킬을 쓸 때마다 1 오른다(표현이 «새 스킬»을 알아보는 번호).</summary>
         public int SkillSerial { get; internal set; }
 
+        /// <summary>액티브가 준비됐는데 궁극기 때문에 아끼는 중(지난 틱의 판단 — 표현이 «아끼는 중»을 그린다).</summary>
+        public bool IsSavingSkill { get; internal set; }
+
         /// <summary>이동 입력(정리된 값). 0 이 아니면 공격하지 않고 이 쪽으로 움직인다.</summary>
         public Vector2 MoveInput { get; internal set; } = Vector2.zero;
         public bool HasMoveInput => MoveInput.sqrMagnitude > 0f;

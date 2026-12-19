@@ -40,7 +40,7 @@ namespace Battles
         private static readonly Color GuardedColor = new Color(0.45f, 0.85f, 1f, 1f);
         private static readonly Color ParriedColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color EvadedColor = new Color(0.85f, 1f, 0.85f, 1f);
-        private static readonly Color SkillNameColor = new Color(1f, 0.95f, 0.6f, 1f);   // 액티브 스킬 이름(⚑ 옅은 금색 — 궁극기의 금색 섬광과 겹치지 않게 옅게)
+        private static readonly Color SkillNameColor = new Color(0.95f, 0.97f, 1f, 1f);  // 액티브 스킬 이름(⚑ 흰색 — 금색은 화면에 한 곳: 궁극기 컷인의 섬광 · 호응 끈)
 
         private const float WordAboveNumber = 1.1f;  // 결과 글자는 피해 숫자가 다 떠오른 자리보다 이만큼 위에(떠오르지 않음)
         private const float WordFontSize = 12f;

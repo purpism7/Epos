@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 using Battles.Simulation;
 using Commons;
+using Epos.Portrait;
 using Managers;
 
 namespace Battles
@@ -12,9 +13,11 @@ namespace Battles
     /// <summary>
     /// 궁극기 컷인(스킬 · 연계 한 장 1절 🔵 «컷인 = 포트레이트 + 말풍선 + 금색 섬광» · 3절 «호응 기사의 포트레이트가 참여 순서대로 쌓이고 · 특화는 전용 이름 배너»).
     /// 표현 전용 — 시뮬을 읽기만 한다(멈추지 않는다 · 시뮬 불변). 프리팹 없이 처음 한 번 화면 덮개(Canvas)를 만들어 두고 켜고 끄기만 한다.
-    /// - 우리 편은 왼쪽 위 · 적은 오른쪽 위에 카드(초상 자리 · 이름 · 궁극기 이름 말풍선). 화면 전체에 짧은 금색 섬광.
-    /// - 호응(Combo)은 그 편 카드 밑에 «누가 · 어떤 호응»을 참여 순서대로 한 줄씩 쌓고, 특화 짝이면 위 가운데에 전용 이름 배너.
-    /// - 초상 그림은 아직 기사 초상이 유니티에 없어 이름 첫 글자를 넣은 자리 표시(⚑ — 그림이 들어오면 바꿀 자리).
+    /// - 우리 편은 왼쪽 위 · 적은 오른쪽 위에 카드(초상 · 이름 · 궁극기 이름 말풍선). 궁극기를 시작할 때 화면 전체에 짧은 금색 섬광.
+    /// - 카드는 한 번에 하나(원리 3절 «배너는 한 번에 하나» · 겹치면 나중 것이 앞 것을 지운다 — 같은 프레임이면 우리 편이 남는다 ⚑).
+    /// - 금색은 섬광 한 곳뿐(카드 테두리는 편 색 — 호응의 금색 끈과 겹치지 않게).
+    /// - 호응(Combo)은 시전 기사의 카드 밑에 «누가 · 어떤 호응»을 참여 순서대로 한 줄씩 쌓는다(한 사건으로 묶음). 특화 짝이면 따로 배너를 띄우지 않고 카드의 말풍선이 전용 이름으로 바뀐다.
+    /// - 초상 = 전투 화면 초상화 덧층의 평소 얼굴(덧층이 없거나 아직 못 얹었으면 이름 첫 글자).
     /// 크기 · 시간 · 색은 ⚑ 임시값.
     /// </summary>
     public sealed class BattleUltimateCutIn : Entity
@@ -34,18 +37,18 @@ namespace Battles
         private const float SlideDistance = 120f;
         private const float RowHeight = 44f;
         private const int MaxRows = 3;
-        private const float BannerSec = 1.4f;
+        private const float PopSec = 0.18f;                   // 특화 이름으로 바뀔 때 말풍선이 튀는 시간
 
         private static readonly Color FlashColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color CardColor = new Color(0.08f, 0.07f, 0.05f, 0.82f);
-        private static readonly Color AllyEdgeColor = new Color(1f, 0.82f, 0.25f, 1f);
-        private static readonly Color EnemyEdgeColor = new Color(1f, 0.38f, 0.18f, 1f);
+        private static readonly Color AllyEdgeColor = new Color(0.25f, 0.55f, 1f, 1f);     // 초상화 덧층의 편 색과 같게
+        private static readonly Color EnemyEdgeColor = new Color(0.95f, 0.25f, 0.25f, 1f);
         private static readonly Color PortraitColor = new Color(0.25f, 0.22f, 0.18f, 1f);
         private static readonly Color NameColor = new Color(0.92f, 0.9f, 0.85f, 1f);
         private static readonly Color BubbleColor = new Color(1f, 1f, 1f, 0.95f);
         private static readonly Color BubbleTextColor = new Color(0.15f, 0.1f, 0.05f, 1f);
         private static readonly Color RowColor = new Color(0.08f, 0.07f, 0.05f, 0.75f);
-        private static readonly Color BannerColor = new Color(1f, 0.86f, 0.35f, 1f);
+        private static readonly Color RowTextColor = new Color(0.95f, 0.95f, 0.95f, 1f);
 
         private sealed class Card
         {
@@ -53,6 +56,9 @@ namespace Battles
             public CanvasGroup Group;
             public Image Edge;
             public TextMeshProUGUI Initial;
+            public RawImage Face;
+            public RectTransform BubbleRect;
+            public float PopAge = -1f;
             public TextMeshProUGUI Name;
             public TextMeshProUGUI Bubble;
             public readonly List<TextMeshProUGUI> RowTexts = new List<TextMeshProUGUI>(MaxRows);
@@ -67,10 +73,10 @@ namespace Battles
         private GameObject _root = null;
         private Image _flash = null;
         private float _flashAge = -1f;
-        private TextMeshProUGUI _banner = null;
-        private float _bannerAge = -1f;
         private Card _allyCard = null;
         private Card _enemyCard = null;
+        private int _shownFrame = -1;
+        private BattleTeam _shownTeam = BattleTeam.Ally;
 
         public void Initialize(IBattleManager battleManager, TMP_FontAsset font)
         {
@@ -92,17 +98,6 @@ namespace Battles
 
             _allyCard = CreateCard(-1f);
             _enemyCard = CreateCard(1f);
-
-            _banner = CreateText("Banner", (RectTransform)_root.transform, 64f, BannerColor, TextAlignmentOptions.Center);
-            var bannerRect = _banner.rectTransform;
-            bannerRect.anchorMin = bannerRect.anchorMax = new Vector2(0.5f, 1f);
-            bannerRect.pivot = new Vector2(0.5f, 1f);
-            bannerRect.sizeDelta = new Vector2(900f, 90f);
-            bannerRect.anchoredPosition = new Vector2(0f, -CardMarginY - CardHeight - 20f);
-            _banner.fontStyle = FontStyles.Bold;
-            _banner.outlineWidth = 0.2f;
-            _banner.outlineColor = new Color32(40, 25, 0, 255);
-            _banner.gameObject.SetActive(false);
         }
 
         public override void Activate()
@@ -150,22 +145,6 @@ namespace Battles
                 }
             }
 
-            if (_bannerAge >= 0f)
-            {
-                _bannerAge += deltaTime;
-                float t = _bannerAge / BannerSec;
-                if (t >= 1f)
-                {
-                    _bannerAge = -1f;
-                    _banner.gameObject.SetActive(false);
-                }
-                else
-                {
-                    float pop = Mathf.Clamp01(_bannerAge / SlideSec);
-                    _banner.transform.localScale = Vector3.one * Mathf.Lerp(1.3f, 1f, pop);
-                    _banner.alpha = t < 0.75f ? 1f : (1f - t) / 0.25f;
-                }
-            }
         }
 
         private void OnBattleEvent(BattleEvent battleEvent)
@@ -176,7 +155,7 @@ namespace Battles
             switch (battleEvent.Kind)
             {
                 case BattleEventKind.UltStart:
-                    ShowCard(battleEvent.SourceId);
+                    ShowCard(battleEvent.SourceId, flash: true);
                     return;
 
                 case BattleEventKind.Combo:
@@ -185,19 +164,34 @@ namespace Battles
             }
         }
 
-        private void ShowCard(int unitId)
+        // 카드 하나만 보인다: 다른 편 카드는 지운다. 같은 프레임에 우리 편 카드가 막 떴으면 적 카드는 띄우지 않는다(⚑ — 내 기사가 먼저).
+        private bool ShowCard(int unitId, bool flash)
         {
             if (!_battleManager.TryGetUnit(unitId, out var unit) || unit == null)
-                return;
+                return false;
 
             var card = unit.Team == BattleTeam.Ally ? _allyCard : _enemyCard;
+            var other = unit.Team == BattleTeam.Ally ? _enemyCard : _allyCard;
+            if (unit.Team == BattleTeam.Enemy && _shownFrame == Time.frameCount && _shownTeam == BattleTeam.Ally && _allyCard.Age >= 0f)
+                return false;
+
+            HideCard(other);
+            _shownFrame = Time.frameCount;
+            _shownTeam = unit.Team;
+
             string name = _battleManager.TryGetUnitName(unitId, out var unitName) ? unitName : string.Empty;
-            string ultimateName = _battleManager.TryGetCharacter(unitId, out var character) ? character.BattleStats?.UltimateName : null;
+            bool hasCharacter = _battleManager.TryGetCharacter(unitId, out var character) && character != null;
+            string ultimateName = hasCharacter ? character.BattleStats?.UltimateName : null;
 
             card.Edge.color = unit.Team == BattleTeam.Ally ? AllyEdgeColor : EnemyEdgeColor;
+            bool hasFace = hasCharacter && PortraitBattleHud.TryGetFace(character, out var face) && (card.Face.texture = face) != null;
+            card.Face.gameObject.SetActive(hasFace);
+            card.Initial.gameObject.SetActive(!hasFace);
             card.Initial.text = name.Length > 0 ? name.Substring(0, 1) : "?";
             card.Name.text = name;
             card.Bubble.text = string.IsNullOrEmpty(ultimateName) ? "궁극기!" : ultimateName + "!";
+            card.BubbleRect.localScale = Vector3.one;
+            card.PopAge = -1f;
             for (int i = 0; i < card.Rows.Count; i++)
                 card.Rows[i].SetActive(false);
             card.RowCount = 0;
@@ -205,20 +199,31 @@ namespace Battles
             card.Root.gameObject.SetActive(true);
             PlaceCard(card, 0f);
 
+            if (!flash)
+                return true;
+
             _flashAge = 0f;
             _flash.color = new Color(FlashColor.r, FlashColor.g, FlashColor.b, FlashAlpha);
             _flash.gameObject.SetActive(true);
+            return true;
         }
 
-        // 호응: 궁극기를 쓴 기사(caster)의 카드 밑에 한 줄. 특화 짝이면 전용 이름 배너.
+        private static void HideCard(Card card)
+        {
+            card.Age = -1f;
+            card.PopAge = -1f;
+            card.Root.gameObject.SetActive(false);
+        }
+
+        // 호응: 궁극기를 쓴 기사(caster)의 카드 밑에 한 줄(카드가 지워졌으면 섬광 없이 다시 띄운다). 특화 짝이면 말풍선이 전용 이름으로 바뀐다.
         private void AddComboRow(int responderId, int casterId, ComboAction action)
         {
             if (!_battleManager.TryGetUnit(casterId, out var caster) || caster == null)
                 return;
 
             var card = caster.Team == BattleTeam.Ally ? _allyCard : _enemyCard;
-            if (card.Age < 0f)
-                ShowCard(casterId);
+            if (card.Age < 0f && !ShowCard(casterId, flash: false))
+                return;
 
             string responderName = _battleManager.TryGetUnitName(responderId, out var name) ? name : "?";
             string actionText = action == ComboAction.Widen ? "넓히기" : "따라 찍기";
@@ -235,10 +240,8 @@ namespace Battles
 
             if (_battleManager.TryGetComboName(casterId, responderId, out var comboName))
             {
-                _banner.text = $"«{comboName}»";
-                _banner.alpha = 1f;
-                _bannerAge = 0f;
-                _banner.gameObject.SetActive(true);
+                card.Bubble.text = comboName + "!";
+                card.PopAge = 0f;
             }
         }
 
@@ -250,12 +253,19 @@ namespace Battles
             card.Age += deltaTime;
             if (card.Age >= ShowSec)
             {
-                card.Age = -1f;
-                card.Root.gameObject.SetActive(false);
+                HideCard(card);
                 return;
             }
 
             PlaceCard(card, card.Age);
+            if (card.PopAge >= 0f)
+            {
+                card.PopAge += deltaTime;
+                float pop = Mathf.Clamp01(card.PopAge / PopSec);
+                card.BubbleRect.localScale = Vector3.one * Mathf.Lerp(1.25f, 1f, pop);
+                if (pop >= 1f)
+                    card.PopAge = -1f;
+            }
         }
 
         // 옆에서 미끄러져 들어와 머물다가 흐려진다.
@@ -274,14 +284,10 @@ namespace Battles
             if (_root == null)
                 return;
 
-            _allyCard.Age = -1f;
-            _allyCard.Root.gameObject.SetActive(false);
-            _enemyCard.Age = -1f;
-            _enemyCard.Root.gameObject.SetActive(false);
+            HideCard(_allyCard);
+            HideCard(_enemyCard);
             _flashAge = -1f;
             _flash.gameObject.SetActive(false);
-            _bannerAge = -1f;
-            _banner.gameObject.SetActive(false);
         }
 
         // 카드: [초상 자리] [이름 / 궁극기 이름 말풍선] + 밑으로 호응 줄.
@@ -314,6 +320,11 @@ namespace Battles
             portraitRect.anchoredPosition = new Vector2(side < 0f ? 12f : -12f, 0f);
             card.Initial = CreateText("Initial", portraitRect, 64f, NameColor, TextAlignmentOptions.Center);
             Stretch(card.Initial.rectTransform);
+            var faceObject = new GameObject("Face", typeof(RectTransform));
+            ((RectTransform)faceObject.transform).SetParent(portraitRect, false);
+            card.Face = faceObject.AddComponent<RawImage>();
+            card.Face.raycastTarget = false;
+            Stretch(card.Face.rectTransform);   // 옆 초상화 덧층과 같은 그림 그대로(뒤집지 않는다)
 
             float textLeft = side < 0f ? CardHeight : 16f;
             float textRight = side < 0f ? 16f : CardHeight;
@@ -322,6 +333,7 @@ namespace Battles
 
             var bubble = CreateImage("Bubble", card.Root, BubbleColor);
             PlaceRow(bubble.rectTransform, textLeft, textRight, -60f, 56f);
+            card.BubbleRect = bubble.rectTransform;
             card.Bubble = CreateText("BubbleText", bubble.rectTransform, 40f, BubbleTextColor, TextAlignmentOptions.Center);
             card.Bubble.fontStyle = FontStyles.Bold;
             Stretch(card.Bubble.rectTransform);
@@ -335,7 +347,7 @@ namespace Battles
                 rowRect.pivot = new Vector2(0.5f, 1f);
                 rowRect.sizeDelta = new Vector2(0f, RowHeight - 4f);
                 rowRect.anchoredPosition = new Vector2(0f, -4f - i * RowHeight);
-                var rowText = CreateText("ComboText", rowRect, 26f, BannerColor, side < 0f ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
+                var rowText = CreateText("ComboText", rowRect, 26f, RowTextColor, side < 0f ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
                 Stretch(rowText.rectTransform);
                 rowText.rectTransform.offsetMin = new Vector2(14f, 0f);   // 옆만 띄운다(위아래를 줄이면 글자가 잘려 사라진다)
                 rowText.rectTransform.offsetMax = new Vector2(-14f, 0f);

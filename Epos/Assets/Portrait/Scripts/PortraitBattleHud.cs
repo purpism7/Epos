@@ -46,6 +46,7 @@ namespace Epos.Portrait
 
         private struct Done { public int Slot; public Face Face; public byte[] Pixels; public string Error; }
 
+        private static PortraitBattleHud current;
         private readonly List<Slot> slots = new List<Slot>();
         private readonly ConcurrentQueue<Done> done = new ConcurrentQueue<Done>();
         private CancellationTokenSource cancel;
@@ -61,6 +62,16 @@ namespace Epos.Portrait
         {
             if (scene.name != SceneName || FindAnyObjectByType<PortraitBattleHud>() != null) return;
             new GameObject("PortraitBattleHud").AddComponent<PortraitBattleHud>();
+        }
+
+        /// <summary>다른 표현(궁극기 컷인)이 그 캐릭터의 평소 얼굴을 빌려 쓴다. 덧층이 없거나 아직 얹지 못했으면 false.</summary>
+        public static bool TryGetFace(Character character, out Texture texture)
+        {
+            texture = null;
+            if (current == null || character == null) return false;
+            foreach (Slot s in current.slots)
+                if (s.Character == character) { texture = s.Textures[(int)Face.Normal]; return texture != null; }
+            return false;
         }
 
         /// <summary>유닛 차례마다의 생김새(⚑ 본보기 — 인물 데이터와 이으면 이 함수만 바꾼다).</summary>
@@ -80,6 +91,7 @@ namespace Epos.Portrait
 
         private IEnumerator Start()
         {
+            current = this;
             yield return null; yield return null;         // 전투 쪽이 Start 에서 캐릭터를 모은 뒤에
             var found = new List<Character>(FindObjectsByType<Character>(FindObjectsSortMode.None));
             found.RemoveAll(c => c == null || !c.gameObject.activeInHierarchy);
@@ -219,6 +231,7 @@ namespace Epos.Portrait
 
         private void OnDestroy()
         {
+            if (current == this) current = null;
             if (cancel != null) { cancel.Cancel(); cancel.Dispose(); cancel = null; }
             foreach (Slot s in slots) foreach (Texture2D t in s.Textures) if (t != null) Destroy(t);
             slots.Clear();

@@ -850,31 +850,61 @@ namespace Battles.Tests
         }
 
         [Test]
-        public void Ultimate_SavesActiveWhileReady_NoUltimateWithoutJudgement()
+        public void Ultimate_SavesActiveOnlyWhenUltimateIsAboutToBeUsed()
         {
-            // 궁극기가 준비됐는데 쓸 표적이 없으면(붙은 표적은 최소 거리 2.5 안) 액티브를 아낀다.
             var stats = new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,
                 ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
-            var saving = NewSimulation(UltJudgement());
+
+            // ① 궁극기가 곧 풀리고(5초 · 아낌 문턱 1.5초) 쓸 상대(뒤쪽 8칸)가 있으면, 4초에 준비된 액티브를 궁극기를 쓸 때까지 아낀다.
+            var lateUlt = new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
+                JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default,
+                ultimate: new UltimateRules(true, 5f, 1f, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f), combo: ComboRules.Off);
+            var saving = NewSimulation(lateUlt);
             saving.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
             saving.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
-            for (int tick = 0; tick < 400; tick++)
+            saving.AddUnit(BattleTeam.Enemy, new Vector2(-8f, 0f), Dummy(10000));
+            bool sawSaving = false;
+            int ultStartTick = -1;
+            for (int tick = 0; tick < 400 && ultStartTick < 0; tick++)
             {
                 saving.Tick();
-                Assert.IsFalse(HasEvent(saving, BattleEventKind.Skill, 0), "아낌");
-                Assert.IsFalse(HasEvent(saving, BattleEventKind.UltStart, 0), "붙은 표적엔 쓰지 않는다");
+                Assert.IsFalse(HasEvent(saving, BattleEventKind.Skill, 0), "궁극기 전에는 아낀다");
+                sawSaving |= Unit(saving, 0).IsSavingSkill;
+                if (HasEvent(saving, BattleEventKind.UltStart, 0))
+                    ultStartTick = saving.CurrentTick;
             }
 
-            // 궁극기 규칙을 끄면 아끼지 않는다.
+            Assert.Greater(ultStartTick, 0, "궁극기를 쓴다");
+            Assert.IsTrue(sawSaving, "아끼는 중이 보인다");
+
+            // 같은 자리 · 궁극기 규칙을 끄면 4초에 바로 쓴다(①이 아낀 것이 맞다는 대조).
             var noUlt = NewSimulation(new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
                 JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default, ultimate: UltimateRules.Off));
             noUlt.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
             noUlt.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
-            bool usedSkill = false;
-            for (int tick = 0; tick < 300; tick++)
+            noUlt.AddUnit(BattleTeam.Enemy, new Vector2(-8f, 0f), Dummy(10000));
+            int skillTick = -1;
+            for (int tick = 0; tick < 400 && skillTick < 0; tick++)
             {
                 noUlt.Tick();
-                usedSkill |= HasEvent(noUlt, BattleEventKind.Skill, 0);
+                if (HasEvent(noUlt, BattleEventKind.Skill, 0))
+                    skillTick = noUlt.CurrentTick;
+            }
+
+            Assert.Greater(skillTick, 0);
+            Assert.Less(skillTick, ultStartTick, "아끼지 않으면 궁극기보다 먼저 쓴다");
+
+            // ② 궁극기가 풀렸어도 쓸 상대가 없으면(붙은 표적은 최소 거리 2.5 안) 끝없이 아끼지 않고 액티브를 쓴다.
+            var noTarget = NewSimulation(UltJudgement());
+            noTarget.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            noTarget.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+            bool usedSkill = false;
+            for (int tick = 0; tick < 400; tick++)
+            {
+                noTarget.Tick();
+                usedSkill |= HasEvent(noTarget, BattleEventKind.Skill, 0);
+                Assert.IsFalse(HasEvent(noTarget, BattleEventKind.UltStart, 0), "붙은 표적엔 쓰지 않는다");
+                Assert.IsFalse(Unit(noTarget, 0).IsSavingSkill);
             }
 
             Assert.IsTrue(usedSkill);

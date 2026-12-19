@@ -12,6 +12,8 @@ namespace Battles
     /// - 예고: 내려찍기 = 조준점 둘레 원(차오르는 안쪽 원) · 관통 돌진 = 쓴 유닛에서 조준점까지의 띠(차오르는 띠). 우리 편 금색 · 적 붉은 주황(⚑).
     /// - 발동: 내려찍기 착지 = 퍼지는 금색 고리 + 짧은 섬광. 넓히기 호응이면 넓힌 반지름의 고리를 한 번 더.
     /// - 호응: 두 기사 사이 금색 끈(스킬 · 연계 한 장 3절 «두 기사 사이 금색 끈») · 따라 찍기는 조준점에 작은 고리.
+    /// - 아끼는 중(🔵 «둔다» · 자리 · 모양 ⚑): 액티브가 준비됐는데 궁극기 때문에 아끼는 우리 기사의 체력 막대 왼쪽 끝에 «준비됨» 구슬 하나가 숨쉰다.
+    /// 금색은 호응 끈 한 곳만 쓴다(원리 3절 «금색 한 곳» — 우리 편 예고 · 퍼짐은 편 색).
     /// 예고의 차오름은 UltStart 를 받은 때부터 표현 시간으로 잰다(틱을 묻지 않는다).
     /// </summary>
     public sealed class BattleUltimateVisuals : Entity
@@ -31,7 +33,13 @@ namespace Battles
         private const int GroundSortingOrder = 32002;          // 캐릭터 아래 · 강공격 예고(32000 · 32001) 위
         private const int EffectSortingOrder = 120;            // 캐릭터 위(막기 고리 100 위)
 
-        private static readonly Color AllyColor = new Color(1f, 0.82f, 0.25f, 1f);
+        private static readonly Color AllyColor = new Color(0.3f, 0.6f, 1f, 1f);          // 초상화 덧층의 우리 편 색에 가깝게
+        private static readonly Color ComboLineColor = new Color(1f, 0.82f, 0.25f, 1f);   // 호응 끈(스킬 · 연계 한 장 3절 «금색 끈»)
+        private static readonly Color SavingColor = new Color(0.7f, 0.95f, 1f, 1f);
+        private static readonly Color SavingRingColor = new Color(0.08f, 0.16f, 0.3f, 0.95f);
+        private const float SavingSize = 0.5f;
+        private const float SavingGap = 0.08f;              // 체력 막대 왼쪽 끝에서 띄우는 틈
+        private const float SavingPulseHz = 1.6f;
         private static readonly Color EnemyColor = new Color(1f, 0.38f, 0.18f, 1f);
         private static readonly Color WidenColor = new Color(0.55f, 0.95f, 1f, 1f);
         private const float TelegraphRingAlpha = 0.7f;
@@ -72,6 +80,9 @@ namespace Battles
 
         private readonly List<Effect> _effects = new List<Effect>(InitialEffects);
         private readonly Telegraph[] _telegraphs = new Telegraph[MaxUnits];
+        private readonly SpriteRenderer[] _savingMarks = new SpriteRenderer[MaxUnits];
+        private readonly Transform[] _hpBars = new Transform[MaxUnits];
+        private readonly float[] _hpBarLeft = new float[MaxUnits];   // 체력 막대 왼쪽 끝 - 막대 자리(x)
 
         private IBattleManager _battleManager = null;
         private int _ticksPerSecond = 60;
@@ -123,6 +134,7 @@ namespace Battles
                 return;
 
             PresentTelegraphs();
+            PresentSaving();
 
             float deltaTime = Time.deltaTime;
             for (int i = 0; i < _effects.Count; i++)
@@ -237,6 +249,56 @@ namespace Battles
             }
         }
 
+        // 아끼는 중: 우리 편만(내 기사의 판단 — 1초 층을 늘리지 않게 ⚑). 체력 막대가 없으면 발 위 2칸.
+        private void PresentSaving()
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * SavingPulseHz * Mathf.PI * 2f);
+            for (int unitId = 0; unitId < MaxUnits; unitId++)
+            {
+                var mark = _savingMarks[unitId];
+                bool known = _battleManager.TryGetUnit(unitId, out var unit) && unit != null;
+                bool show = known && unit.Team == BattleTeam.Ally && unit.IsSavingSkill && !unit.IsDown;
+                if (!show)
+                {
+                    if (mark != null && mark.transform.parent.gameObject.activeSelf)
+                        mark.transform.parent.gameObject.SetActive(false);
+                    if (!known)
+                        break;
+                    continue;
+                }
+
+                if (mark == null)
+                {
+                    // 바탕(어두운 원) 위에 밝은 구슬 — 붐비는 자리에서도 보이게.
+                    var back = AddRenderer(_root.transform, "UltSaving", _discSprite, _effectLayerId, EffectSortingOrder + 1);
+                    back.transform.localScale = new Vector3(SavingSize, SavingSize, 1f);
+                    back.color = SavingRingColor;
+                    var ring = AddRenderer(back.transform, "Ring", _ringSprite, _effectLayerId, EffectSortingOrder + 2);
+                    ring.color = SavingColor;
+                    mark = AddRenderer(back.transform, "Core", _discSprite, _effectLayerId, EffectSortingOrder + 3);
+                    mark.transform.localScale = new Vector3(0.6f, 0.6f, 1f);
+                    _savingMarks[unitId] = mark;
+                }
+
+                if (_hpBars[unitId] == null && _battleManager.TryGetCharacter(unitId, out var character) && character != null)
+                {
+                    _hpBars[unitId] = character.transform.Find("HpBar");
+                    var barRenderer = _hpBars[unitId] != null ? _hpBars[unitId].GetComponentInChildren<SpriteRenderer>(true) : null;
+                    _hpBarLeft[unitId] = barRenderer != null ? barRenderer.bounds.min.x - _hpBars[unitId].position.x : -0.6f;
+                }
+
+                var hpBar = _hpBars[unitId];
+                Vector3 position = hpBar != null && hpBar.gameObject.activeInHierarchy
+                    ? hpBar.position + new Vector3(_hpBarLeft[unitId] - SavingGap - SavingSize * 0.5f, 0f, 0f)
+                    : new Vector3(unit.Position.x, unit.Position.y + 2f, 0f);
+                var root = mark.transform.parent;
+                root.position = position;
+                mark.color = WithAlpha(SavingColor, 0.45f + 0.55f * pulse);
+                if (!root.gameObject.activeSelf)
+                    root.gameObject.SetActive(true);
+            }
+        }
+
         private static void PlaceBand(SpriteRenderer band, Vector2 from, Vector2 path, float length, float width, float angle)
         {
             Vector2 middle = from + path * 0.5f;
@@ -326,7 +388,7 @@ namespace Battles
 
         private void SpawnLine(int unitA, int unitB)
         {
-            var effect = Rent(EffectKind.Line, _squareSprite, _effectLayerId, EffectSortingOrder - 1, ComboLineSec, AllyColor);
+            var effect = Rent(EffectKind.Line, _squareSprite, _effectLayerId, EffectSortingOrder - 1, ComboLineSec, ComboLineColor);
             effect.UnitA = unitA;
             effect.UnitB = unitB;
             effect.GameObject.SetActive(true);

@@ -885,15 +885,26 @@ namespace Battles.Simulation
         // ④ 타격: 맞는 때가 된 휘두르기의 피해. 불능 표시는 ⑤에서 하므로 이 틱에 먼저 0 이 된 표적도 맞는다(동시 타격).
         // 기본 공격은 휘두르기가 시작되면 맞는 때에 거리를 다시 재지 않는다(휘두른 공격은 들어간다 ⚑). 강공격은 다시 잰다(피할 수 있게).
         // 액티브 스킬(스킬 · 연계 한 장 1절 — 판단 규칙이 있을 때만): 쿨이 끝났고 휘두르는 중이 아니면, 지금 표적이 공격 사거리 안일 때
-        // 한 번 바로 친다(예비동작 없음 ⚑ — 통과 같은 꼴). 궁극기가 아직 없어 «아낌»은 없다. 쓰러짐은 마지막에 한꺼번에(같은 틱의 차례에 기대지 않게).
+        // 한 번 바로 친다(예비동작 없음 ⚑ — 통과 같은 꼴). 궁극기가 곧 쓰일 때는 아낀다(아래). 쓰러짐은 마지막에 한꺼번에(같은 틱의 차례에 기대지 않게).
         private void UseSkill(BattleUnit unit, int now)
         {
+            unit.IsSavingSkill = false;
             if (!unit.HasSkill || now < unit.NextSkillTick || unit.IsDown || unit.IsSwinging || unit.HasMoveInput || unit.IsStaggered(now) ||
                 unit.IsRetreating || unit.IsDashing(now) || unit.IsBlocking || unit.IsEvading || unit.IsUltBusy(now) || unit.IsKnocked(now))
                 return;
-            // «아낌»(판단 4단계 🔵): 궁극기가 준비됐거나 곧 준비되면 액티브를 쓰지 않는다(궁극기가 없는 유닛은 아끼지 않는다).
-            if (_ultimate.Enabled && unit.HasUltimate && unit.NextUltTick - now <= _ultSaveTicks)
-                return;
+            // «아낌»(판단 4단계 🔵 — 궁극기가 쓸 수 있거나 곧 풀리면 액티브에 기회비용을 매긴다): 궁극기가 곧 풀리거나(아낌 문턱 안),
+            // 풀렸고 지금 쓸 상대가 거리 안에 있으면 액티브를 쓰지 않는다. 풀렸어도 쓸 상대가 없으면 기회비용이 없으니 쓴다 ⚑(끝없이 아끼지 않게).
+            // 궁극기가 없는 유닛은 아끼지 않는다. 아끼는 동안 IsSavingSkill(표현이 «아끼는 중»을 그린다 — 결과는 바꾸지 않는다).
+            if (_ultimate.Enabled && unit.HasUltimate)
+            {
+                int ticksUntilUltimate = unit.NextUltTick - now;
+                bool isSaving = ticksUntilUltimate > 0 ? ticksUntilUltimate <= _ultSaveTicks : HasUltimateTargetInRange(unit);
+                if (isSaving)
+                {
+                    unit.IsSavingSkill = true;
+                    return;
+                }
+            }
 
             if (!TryGetValidTarget(unit, out var target))
                 return;
@@ -1051,6 +1062,18 @@ namespace Battles.Simulation
             }
 
             return target != null;
+        }
+
+        private bool HasUltimateTargetInRange(BattleUnit unit)
+        {
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var candidate = _units[i];
+                if (unit.CanTarget(candidate) && IsInUltimateRange(unit, candidate))
+                    return true;
+            }
+
+            return false;
         }
 
         private bool IsInUltimateRange(BattleUnit unit, BattleUnit target)
