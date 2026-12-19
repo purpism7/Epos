@@ -1,7 +1,9 @@
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+using Battles.Result;
 using Battles.Simulation;
 
 namespace Battles
@@ -9,6 +11,8 @@ namespace Battles
     /// <summary>
     /// 판이 끝났을 때 화면 가운데에 띄우는 결과(승리 · 패배 · 무승부)와 다시 하기 안내. 표현 전용 — 판 흐름(SurvivalMode)이 켜고 끈다.
     /// 프리팹 없이 처음 한 번 화면 덮개(Canvas)와 글자를 만들어 두고 켜고 끄기만 한다. 크기 · 색은 ⚑ 임시값.
+    /// 까닭(BattleResultSummary)이 오면 띠를 키워 확정 원리 3절 순서로 띄운다: 승패 → MVP 크게 → 연계 n회 → 이긴 이유 3줄(셋째 = 결정적 장면).
+    /// 금색은 승리 글자 한 곳뿐(원리 3절) · 줄 앞의 점 색 = 누구 이야기인가(우리 파랑 · 상대 빨강).
     /// </summary>
     public sealed class BattleResultView
     {
@@ -28,8 +32,41 @@ namespace Battles
         private static readonly Color DrawColor = new Color(0.85f, 0.85f, 0.85f, 1f);
         private static readonly Color HintColor = new Color(1f, 1f, 1f, 0.85f);
 
+        // 까닭이 있을 때의 자리(띠 가운데 기준 · 1920×1080 기준 화면)
+        private const float ReasonBandHeight = 720f;
+        private const float ReasonTitleOffsetY = 265f;
+        private const float MvpFontSize = 56f;
+        private const float MvpOffsetY = 155f;
+        private const float ComboFontSize = 40f;
+        private const float ComboOffsetY = 95f;
+        private const float ReasonHeadFontSize = 34f;
+        private const float ReasonHeadOffsetY = 35f;
+        private const float ReasonFontSize = 38f;
+        private const float ReasonOffsetY = -75f;
+        private const float ReasonWidth = 1400f;
+        private const float ReasonLineSpacing = 30f;
+        private const float ReasonHintOffsetY = -275f;
+
+        private const string AllyHex = "#4D99FF";
+        private const string EnemyHex = "#F26666";
+        private const string MvpBadgeHex = "#BFE0FF";
+        private const string DimHex = "#FFFFFF99";
+        // 까닭 글이 전장 위에서도 읽히게 띠를 더 어둡게(옛 띠는 그대로).
+        private static readonly Color ReasonBandColor = new Color(0f, 0f, 0f, 0.82f);
+        private static readonly Color ComboColor = new Color(0.75f, 0.9f, 1f, 1f);
+        private static readonly Color ComboZeroColor = new Color(1f, 1f, 1f, 0.45f);
+        private static readonly Color ReasonHeadColor = new Color(1f, 1f, 1f, 0.7f);
+
         private readonly GameObject _root = null;
         private readonly TextMeshProUGUI _title = null;
+        private readonly RectTransform _band = null;
+        private readonly Image _bandImage = null;
+        private TextMeshProUGUI _hint = null;
+        private readonly TextMeshProUGUI _mvp = null;
+        private readonly TextMeshProUGUI _combo = null;
+        private readonly TextMeshProUGUI _reasonHead = null;
+        private readonly TextMeshProUGUI _reasons = null;
+        private readonly StringBuilder _builder = new StringBuilder(256);
 
         /// <param name="font">한글 글리프가 있는 글꼴. null 이면 TMP 기본 글꼴(한글이 네모로 보일 수 있다).</param>
         public BattleResultView(TMP_FontAsset font)
@@ -49,16 +86,44 @@ namespace Battles
             scaler.matchWidthOrHeight = 0.5f;
 
             var band = CreateBand(_root.transform);
+            _band = band;
+            _bandImage = band.GetComponent<Image>();
             _title = CreateText("Title", band, font, TitleFontSize, TitleOffsetY);
 
             var hint = CreateText("Hint", band, font, HintFontSize, HintOffsetY);
             hint.text = HintText;
             hint.color = HintColor;
+            _hint = hint;
+
+            _mvp = CreateText("Mvp", band, font, MvpFontSize, MvpOffsetY);
+            _mvp.richText = true;
+            _combo = CreateText("Combo", band, font, ComboFontSize, ComboOffsetY);
+            _reasonHead = CreateText("ReasonTitle", band, font, ReasonHeadFontSize, ReasonHeadOffsetY);
+            _reasonHead.color = ReasonHeadColor;
+
+            _reasons = CreateText("Reasons", band, font, ReasonFontSize, ReasonOffsetY);
+            _reasons.richText = true;
+            _reasons.alignment = TextAlignmentOptions.Left;
+            _reasons.lineSpacing = ReasonLineSpacing;
+            var reasonsRect = _reasons.rectTransform;
+            reasonsRect.anchorMin = new Vector2(0.5f, 0.5f);
+            reasonsRect.anchorMax = new Vector2(0.5f, 0.5f);
+            reasonsRect.sizeDelta = new Vector2(ReasonWidth, ReasonFontSize * 6f);
 
             _root.SetActive(false);
         }
 
-        public void Show(BattleOutcome outcome)
+        public void Show(BattleOutcome outcome) => Show(outcome, null);
+
+        /// <summary>아래 안내 글을 바꾼다(편성 화면이 있는 장면 = «F 편성 바꾸기»를 더함).</summary>
+        public void SetHint(string text)
+        {
+            if (_hint != null && !string.IsNullOrEmpty(text))
+                _hint.text = text;
+        }
+
+        /// <param name="summary">결과 창의 까닭(없으면 옛 띠 — 승패와 다시 하기만).</param>
+        public void Show(BattleOutcome outcome, BattleResultSummary summary)
         {
             // 장면과 함께 파괴됐으면(유니티 null) 아무것도 하지 않는다.
             if (_root == null || _title == null)
@@ -66,6 +131,18 @@ namespace Battles
 
             _title.text = GetTitle(outcome);
             _title.color = GetTitleColor(outcome);
+
+            bool hasReasons = summary != null && _band != null && _mvp != null && _combo != null && _reasonHead != null && _reasons != null;
+            if (_band != null)
+                _band.sizeDelta = new Vector2(0f, hasReasons ? ReasonBandHeight : BandHeight);
+            if (_bandImage != null)
+                _bandImage.color = hasReasons ? ReasonBandColor : BandColor;
+            SetOffsetY(_title, hasReasons ? ReasonTitleOffsetY : TitleOffsetY);
+            SetOffsetY(_hint, hasReasons ? ReasonHintOffsetY : HintOffsetY);
+            SetReasonsActive(hasReasons);
+            if (hasReasons)
+                FillReasons(summary);
+
             _root.SetActive(true);
         }
 
@@ -73,6 +150,55 @@ namespace Battles
         {
             if (_root != null && _root.activeSelf)
                 _root.SetActive(false);
+        }
+
+        private void FillReasons(BattleResultSummary summary)
+        {
+            if (summary.MvpId >= 0)
+            {
+                string nameHex = summary.MvpTeam == BattleTeam.Ally ? AllyHex : EnemyHex;
+                _mvp.text = $"<color={MvpBadgeHex}>{summary.MvpBadge}</color>   <color={nameHex}>{summary.MvpName}</color>   <size=60%><color={DimHex}>{summary.MvpLine}</color></size>";
+            }
+            else
+            {
+                _mvp.text = string.Empty;
+            }
+
+            _combo.text = $"연계 {summary.ComboCount}회";
+            _combo.color = summary.ComboCount > 0 ? ComboColor : ComboZeroColor;
+            _reasonHead.text = summary.ReasonTitle;
+
+            _builder.Clear();
+            for (int i = 0; i < summary.Lines.Count; i++)
+            {
+                if (i > 0)
+                    _builder.Append('\n');
+
+                var team = i < summary.LineTeams.Count ? summary.LineTeams[i] : BattleTeam.Ally;
+                _builder.Append("<color=").Append(team == BattleTeam.Ally ? AllyHex : EnemyHex).Append(">●</color>  ").Append(summary.Lines[i]);
+            }
+
+            _reasons.text = _builder.ToString();
+        }
+
+        private void SetReasonsActive(bool active)
+        {
+            SetActive(_mvp, active);
+            SetActive(_combo, active);
+            SetActive(_reasonHead, active);
+            SetActive(_reasons, active);
+        }
+
+        private static void SetActive(TextMeshProUGUI text, bool active)
+        {
+            if (text != null && text.gameObject.activeSelf != active)
+                text.gameObject.SetActive(active);
+        }
+
+        private static void SetOffsetY(TextMeshProUGUI text, float offsetY)
+        {
+            if (text != null)
+                text.rectTransform.anchoredPosition = new Vector2(0f, offsetY);
         }
 
         private static string GetTitle(BattleOutcome outcome) => outcome switch

@@ -1,0 +1,128 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+using Battles.Result;
+using Battles.Simulation;
+
+namespace Battles.Tests
+{
+    /// <summary>
+    /// 결과 창 까닭(BattleResultTally) 시험 — 손으로 만든 이벤트를 넣어 MVP · 연계 n회 · 이긴 이유 3줄을 본다.
+    /// 아군 0 · 1 / 적 2 · 3. 60틱 = 1초.
+    /// </summary>
+    public sealed class BattleResultTallyTests
+    {
+        private const int TicksPerSecond = 60;
+
+        private static readonly List<ResultUnit> Units = new List<ResultUnit>
+        {
+            new ResultUnit(0, BattleTeam.Ally, "라디아", "결투"),
+            new ResultUnit(1, BattleTeam.Ally, "포치", "보호"),
+            new ResultUnit(2, BattleTeam.Enemy, "적기사", "돌파"),
+            new ResultUnit(3, BattleTeam.Enemy, "적창병", string.Empty),
+        };
+
+        private static BattleEvent Event(BattleEventKind kind, int tick, int source, int target, int value)
+        {
+            return new BattleEvent(kind, tick, source, target, value, Vector2.zero);
+        }
+
+        [Test]
+        public void Victory_ComboSceneComesFirst_AndMvpIsFromWinners()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.Hit, 60, 0, 2, 100));
+            tally.Record(Event(BattleEventKind.Hit, 70, 1, 2, 40));
+            // 0번의 궁극기가 둘을 맞힘(쓸어버림 후보) → 1번이 호응
+            tally.Record(Event(BattleEventKind.UltFire, 600, 0, BattleUnit.NoId, 2));
+            tally.Record(Event(BattleEventKind.UltHit, 600, 0, 2, 200));
+            tally.Record(Event(BattleEventKind.UltHit, 600, 0, 3, 200));
+            tally.Record(Event(BattleEventKind.Combo, 600, 1, 0, (int)ComboAction.Follow));
+            tally.Record(Event(BattleEventKind.UltHit, 600, 1, 3, 100));
+            tally.Record(Event(BattleEventKind.Down, 900, 0, 2, 0));
+            tally.Record(Event(BattleEventKind.Hit, 1200, 1, 3, 50));
+            tally.Record(Event(BattleEventKind.Down, 1200, 1, 3, 0));
+
+            var summary = tally.Summarize(BattleOutcome.Victory, Units);
+
+            Assert.AreEqual(1, summary.ComboCount);
+            Assert.AreEqual(0, summary.MvpId, "준 피해 500 + 처치 1 > 준 피해 190 + 처치 1 + 도움");
+            Assert.AreEqual("MVP", summary.MvpBadge);
+            Assert.AreEqual("이긴 이유", summary.ReasonTitle);
+            Assert.AreEqual(3, summary.Lines.Count);
+            Assert.AreEqual("첫 격파 — 0:15 라디아(결투)가 적기사(돌파)를 쓰러뜨림", summary.Lines[0]);
+            Assert.AreEqual("가장 많이 준 기사 — 라디아(결투) • 준 피해 500", summary.Lines[1]);
+            Assert.AreEqual("결정적 장면 — 0:10 라디아 & 포치 연계 — 따라 찍기", summary.Lines[2], "연계 장면이 궁극기 다중 명중보다 먼저");
+            Assert.AreEqual(BattleTeam.Ally, summary.LineTeams[2]);
+        }
+
+        [Test]
+        public void Victory_WithoutCombo_UsesUltimateMultiHit_AndSpecialNameWhenGiven()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.UltFire, 300, 1, BattleUnit.NoId, 2));
+            tally.Record(Event(BattleEventKind.UltHit, 300, 1, 2, 150));
+            tally.Record(Event(BattleEventKind.UltHit, 300, 1, 3, 150));
+            tally.Record(Event(BattleEventKind.Down, 900, 0, 2, 0));
+            tally.Record(Event(BattleEventKind.Down, 960, 0, 3, 0));
+
+            var summary = tally.Summarize(BattleOutcome.Victory, Units);
+            Assert.AreEqual(0, summary.ComboCount);
+            Assert.AreEqual("결정적 장면 — 0:05 포치(보호)의 궁극기가 2명을 맞힘", summary.Lines[2]);
+
+            // 특화 짝 이름이 있으면 그 이름으로
+            var withCombo = new BattleResultTally(TicksPerSecond);
+            withCombo.Record(Event(BattleEventKind.UltFire, 300, 1, BattleUnit.NoId, 1));
+            withCombo.Record(Event(BattleEventKind.Combo, 300, 0, 1, (int)ComboAction.Widen));
+            withCombo.Record(Event(BattleEventKind.Down, 900, 0, 2, 0));
+            withCombo.Record(Event(BattleEventKind.Down, 960, 0, 3, 0));
+            var named = withCombo.Summarize(BattleOutcome.Victory, Units, (caster, responder) => caster == 1 && responder == 0 ? "공명 강타" : null);
+            Assert.AreEqual("결정적 장면 — 0:05 포치 & 라디아 연계 “공명 강타”", named.Lines[2]);
+        }
+
+        [Test]
+        public void Defeat_TalksAboutOurSide()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.Hit, 100, 2, 1, 300));
+            tally.Record(Event(BattleEventKind.Hit, 110, 0, 2, 80));
+            tally.Record(Event(BattleEventKind.Hit, 200, 3, 0, 120));
+            tally.Record(Event(BattleEventKind.Down, 600, 2, 1, 0));
+            tally.Record(Event(BattleEventKind.Down, 1800, 3, 0, 0));
+
+            var summary = tally.Summarize(BattleOutcome.Defeat, Units);
+
+            Assert.AreEqual("진 이유", summary.ReasonTitle);
+            Assert.AreEqual("우리 쪽 으뜸", summary.MvpBadge);
+            Assert.AreEqual(BattleTeam.Ally, summary.MvpTeam);
+            Assert.AreEqual("우리 쪽 첫 쓰러짐 — 0:10 포치(보호)가 적기사(돌파)에게 쓰러짐", summary.Lines[0]);
+            Assert.AreEqual("가장 많이 맞은 기사 — 포치(보호) • 받은 피해 300", summary.Lines[1]);
+            // 상대에게 장면이 없으면: 판을 끝낸 마지막 쓰러짐(①과 다른 것)
+            Assert.AreEqual("판을 끝낸 한 방 — 0:30 적창병이 라디아(결투)를 쓰러뜨림", summary.Lines[2]);
+        }
+
+        [Test]
+        public void Reset_ClearsEverything()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.Combo, 10, 1, 0, 0));
+            tally.Record(Event(BattleEventKind.Down, 20, 0, 2, 0));
+            tally.Reset();
+
+            var summary = tally.Summarize(BattleOutcome.Draw, Units);
+            Assert.AreEqual(0, summary.ComboCount);
+            Assert.AreEqual("첫 격파 — 끝까지 아무도 쓰러지지 않음", summary.Lines[0]);
+            Assert.AreEqual("큰 장면 없이 끝까지 맞붙음", summary.Lines[2]);
+        }
+
+        [Test]
+        public void Josa_FollowsLastSyllable()
+        {
+            Assert.AreEqual("이", BattleResultTally.Josa("라딘", "이", "가"));
+            Assert.AreEqual("가", BattleResultTally.Josa("라디아", "이", "가"));
+            Assert.AreEqual("을", BattleResultTally.Josa("기사3", "을", "를"));
+            Assert.AreEqual("를", BattleResultTally.Josa("기사2", "을", "를"));
+        }
+    }
+}
