@@ -29,6 +29,9 @@ namespace Managers
 
         /// <summary>유닛 번호의 캐릭터(표현이 그림 · 편을 찾을 때). 없거나 파괴됐으면 false.</summary>
         bool TryGetCharacter(int unitId, out Character character);
+
+        /// <summary>유닛 번호의 시뮬 유닛(표현이 성향 · 편 같은 상태를 읽을 때 — 읽기만 한다). 판이 없거나 번호가 없으면 false.</summary>
+        bool TryGetUnit(int unitId, out BattleUnit unit);
     }
     
     /// <summary>
@@ -165,6 +168,13 @@ namespace Managers
         {
             character = (uint)unitId < (uint)_characters.Count ? _characters[unitId] : null;
             return character != null;
+        }
+
+        /// <summary>유닛 번호의 시뮬 유닛(읽기만). 판이 없거나 번호가 없으면 false.</summary>
+        public bool TryGetUnit(int unitId, out BattleUnit unit)
+        {
+            unit = null;
+            return _simulation != null && _simulation.TryGetUnit(unitId, out unit);
         }
 
         // 전투에 들어갈 캐릭터와 처음 편 · 자리를 한 번 적어 둔다(다시 하기도 이 배치를 쓴다).

@@ -18,6 +18,7 @@ namespace Managers
         private readonly BattleManager _battleManager = new BattleManager();
         private readonly SurvivalMode _survivalMode = new SurvivalMode();
         private readonly BattleDamageNumbers _damageNumbers = new BattleDamageNumbers();
+        private readonly BattleSpeechBubbles _speechBubbles = new BattleSpeechBubbles();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -27,6 +28,9 @@ namespace Managers
 
         [Tooltip("판이 끝났을 때 띄우는 결과(승리 · 패배 · 무승부 · R 다시 하기)와 피해 숫자의 글꼴. 한글 글리프가 있어야 한다. 비우면 TMP 기본 글꼴(한글이 네모로 보일 수 있음).")]
         [SerializeField] private TMP_FontAsset battleResultFont = null;
+
+        [Tooltip("까닭 말풍선 ⚑(판단이 읽히게 한 장 · 시험 A): 우리 기사의 판단이 바뀔 때 그 까닭을 성향의 말투로 짧게 띄운다. 끄면 띄우지 않는다. 플레이를 시작할 때 한 번 읽는다.")]
+        [SerializeField] private bool showReasonSpeech = true;
 
         private GameState _gameState = null;
 
@@ -54,6 +58,8 @@ namespace Managers
                 rulesSettings.ToHeavyAttackRules(), rulesSettings.ToJudgementRules(), logBattleEvents, new ResourcesCharacterDataSource());
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont));
             _damageNumbers?.Initialize(_battleManager, battleResultFont);
+            if (showReasonSpeech)
+                _speechBubbles?.Initialize(_battleManager, battleResultFont, rulesSettings.ToBattleRules().TicksPerSecond);
 
             Activate();
         }
@@ -66,6 +72,7 @@ namespace Managers
             _battleManager?.Activate();
             _survivalMode?.Activate();
             _damageNumbers?.Activate();
+            _speechBubbles?.Activate();
 
             base.Activate();
         }
@@ -78,6 +85,7 @@ namespace Managers
             _battleManager?.Deactivate();
             _survivalMode?.Deactivate();
             _damageNumbers?.Deactivate();
+            _speechBubbles?.Deactivate();
 
             base.Deactivate();
         }
@@ -93,6 +101,8 @@ namespace Managers
             _survivalMode?.ChainUpdate();
             // 피해 숫자(표현): 떠 있는 숫자를 올리고 흐리게 한다.
             _damageNumbers?.ChainUpdate();
+            // 까닭 말풍선(표현): 말한 기사를 따라가고 흐려진다.
+            _speechBubbles?.ChainUpdate();
         }
 
         private void LateUpdate()
