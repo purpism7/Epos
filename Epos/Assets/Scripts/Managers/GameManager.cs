@@ -21,6 +21,9 @@ namespace Managers
         private readonly BattleSpeechBubbles _speechBubbles = new BattleSpeechBubbles();
         private readonly BattleCameraFraming _battleCamera = new BattleCameraFraming();
         private readonly BattleOcclusionOutlines _occlusionOutlines = new BattleOcclusionOutlines();
+        private readonly BattleRangedBolts _rangedBolts = new BattleRangedBolts();
+        private readonly BattleUltimateVisuals _ultimateVisuals = new BattleUltimateVisuals();
+        private readonly BattleUltimateCutIn _ultimateCutIn = new BattleUltimateCutIn();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -74,6 +77,9 @@ namespace Managers
                 rulesSettings.ToHeavyAttackRules(), rulesSettings.ToJudgementRules(), logBattleEvents, new ResourcesCharacterDataSource());
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont));
             _damageNumbers?.Initialize(_battleManager, battleResultFont);
+            _rangedBolts?.Initialize(_battleManager, rulesSettings.ToBattleRules().TicksPerSecond);
+            _ultimateVisuals?.Initialize(_battleManager, rulesSettings.ToBattleRules().TicksPerSecond);
+            _ultimateCutIn?.Initialize(_battleManager, battleResultFont);
             if (showReasonSpeech)
                 _speechBubbles?.Initialize(_battleManager, battleResultFont, rulesSettings.ToBattleRules().TicksPerSecond);
             _battleCamera?.Initialize(_battleManager, frameKnightBattle);
@@ -91,6 +97,9 @@ namespace Managers
             _battleManager?.Activate();
             _survivalMode?.Activate();
             _damageNumbers?.Activate();
+            _rangedBolts?.Activate();
+            _ultimateVisuals?.Activate();
+            _ultimateCutIn?.Activate();
             _speechBubbles?.Activate();
             _battleCamera?.Activate();
             if (showOcclusionOutlines)
@@ -107,6 +116,9 @@ namespace Managers
             _battleManager?.Deactivate();
             _survivalMode?.Deactivate();
             _damageNumbers?.Deactivate();
+            _rangedBolts?.Deactivate();
+            _ultimateVisuals?.Deactivate();
+            _ultimateCutIn?.Deactivate();
             _speechBubbles?.Deactivate();
             _battleCamera?.Deactivate();
             _occlusionOutlines?.Deactivate();
@@ -125,6 +137,10 @@ namespace Managers
             _survivalMode?.ChainUpdate();
             // 피해 숫자(표현): 떠 있는 숫자를 올리고 흐리게 한다.
             _damageNumbers?.ChainUpdate();
+            // 원거리 탄(표현): 원거리 유닛의 새 휘두르기에 탄을 띄워 맞는 순간에 닿게 한다.
+            _rangedBolts?.ChainUpdate();
+            _ultimateVisuals?.ChainUpdate();
+            _ultimateCutIn?.ChainUpdate();
             // 까닭 말풍선(표현): 말한 기사를 따라가고 흐려진다.
             _speechBubbles?.ChainUpdate();
             // 가려진 기사 윤곽(표현): 캐릭터 그림을 옮긴 뒤 가림을 잰다.

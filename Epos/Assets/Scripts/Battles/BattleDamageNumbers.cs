@@ -27,6 +27,9 @@ namespace Battles
         private const float FallbackHeight = 2.2f;   // 그림 높이를 못 읽으면 발(시뮬 자리)에서 이만큼 위
         private const float RiseDistance = 0.8f;
         private const float SideStep = 0.3f;         // 같은 자리에 연달아 뜨면 겹치지 않게 좌 · 가운데 · 우로 번갈아
+        private const float NumberWidth = 2f;        // 떠 있는 숫자와 가로로 이보다 가깝고(두 자리 숫자 폭 ≈ 1.2 + 틈 — 1.2 는 붙어 «3013» 으로 읽혔다)
+        private const float NumberHeight = 0.8f;     // 세로로 이보다 가까우면 겹친 것 — 옆(오른쪽 · 왼쪽)으로, 그래도 겹치면 위로 비킨다 ⚑
+        private const int NumberMaxStack = 4;
         private const float FontSize = 9f;
         private const float OutlineWidth = 0.35f;
         private const int SortingOrder = 32010;      // HP 바(32000 · 32001)보다 위
@@ -37,10 +40,18 @@ namespace Battles
         private static readonly Color GuardedColor = new Color(0.45f, 0.85f, 1f, 1f);
         private static readonly Color ParriedColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color EvadedColor = new Color(0.85f, 1f, 0.85f, 1f);
+        private static readonly Color SkillNameColor = new Color(1f, 0.95f, 0.6f, 1f);   // 액티브 스킬 이름(⚑ 옅은 금색 — 궁극기의 금색 섬광과 겹치지 않게 옅게)
 
         private const float WordAboveNumber = 1.1f;  // 결과 글자는 피해 숫자가 다 떠오른 자리보다 이만큼 위에(떠오르지 않음)
         private const float WordFontSize = 12f;
         private const float WordOutlineWidth = 0.2f;
+
+        // 액티브 스킬 이름: 쓴 캐릭터의 HP 바 바로 위(결과 글자처럼 높이 띄우면 붐빌 때 다른 캐릭터 위에 얹혀 누가 썼는지 헷갈린다).
+        // 다른 스킬 이름과 겹치면 한 줄씩 위로 쌓는다(같은 틱에 맞붙은 둘이 쓰는 일이 흔하다). ⚑
+        private const float SkillNameAboveHead = 0.7f;
+        private const float SkillNameLineHeight = 1.3f;
+        private const float SkillNameOverlapWidth = 5f;   // 가로로 이보다 가까우면 겹친 것으로 본다(이름 넉 자 너비쯤)
+        private const int SkillNameMaxStack = 4;
 
         private sealed class Entry
         {
@@ -49,6 +60,8 @@ namespace Battles
             public Vector3 StartPosition;
             public float Age;
             public bool Rises;
+            public bool IsSkillName;
+            public bool IsNumber;
         }
 
         private readonly List<Entry> _entries = new List<Entry>(InitialPoolSize);
@@ -122,12 +135,24 @@ namespace Battles
             switch (battleEvent.Kind)
             {
                 case BattleEventKind.Hit:
+                case BattleEventKind.UltHit:   // 궁극기 · 호응의 타격도 같은 피해 숫자
                     if (battleEvent.Value <= 0)
                         return;
 
                     // 맞은 유닛 = Target.
                     float startY = HeadY(battleEvent.TargetId, battleEvent.Position, out bool isAllyHit);
                     Show(battleEvent.Position.x, startY, battleEvent.Value, isAllyHit ? AllyHitColor : EnemyHitColor);
+                    return;
+
+                // 액티브 스킬 — 맞은 유닛에 피해 숫자 · 쓴 유닛 머리 위에 스킬 이름.
+                case BattleEventKind.Skill:
+                    if (battleEvent.Value > 0)
+                    {
+                        float hitY = HeadY(battleEvent.TargetId, battleEvent.Position, out bool isAllyTarget);
+                        Show(battleEvent.Position.x, hitY, battleEvent.Value, isAllyTarget ? AllyHitColor : EnemyHitColor);
+                    }
+
+                    ShowSkillName(battleEvent.SourceId);
                     return;
 
                 // 강공격의 결과 — 받은 유닛 = Source.
@@ -157,6 +182,93 @@ namespace Battles
             entry.GameObject.SetActive(true);
         }
 
+        // 스킬 이름은 캐릭터의 인스펙터 칸에서 읽는다(비어 있으면 띄우지 않는다). 쓴 유닛의 지금 자리 위.
+        private void ShowSkillName(int unitId)
+        {
+            if (!_battleManager.TryGetCharacter(unitId, out Character character) || !_battleManager.TryGetUnit(unitId, out var unit))
+                return;
+
+            string skillName = character.BattleStats?.SkillName;
+            if (string.IsNullOrEmpty(skillName))
+                return;
+
+            float x = unit.Position.x;
+            float startY = StackAboveSkillNames(x, HeadY(unitId, unit.Position, out _) + SkillNameAboveHead);
+            var entry = Spawn(x, startY, SkillNameColor, sideStep: false, rises: false);
+            if (entry == null)
+                return;
+
+            entry.IsSkillName = true;
+            SetStyle(entry, WordFontSize, FontStyles.Bold, WordOutlineWidth);
+            entry.Text.SetText(skillName);   // 인스펙터의 문자열을 그대로 쓴다(새로 만들지 않는다)
+            entry.GameObject.SetActive(true);
+        }
+
+        // 떠 있는 다른 스킬 이름과 겹치면 그 위 줄로 올린다(몇 번까지).
+        private float StackAboveSkillNames(float x, float y)
+        {
+            for (int pass = 0; pass < SkillNameMaxStack; pass++)
+            {
+                bool moved = false;
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    var other = _entries[i];
+                    if (!other.IsSkillName || other.GameObject == null || !other.GameObject.activeSelf)
+                        continue;
+
+                    if (Mathf.Abs(other.StartPosition.x - x) < SkillNameOverlapWidth && Mathf.Abs(other.StartPosition.y - y) < SkillNameLineHeight)
+                    {
+                        y = other.StartPosition.y + SkillNameLineHeight;
+                        moved = true;
+                    }
+                }
+
+                if (!moved)
+                    break;
+            }
+
+            return y;
+        }
+
+        // 떠 있는 피해 숫자(지금 자리)와 겹치면 오른쪽 · 왼쪽으로 한 숫자 폭만큼 비키고, 셋 다 막히면 겹친 숫자 위로 올린다.
+        // 붙어 뜬 «12» · «8» 이 «128» 로 읽히던 것을 막는다(12-19).
+        private void AvoidFloatingNumbers(ref float x, ref float y)
+        {
+            float baseX = x;
+            for (int side = 0; side < 3; side++)
+            {
+                float candidateX = baseX + (side == 0 ? 0f : side == 1 ? NumberWidth : -NumberWidth);
+                if (!OverlapsFloatingNumber(candidateX, y, out _))
+                {
+                    x = candidateX;
+                    return;
+                }
+            }
+
+            for (int pass = 0; pass < NumberMaxStack && OverlapsFloatingNumber(x, y, out float otherY); pass++)
+                y = otherY + NumberHeight;
+        }
+
+        private bool OverlapsFloatingNumber(float x, float y, out float otherY)
+        {
+            otherY = y;
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                var other = _entries[i];
+                if (!other.IsNumber || other.GameObject == null || !other.GameObject.activeSelf)
+                    continue;
+
+                Vector3 position = other.GameObject.transform.position;
+                if (Mathf.Abs(position.x - x) < NumberWidth && Mathf.Abs(position.y - y) < NumberHeight)
+                {
+                    otherY = position.y;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // 그 유닛 그림의 위 끝 + 틈(못 읽으면 발에서 FallbackHeight 위). 아군인지도 알려 준다.
         private float HeadY(int unitId, Vector2 position, out bool isAlly)
         {
@@ -175,10 +287,12 @@ namespace Battles
 
         private void Show(float x, float y, int value, Color color)
         {
-            var entry = Spawn(x, y, color, sideStep: true, rises: true);
+            AvoidFloatingNumbers(ref x, ref y);
+            var entry = Spawn(x, y, color, sideStep: false, rises: true);
             if (entry == null)
                 return;
 
+            entry.IsNumber = true;
             SetStyle(entry, FontSize, FontStyles.Normal, OutlineWidth);
             entry.Text.SetText("{0}", value);   // 형식 인자로 넘겨 문자열을 새로 만들지 않는다
             entry.GameObject.SetActive(true);
@@ -194,6 +308,8 @@ namespace Battles
             entry.StartPosition = new Vector3(x + side, y, 0f);
             entry.Age = 0f;
             entry.Rises = rises;
+            entry.IsSkillName = false;
+            entry.IsNumber = false;
             entry.GameObject.transform.position = entry.StartPosition;
             entry.Text.color = color;
             entry.Text.alpha = 1f;

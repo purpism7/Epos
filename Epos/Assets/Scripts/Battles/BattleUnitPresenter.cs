@@ -42,6 +42,7 @@ namespace Battles
         private bool _hasShownActivity = false;
         private BattleUnitActivity _shownActivity = BattleUnitActivity.Idle;
         private int _shownAttackSerial = 0;
+        private int _shownSkillSerial = 0;
 
         // 시뮬이 서기(Idle)를 내리 이어 온 틱 수(ChaseToIdleHoldTicks 에서 멈춘다). ObserveTick 이 틱마다 센다.
         private int _consecutiveIdleTicks = 0;
@@ -73,6 +74,7 @@ namespace Battles
             _hasShownActivity = false;
             _shownActivity = BattleUnitActivity.Idle;
             _shownAttackSerial = 0;
+            _shownSkillSerial = 0;
             _consecutiveIdleTicks = 0;
             _chasedSincePresent = false;
             _downTicks = 0;
@@ -111,8 +113,8 @@ namespace Battles
                 _chasedSincePresent = false;
         }
 
-        /// <summary>프레임마다 마지막 틱의 상태를 그림에 옮긴다. currentTick = 시뮬의 마지막 틱(강공격 예고가 차오르는 정도).</summary>
-        public void Present(BattleUnit unit, int currentTick)
+        /// <summary>프레임마다 마지막 틱의 상태를 그림에 옮긴다. currentTick = 시뮬의 마지막 틱(강공격 예고가 차오르는 정도) · target = 지금 표적(없으면 null).</summary>
+        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null)
         {
             // 캐릭터가 파괴됐으면(유니티 null) 아무것도 하지 않는다.
             if (unit == null || _character == null)
@@ -130,7 +132,7 @@ namespace Battles
             _hpBar.Present(unit);
 
             _defenseVisuals ??= new BattleDefenseVisuals(_character, _ticksPerSecond);
-            _defenseVisuals.Present(unit, currentTick);
+            _defenseVisuals.Present(unit, currentTick, target);
 
             // 그림을 먼저 고른다(새 그림은 이 쪽을 보고 한 번만 튼다). 그 뒤 바뀐 방향만 반영한다(같으면 아무 일 없음).
             // 쓰러진 뒤에는 방향을 바꾸지 않는다(쓰러진 그림이 뒤집히지 않게).
@@ -168,6 +170,21 @@ namespace Battles
                 activity = BattleUnitActivity.Chasing;
 
             bool isNewActivity = !_hasShownActivity || activity != _shownActivity;
+
+            // 액티브 스킬: 서서 쓴 스킬은 공격 그림을 한 번 튼다(스킬 모션이 생기기 전까지 ⚑ — 스킬은 휘두르는 중이 아닐 때만 쓴다).
+            // 다음 프레임의 서기는 공격 그림이 끝날 때까지 기다린다(TryShowIdle).
+            if (unit.SkillSerial != _shownSkillSerial)
+            {
+                _shownSkillSerial = unit.SkillSerial;
+                if (activity == BattleUnitActivity.Idle)
+                {
+                    actionController.ShowAttack(unit.LookDirection);
+                    _hasShownActivity = true;
+                    _shownActivity = BattleUnitActivity.Attacking;
+                    _shownAttackSerial = unit.AttackSerial;
+                    return;
+                }
+            }
 
             switch (activity)
             {

@@ -32,6 +32,12 @@ namespace Managers
 
         /// <summary>유닛 번호의 시뮬 유닛(표현이 성향 · 편 같은 상태를 읽을 때 — 읽기만 한다). 판이 없거나 번호가 없으면 false.</summary>
         bool TryGetUnit(int unitId, out BattleUnit unit);
+
+        /// <summary>유닛의 보이는 이름(캐릭터 데이터의 이름 — 없으면 캐릭터 오브젝트 이름). 컷인 · 호응 표시가 읽는다.</summary>
+        bool TryGetUnitName(int unitId, out string name);
+
+        /// <summary>caster 가 궁극기를 쓸 때 responder 가 특화 짝으로 호응하면 그 전용 이름(예: 공명 강타). 범용 · 짝 없음이면 false.</summary>
+        bool TryGetComboName(int casterId, int responderId, out string name);
     }
     
     /// <summary>
@@ -61,6 +67,9 @@ namespace Managers
         public BattleOutcome Outcome { get; private set; } = BattleOutcome.Ongoing;
 
         private readonly List<Character> _characters = new List<Character>();                    // [유닛 번호]
+        private readonly List<string> _unitNames = new List<string>();                         // [유닛 번호] 판을 시작할 때 데이터에서
+        // 특화 짝의 전용 이름: (궁극기 쓴 유닛, 호응 유닛) → 이름. 판을 시작할 때 짝 표에서.
+        private readonly Dictionary<(int, int), string> _comboNames = new Dictionary<(int, int), string>();
         private readonly List<BattleUnitPresenter> _presenters = new List<BattleUnitPresenter>(); // [유닛 번호]
         // 다시 하기가 같은 배치로 시작하도록 처음 등록할 때의 편 · 자리를 적어 둔다. [유닛 번호]
         private readonly List<BattleTeam> _teams = new List<BattleTeam>();
@@ -177,6 +186,17 @@ namespace Managers
             return _simulation != null && _simulation.TryGetUnit(unitId, out unit);
         }
 
+        public bool TryGetUnitName(int unitId, out string name)
+        {
+            name = (uint)unitId < (uint)_unitNames.Count ? _unitNames[unitId] : null;
+            return !string.IsNullOrEmpty(name);
+        }
+
+        public bool TryGetComboName(int casterId, int responderId, out string name)
+        {
+            return _comboNames.TryGetValue((casterId, responderId), out name);
+        }
+
         // 전투에 들어갈 캐릭터와 처음 편 · 자리를 한 번 적어 둔다(다시 하기도 이 배치를 쓴다).
         private void CollectCharacters(CharacterManager characterManager)
         {
@@ -229,6 +249,63 @@ namespace Managers
 
                 int unitId = _simulation.AddUnit(_teams[i], _startPositions[i], stats);
                 Debug.Assert(unitId == i, "[BattleManager] 유닛 번호와 캐릭터 칸 번호가 어긋났습니다.");
+            }
+
+            CollectUnitNames(characterData);
+            AddBonds(characterData);
+        }
+
+        // 보이는 이름: 기사 데이터 → 종류 데이터 → 캐릭터 오브젝트 이름.
+        private void CollectUnitNames(CharacterDataTable characterData)
+        {
+            _unitNames.Clear();
+            for (int i = 0; i < _characters.Count; i++)
+            {
+                var character = _characters[i];
+                string dataId = character != null ? character.DataId : null;
+                string name = null;
+                if (!string.IsNullOrEmpty(dataId))
+                {
+                    if (characterData.TryGetKnight(dataId, out var knight) && !string.IsNullOrEmpty(knight.Name))
+                        name = knight.Name;
+                    else if (characterData.TryGetKind(dataId, out var kind) && !string.IsNullOrEmpty(kind.Name))
+                        name = kind.Name;
+                }
+
+                _unitNames.Add(name ?? (character != null ? character.name : string.Empty));
+            }
+        }
+
+        // 호응 짝(스킬 · 연계 한 장 3절 🔵 — 적은 호응하지 않는다(현 단계) → 우리 편끼리만): 짝 표에서 켜진 짝을 시뮬에 넣는다.
+        private void AddBonds(CharacterDataTable characterData)
+        {
+            _comboNames.Clear();
+            var bonds = BondTable.LoadFromResources();
+            for (int a = 0; a < _characters.Count; a++)
+            {
+                if (_teams[a] != BattleTeam.Ally || _characters[a] == null)
+                    continue;
+
+                for (int b = a + 1; b < _characters.Count; b++)
+                {
+                    if (_teams[b] != BattleTeam.Ally || _characters[b] == null)
+                        continue;
+
+                    string idA = _characters[a].DataId;
+                    string idB = _characters[b].DataId;
+                    if (!bonds.TryFind(characterData, idA, idB, out var bond) || !bond.On)
+                        continue;
+
+                    int specialFrom = BattleUnit.NoId;
+                    if (BondTable.IsSpecialFrom(characterData, bond.Special, idA))
+                        specialFrom = a;
+                    else if (BondTable.IsSpecialFrom(characterData, bond.Special, idB))
+                        specialFrom = b;
+
+                    _simulation.AddBond(a, b, bond.Near ?? 0f, specialFrom, bond.Special != null && bond.Special.Widens);
+                    if (specialFrom != BattleUnit.NoId && !string.IsNullOrEmpty(bond.Special.Name))
+                        _comboNames[(specialFrom, specialFrom == a ? b : a)] = bond.Special.Name;
+                }
             }
         }
 
@@ -293,8 +370,12 @@ namespace Managers
         {
             for (int unitId = 0; unitId < _presenters.Count; unitId++)
             {
-                if (_simulation.TryGetUnit(unitId, out var unit))
-                    _presenters[unitId].Present(unit, _simulation.CurrentTick);
+                if (!_simulation.TryGetUnit(unitId, out var unit))
+                    continue;
+
+                // 표적(없으면 null) — 원거리 강공격 예고를 표적 발밑에 그린다.
+                _simulation.TryGetUnit(unit.TargetId, out var target);
+                _presenters[unitId].Present(unit, _simulation.CurrentTick, target);
             }
         }
 
@@ -306,6 +387,26 @@ namespace Managers
                 case BattleEventKind.Hit:
                     _simulation.TryGetUnit(battleEvent.TargetId, out var target);
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} → {GetCharacterName(battleEvent.TargetId)} 피해 {battleEvent.Value} (HP {target?.Hp ?? 0}/{target?.MaxHp ?? 0})");
+                    break;
+
+                case BattleEventKind.Skill:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 액티브 스킬 → {GetCharacterName(battleEvent.TargetId)} 피해 {battleEvent.Value}");
+                    break;
+
+                case BattleEventKind.UltStart:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 궁극기 예고 → {GetCharacterName(battleEvent.TargetId)} ({battleEvent.Value}틱)");
+                    break;
+
+                case BattleEventKind.UltFire:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 궁극기 발동 (맞힘 {battleEvent.Value})");
+                    break;
+
+                case BattleEventKind.UltHit:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 궁극기 타격 → {GetCharacterName(battleEvent.TargetId)} 피해 {battleEvent.Value}");
+                    break;
+
+                case BattleEventKind.Combo:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 호응({(ComboAction)battleEvent.Value}) ← {GetCharacterName(battleEvent.TargetId)}");
                     break;
 
                 case BattleEventKind.Down:

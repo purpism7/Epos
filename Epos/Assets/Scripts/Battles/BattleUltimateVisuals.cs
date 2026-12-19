@@ -1,0 +1,459 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+using Battles.Simulation;
+using Commons;
+using Managers;
+
+namespace Battles
+{
+    /// <summary>
+    /// 궁극기 · 호응의 바닥 그림(표현 전용 — 시뮬을 읽기만 한다 · 시뮬 불변).
+    /// - 예고: 내려찍기 = 조준점 둘레 원(차오르는 안쪽 원) · 관통 돌진 = 쓴 유닛에서 조준점까지의 띠(차오르는 띠). 우리 편 금색 · 적 붉은 주황(⚑).
+    /// - 발동: 내려찍기 착지 = 퍼지는 금색 고리 + 짧은 섬광. 넓히기 호응이면 넓힌 반지름의 고리를 한 번 더.
+    /// - 호응: 두 기사 사이 금색 끈(스킬 · 연계 한 장 3절 «두 기사 사이 금색 끈») · 따라 찍기는 조준점에 작은 고리.
+    /// 예고의 차오름은 UltStart 를 받은 때부터 표현 시간으로 잰다(틱을 묻지 않는다).
+    /// </summary>
+    public sealed class BattleUltimateVisuals : Entity
+    {
+        // ── ⚑ 임시값 ──
+        private const int MaxUnits = 64;
+        private const int InitialEffects = 8;
+        private const int TextureSize = 64;
+        private const float RingThickness = 0.1f;            // 고리 굵기(반지름의 몫)
+        private const float BurstSec = 0.45f;
+        private const float FlashSec = 0.15f;
+        private const float ComboLineSec = 0.9f;
+        private const float ComboLineWidth = 0.35f;
+        private const float FollowRingRadius = 1.6f;
+        private const string GroundLayerName = "Field";
+        private const string EffectLayerName = "Effect";
+        private const int GroundSortingOrder = 32002;          // 캐릭터 아래 · 강공격 예고(32000 · 32001) 위
+        private const int EffectSortingOrder = 120;            // 캐릭터 위(막기 고리 100 위)
+
+        private static readonly Color AllyColor = new Color(1f, 0.82f, 0.25f, 1f);
+        private static readonly Color EnemyColor = new Color(1f, 0.38f, 0.18f, 1f);
+        private static readonly Color WidenColor = new Color(0.55f, 0.95f, 1f, 1f);
+        private const float TelegraphRingAlpha = 0.7f;
+        private const float TelegraphFillAlpha = 0.18f;
+
+        private enum EffectKind
+        {
+            Burst,
+            Flash,
+            Line,
+        }
+
+        private sealed class Effect
+        {
+            public GameObject GameObject;
+            public SpriteRenderer Renderer;
+            public EffectKind Kind;
+            public float Age;
+            public float Life;
+            public float FromRadius;
+            public float ToRadius;
+            public int UnitA;
+            public int UnitB;
+            public Color Color;
+            public bool InUse;
+        }
+
+        private sealed class Telegraph
+        {
+            public GameObject Root;
+            public SpriteRenderer Ring;
+            public SpriteRenderer Fill;
+            public SpriteRenderer Band;
+            public SpriteRenderer BandFill;
+            public float StartTime;
+            public float Duration;
+        }
+
+        private readonly List<Effect> _effects = new List<Effect>(InitialEffects);
+        private readonly Telegraph[] _telegraphs = new Telegraph[MaxUnits];
+
+        private IBattleManager _battleManager = null;
+        private int _ticksPerSecond = 60;
+        private GameObject _root = null;
+        private Sprite _ringSprite = null;
+        private Sprite _discSprite = null;
+        private Sprite _squareSprite = null;
+        private int _groundLayerId = 0;
+        private int _effectLayerId = 0;
+
+        public void Initialize(IBattleManager battleManager, int ticksPerSecond)
+        {
+            _battleManager = battleManager;
+            _ticksPerSecond = Mathf.Max(1, ticksPerSecond);
+            _groundLayerId = SortingLayer.NameToID(GroundLayerName);
+            _effectLayerId = SortingLayer.NameToID(EffectLayerName);
+            _ringSprite = CreateCircleSprite("UltRing", ring: true);
+            _discSprite = CreateCircleSprite("UltDisc", ring: false);
+            _squareSprite = CreateSquareSprite();
+
+            _root = new GameObject("BattleUltimateVisuals");
+            for (int i = 0; i < InitialEffects; i++)
+                _effects.Add(CreateEffect());
+        }
+
+        public override void Activate()
+        {
+            if (_battleManager != null)
+            {
+                _battleManager.OnBattleEvent -= OnBattleEvent;
+                _battleManager.OnBattleEvent += OnBattleEvent;
+            }
+
+            base.Activate();
+        }
+
+        public override void Deactivate()
+        {
+            if (_battleManager != null)
+                _battleManager.OnBattleEvent -= OnBattleEvent;
+
+            base.Deactivate();
+        }
+
+        public override void ChainUpdate()
+        {
+            base.ChainUpdate();
+            if (!IsActive || _battleManager == null || _root == null)
+                return;
+
+            PresentTelegraphs();
+
+            float deltaTime = Time.deltaTime;
+            for (int i = 0; i < _effects.Count; i++)
+            {
+                var effect = _effects[i];
+                if (effect.InUse)
+                    Advance(effect, deltaTime);
+            }
+        }
+
+        private void OnBattleEvent(BattleEvent battleEvent)
+        {
+            if (!IsActive)
+                return;
+
+            switch (battleEvent.Kind)
+            {
+                case BattleEventKind.UltStart:
+                    if ((uint)battleEvent.SourceId < MaxUnits)
+                    {
+                        var telegraph = GetTelegraph(battleEvent.SourceId);
+                        telegraph.StartTime = Time.time;
+                        telegraph.Duration = Mathf.Max(0.01f, battleEvent.Value / (float)_ticksPerSecond);
+                    }
+                    return;
+
+                case BattleEventKind.UltFire:
+                    if (_battleManager.TryGetUnit(battleEvent.SourceId, out var caster) && caster.Ultimate.Kind == UltimateKind.Smash)
+                    {
+                        Color color = TeamColor(caster.Team);
+                        float radius = caster.Ultimate.Radius;
+                        SpawnBurst(battleEvent.Position, radius * 0.5f, radius * 1.1f, color);
+                        SpawnFlash(battleEvent.Position, radius, color);
+                    }
+                    return;
+
+                case BattleEventKind.Combo:
+                    SpawnLine(battleEvent.SourceId, battleEvent.TargetId);
+                    if (battleEvent.Value == (int)ComboAction.Widen &&
+                        _battleManager.TryGetUnit(battleEvent.TargetId, out var widened) && widened.Ultimate.Kind == UltimateKind.Smash)
+                    {
+                        float radius = widened.Ultimate.Radius;
+                        SpawnBurst(battleEvent.Position, radius, radius * 1.6f, WidenColor);
+                    }
+                    else if (battleEvent.Value == (int)ComboAction.Follow)
+                    {
+                        SpawnBurst(battleEvent.Position, FollowRingRadius * 0.5f, FollowRingRadius * 1.6f, AllyColor);
+                    }
+                    return;
+            }
+        }
+
+        // 예고 중인 유닛마다 원 · 띠를 그린다(예고가 끝나면 숨긴다).
+        private void PresentTelegraphs()
+        {
+            for (int unitId = 0; unitId < MaxUnits; unitId++)
+            {
+                var telegraph = _telegraphs[unitId];
+                bool known = _battleManager.TryGetUnit(unitId, out var unit) && unit != null;
+                bool show = known && unit.IsUltTelegraphing && !unit.IsDown;
+                if (!show)
+                {
+                    if (telegraph != null && telegraph.Root.activeSelf)
+                        telegraph.Root.SetActive(false);
+                    if (!known)
+                        break;
+                    continue;
+                }
+
+                telegraph ??= GetTelegraph(unitId);
+                if (!telegraph.Root.activeSelf)
+                {
+                    telegraph.Root.SetActive(true);
+                    if (telegraph.Duration <= 0f)
+                    {
+                        telegraph.StartTime = Time.time;
+                        telegraph.Duration = 1f;
+                    }
+                }
+
+                float progress = Mathf.Clamp01((Time.time - telegraph.StartTime) / telegraph.Duration);
+                Color color = TeamColor(unit.Team);
+                var aim = new Vector3(unit.UltAim.x, unit.UltAim.y, 0f);
+                bool isCharge = unit.Ultimate.Kind == UltimateKind.Charge;
+
+                telegraph.Ring.gameObject.SetActive(!isCharge);
+                telegraph.Fill.gameObject.SetActive(!isCharge);
+                telegraph.Band.gameObject.SetActive(isCharge);
+                telegraph.BandFill.gameObject.SetActive(isCharge);
+
+                if (!isCharge)
+                {
+                    float diameter = unit.Ultimate.Radius * 2f;
+                    telegraph.Ring.transform.position = aim;
+                    telegraph.Ring.transform.localScale = new Vector3(diameter, diameter, 1f);
+                    telegraph.Ring.color = WithAlpha(color, TelegraphRingAlpha);
+                    telegraph.Fill.transform.position = aim;
+                    telegraph.Fill.transform.localScale = new Vector3(diameter * progress, diameter * progress, 1f);
+                    telegraph.Fill.color = WithAlpha(color, TelegraphFillAlpha + 0.15f * progress);
+                    continue;
+                }
+
+                Vector2 from = unit.Position;
+                Vector2 path = unit.UltAim - from;
+                float length = path.magnitude;
+                float width = unit.Ultimate.Radius * 2f;
+                float angle = Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg;
+                PlaceBand(telegraph.Band, from, path, length, width, angle);
+                telegraph.Band.color = WithAlpha(color, TelegraphFillAlpha);
+                PlaceBand(telegraph.BandFill, from, path * progress, length * progress, width, angle);
+                telegraph.BandFill.color = WithAlpha(color, TelegraphFillAlpha + 0.25f);
+            }
+        }
+
+        private static void PlaceBand(SpriteRenderer band, Vector2 from, Vector2 path, float length, float width, float angle)
+        {
+            Vector2 middle = from + path * 0.5f;
+            band.transform.position = new Vector3(middle.x, middle.y, 0f);
+            band.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            band.transform.localScale = new Vector3(Mathf.Max(0.001f, length), width, 1f);
+        }
+
+        private void Advance(Effect effect, float deltaTime)
+        {
+            effect.Age += deltaTime;
+            float t = effect.Age / effect.Life;
+            if (t >= 1f)
+            {
+                effect.InUse = false;
+                effect.GameObject.SetActive(false);
+                return;
+            }
+
+            switch (effect.Kind)
+            {
+                case EffectKind.Burst:
+                {
+                    float eased = 1f - (1f - t) * (1f - t);
+                    float diameter = Mathf.Lerp(effect.FromRadius, effect.ToRadius, eased) * 2f;
+                    effect.GameObject.transform.localScale = new Vector3(diameter, diameter, 1f);
+                    effect.Renderer.color = WithAlpha(effect.Color, 1f - t);
+                    break;
+                }
+
+                case EffectKind.Flash:
+                    effect.Renderer.color = WithAlpha(effect.Color, 0.55f * (1f - t));
+                    break;
+
+                case EffectKind.Line:
+                {
+                    if (!TryGetPosition(effect.UnitA, out Vector2 a) || !TryGetPosition(effect.UnitB, out Vector2 b))
+                    {
+                        effect.InUse = false;
+                        effect.GameObject.SetActive(false);
+                        return;
+                    }
+
+                    // 몸 가운데쯤(발에서 조금 위)을 잇는다.
+                    a.y += 1f;
+                    b.y += 1f;
+                    Vector2 path = b - a;
+                    float angle = Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg;
+                    PlaceBand(effect.Renderer, a, path, path.magnitude, ComboLineWidth, angle);
+                    effect.Renderer.color = WithAlpha(effect.Color, t < 0.7f ? 0.9f : 0.9f * (1f - t) / 0.3f);
+                    break;
+                }
+            }
+        }
+
+        private bool TryGetPosition(int unitId, out Vector2 position)
+        {
+            if (_battleManager.TryGetUnit(unitId, out var unit) && unit != null)
+            {
+                position = unit.Position;
+                return true;
+            }
+
+            position = Vector2.zero;
+            return false;
+        }
+
+        private void SpawnBurst(Vector2 center, float fromRadius, float toRadius, Color color)
+        {
+            var effect = Rent(EffectKind.Burst, _ringSprite, _effectLayerId, EffectSortingOrder, BurstSec, color);
+            effect.FromRadius = fromRadius;
+            effect.ToRadius = toRadius;
+            effect.GameObject.transform.position = new Vector3(center.x, center.y, 0f);
+            effect.GameObject.transform.rotation = Quaternion.identity;
+            effect.GameObject.transform.localScale = new Vector3(fromRadius * 2f, fromRadius * 2f, 1f);
+            effect.GameObject.SetActive(true);
+        }
+
+        private void SpawnFlash(Vector2 center, float radius, Color color)
+        {
+            var effect = Rent(EffectKind.Flash, _discSprite, _groundLayerId, GroundSortingOrder + 1, FlashSec, color);
+            effect.GameObject.transform.position = new Vector3(center.x, center.y, 0f);
+            effect.GameObject.transform.rotation = Quaternion.identity;
+            effect.GameObject.transform.localScale = new Vector3(radius * 2f, radius * 2f, 1f);
+            effect.GameObject.SetActive(true);
+        }
+
+        private void SpawnLine(int unitA, int unitB)
+        {
+            var effect = Rent(EffectKind.Line, _squareSprite, _effectLayerId, EffectSortingOrder - 1, ComboLineSec, AllyColor);
+            effect.UnitA = unitA;
+            effect.UnitB = unitB;
+            effect.GameObject.SetActive(true);
+            Advance(effect, 0f);
+        }
+
+        private Effect Rent(EffectKind kind, Sprite sprite, int layerId, int sortingOrder, float life, Color color)
+        {
+            Effect effect = null;
+            for (int i = 0; i < _effects.Count; i++)
+            {
+                if (!_effects[i].InUse)
+                {
+                    effect = _effects[i];
+                    break;
+                }
+            }
+
+            if (effect == null)
+            {
+                effect = CreateEffect();
+                _effects.Add(effect);
+            }
+
+            effect.InUse = true;
+            effect.Kind = kind;
+            effect.Age = 0f;
+            effect.Life = life;
+            effect.Color = color;
+            effect.Renderer.sprite = sprite;
+            effect.Renderer.sortingLayerID = layerId;
+            effect.Renderer.sortingOrder = sortingOrder;
+            effect.Renderer.color = color;
+            return effect;
+        }
+
+        private Effect CreateEffect()
+        {
+            var gameObject = new GameObject("UltEffect");
+            gameObject.transform.SetParent(_root.transform, false);
+            gameObject.SetActive(false);
+            return new Effect { GameObject = gameObject, Renderer = gameObject.AddComponent<SpriteRenderer>() };
+        }
+
+        private Telegraph GetTelegraph(int unitId)
+        {
+            var telegraph = _telegraphs[unitId];
+            if (telegraph != null)
+                return telegraph;
+
+            var root = new GameObject("UltTelegraph");
+            root.transform.SetParent(_root.transform, false);
+            root.SetActive(false);
+            telegraph = new Telegraph
+            {
+                Root = root,
+                Ring = AddRenderer(root.transform, "Ring", _ringSprite, _effectLayerId, EffectSortingOrder - 2),
+                Fill = AddRenderer(root.transform, "Fill", _discSprite, _groundLayerId, GroundSortingOrder),
+                Band = AddRenderer(root.transform, "Band", _squareSprite, _groundLayerId, GroundSortingOrder),
+                BandFill = AddRenderer(root.transform, "BandFill", _squareSprite, _groundLayerId, GroundSortingOrder + 1),
+            };
+            _telegraphs[unitId] = telegraph;
+            return telegraph;
+        }
+
+        private static SpriteRenderer AddRenderer(Transform parent, string name, Sprite sprite, int layerId, int sortingOrder)
+        {
+            var child = new GameObject(name);
+            child.transform.SetParent(parent, false);
+            var renderer = child.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingLayerID = layerId;
+            renderer.sortingOrder = sortingOrder;
+            return renderer;
+        }
+
+        private static Color TeamColor(BattleTeam team) => team == BattleTeam.Ally ? AllyColor : EnemyColor;
+
+        private static Color WithAlpha(Color color, float alpha) => new Color(color.r, color.g, color.b, Mathf.Clamp01(alpha));
+
+        // 지름 1 월드 단위의 원(고리 또는 부드러운 가장자리의 원판).
+        private static Sprite CreateCircleSprite(string name, bool ring)
+        {
+            var texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = name,
+            };
+
+            var pixels = new Color32[TextureSize * TextureSize];
+            float half = TextureSize * 0.5f;
+            float edge = 1.5f / half;
+            for (int y = 0; y < TextureSize; y++)
+            {
+                for (int x = 0; x < TextureSize; x++)
+                {
+                    float distance = Mathf.Sqrt((x + 0.5f - half) * (x + 0.5f - half) + (y + 0.5f - half) * (y + 0.5f - half)) / half;
+                    float alpha = ring
+                        ? Mathf.Clamp01((1f - distance) / edge) * Mathf.Clamp01((distance - (1f - RingThickness)) / edge)
+                        : Mathf.Clamp01((1f - distance) / (edge * 4f));
+                    pixels[y * TextureSize + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, TextureSize, TextureSize), new Vector2(0.5f, 0.5f), TextureSize);
+        }
+
+        // 1 × 1 월드 단위의 흰 네모(띠 · 끈).
+        private static Sprite CreateSquareSprite()
+        {
+            const int size = 4;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "UltSquare",
+            };
+
+            var pixels = new Color32[size * size];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = new Color32(255, 255, 255, 255);
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+    }
+}

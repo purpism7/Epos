@@ -8,6 +8,7 @@ namespace Battles
     /// <summary>
     /// 강공격 · 막기 · 대시의 가장 싼 표현(표현 전용 — 시뮬을 읽기만 한다 · 결정론 규약 1-1). BattleUnitPresenter 가 틱마다(ObserveTick) · 프레임마다(Present) 부른다.
     /// - 강공격 예고: 공격자 발밑에 닿는 거리만 한 붉은 원 + 맞는 때로 차오르는 안쪽 원(바닥 층).
+    ///   원거리(사거리 RangedMinRange 이상)는 닿는 거리 원이 화면을 다 덮으므로 노린 표적의 발밑에 작은 원으로 그린다(⚑ 2026-12-19 «표적 발밑에 작게»).
     /// - 막기: 막는 동안 몸을 감싸는 굵은 하늘색 고리 + 옅은 하늘색 막(이펙트 층 — 은빛 갑옷 위에서도 보이게). 막는 모션 · 이펙트는 아트가 정할 자리(🔵 판 K «나중에 막기 이펙트와 막는 모션»).
     /// - 대시: 대시 동안 몸에 붙어 움직이는 가속선 셋(🔵 3-38 «가속선은 유닛 몸 위에») + 출발 자리의 작은 먼지(🔵 3-38 «약한 바닥 차기»).
     ///   먼지는 이펙트 층(캐릭터 위)에 그린다 — 바닥 층이면 출발 자리에 선 캐릭터의 발에 가려 보이지 않는다.
@@ -39,6 +40,8 @@ namespace Battles
         private const float DustSpread = 0.45f;               // 먼지 셋의 옆 간격
         private const float DustRise = 0.3f;                  // 차 올린 먼지가 사라지며 이만큼 떠오른다
         private const float FallbackBodyHeight = 1.5f;        // 그림 높이를 못 읽으면 발에서 이만큼 위를 몸 가운데로
+        private const float RangedMinRange = 5f;              // 이 사거리 이상이면 원거리(탄 그림 · 거리 두기와 같은 문턱)
+        private const float TargetMarkRadius = 1.4f;          // 원거리 예고: 표적 발밑 원의 반지름(몸 반경 1 둘레 ⚑)
         private const float MinMoveSqr = 0.000001f;
         private const float MinScale = 0.0001f;
 
@@ -48,8 +51,8 @@ namespace Battles
         private const int GroundSortingOrder = 32000;
         private const int EffectSortingOrder = 100;
 
-        private static readonly Color TelegraphRingColor = new Color(1f, 0.2f, 0.15f, 0.85f);
-        private static readonly Color TelegraphFillColor = new Color(1f, 0.2f, 0.15f, 0.28f);
+        private static readonly Color TelegraphRingColor = new Color(1f, 0.2f, 0.15f, 0.45f);   // ⚑ 0.85 → 0.45(«너무 진하다» — 셋이 다 강공격을 하니 자주 · 겹쳐 뜬다)
+        private static readonly Color TelegraphFillColor = new Color(1f, 0.2f, 0.15f, 0.12f);   // ⚑ 0.28 → 0.12
         private static readonly Color BlockRingColor = new Color(0.45f, 0.85f, 1f, 0.95f);
         private static readonly Color BlockFillColor = new Color(0.45f, 0.85f, 1f, 0.22f);
         private static readonly Color DashLineColor = new Color(1f, 1f, 1f, 0.85f);
@@ -64,6 +67,9 @@ namespace Battles
         private readonly Transform _characterTransform = null;
         private readonly GameObject _root = null;
         private readonly Transform _telegraphRing = null;
+        private readonly SpriteRenderer _telegraphRingRenderer = null;
+        private readonly int _groundLayerId = 0;
+        private readonly int _effectLayerId = 0;
         private readonly Transform _telegraphFill = null;
         private readonly Transform _blockRing = null;
         private readonly Transform _blockFill = null;
@@ -102,9 +108,12 @@ namespace Battles
 
             int groundLayer = LayerOrDefault(GroundLayerName);
             int effectLayer = LayerOrDefault(EffectLayerName);
+            _groundLayerId = groundLayer;
+            _effectLayerId = effectLayer;
 
             _telegraphFill = CreateSprite("TelegraphFill", root, GetDiscSprite(), TelegraphFillColor, groundLayer, GroundSortingOrder);
             _telegraphRing = CreateSprite("TelegraphRing", root, GetRingSprite(), TelegraphRingColor, groundLayer, GroundSortingOrder + 1);
+            _telegraphRingRenderer = _telegraphRing.GetComponent<SpriteRenderer>();
             _blockFill = CreateSprite("BlockFill", root, GetDiscSprite(), BlockFillColor, effectLayer, EffectSortingOrder - 1);
             _blockFill.localScale = new Vector3(BlockRingRadius * 2f, BlockRingRadius * 2f, 1f);
             _blockRing = CreateSprite("BlockRing", root, GetBlockRingSprite(), BlockRingColor, effectLayer, EffectSortingOrder);
@@ -173,8 +182,8 @@ namespace Battles
             _wasDashingTick = isDashing;
         }
 
-        /// <summary>프레임마다(위치를 옮긴 뒤) 부른다. currentTick = 시뮬의 마지막 틱.</summary>
-        public void Present(BattleUnit unit, int currentTick)
+        /// <summary>프레임마다(위치를 옮긴 뒤) 부른다. currentTick = 시뮬의 마지막 틱 · target = 지금 표적(원거리 강공격 예고 자리 — 없으면 null).</summary>
+        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null)
         {
             if (unit == null || _root == null)
                 return;
@@ -187,7 +196,7 @@ namespace Battles
             }
 
             PresentDust();
-            PresentTelegraph(unit, currentTick);
+            PresentTelegraph(unit, currentTick, target);
             bool isBlocking = unit.Activity == BattleUnitActivity.Blocking;
             SetActive(_blockRing, isBlocking);
             SetActive(_blockFill, isBlocking);
@@ -203,7 +212,8 @@ namespace Battles
         }
 
         // 강공격 준비 중이면 닿는 거리 원 + 맞는 때로 차오르는 안쪽 원. 맞으면(또는 끊기면) 사라진다.
-        private void PresentTelegraph(BattleUnit unit, int currentTick)
+        // 원거리는 노린 표적 발밑에 작은 원(표적 자리는 틱마다 시뮬 자리 = 그 캐릭터의 그림 자리). 표적을 못 읽으면 예전처럼 공격자 발밑.
+        private void PresentTelegraph(BattleUnit unit, int currentTick, BattleUnit target)
         {
             int hitTick = unit.HeavyHitTick;
             bool show = hitTick != BattleUnit.NoTick;
@@ -212,10 +222,37 @@ namespace Battles
             if (!show)
                 return;
 
-            float diameter = unit.HeavyReach * 2f;
             float progress = Mathf.Clamp01(1f - (float)(hitTick - currentTick) / Mathf.Max(1, unit.HeavyHitTicks));
-            _telegraphRing.localPosition = Vector3.zero;
-            _telegraphFill.localPosition = Vector3.zero;
+            float diameter;
+            bool atTarget = unit.AttackRange >= RangedMinRange && target != null;
+            // 작은 표적 원은 막기 고리만큼 굵게(반지름 비례 굵기라 작으면 2~3픽셀로 묻힌다).
+            var ringSprite = atTarget ? GetBlockRingSprite() : GetRingSprite();
+            if (_telegraphRingRenderer != null && _telegraphRingRenderer.sprite != ringSprite)
+                _telegraphRingRenderer.sprite = ringSprite;
+
+            // 표적 원은 고리만 캐릭터 위 층에(앞에 선 기사 · 표적 몸에 가려 안 보이던 것 — 12-19). 안쪽 채움은 바닥 그대로(몸을 물들이지 않게).
+            int ringLayer = atTarget ? _effectLayerId : _groundLayerId;
+            if (_telegraphRingRenderer != null && _telegraphRingRenderer.sortingLayerID != ringLayer)
+            {
+                _telegraphRingRenderer.sortingLayerID = ringLayer;
+                _telegraphRingRenderer.sortingOrder = atTarget ? EffectSortingOrder - 3 : GroundSortingOrder + 1;
+            }
+
+            if (atTarget)
+            {
+                diameter = TargetMarkRadius * 2f;
+                float z = _root.transform.position.z;
+                var feet = new Vector3(target.Position.x, target.Position.y, z);
+                _telegraphRing.position = feet;
+                _telegraphFill.position = feet;
+            }
+            else
+            {
+                diameter = unit.HeavyReach * 2f;
+                _telegraphRing.localPosition = Vector3.zero;
+                _telegraphFill.localPosition = Vector3.zero;
+            }
+
             _telegraphRing.localScale = new Vector3(diameter, diameter, 1f);
             _telegraphFill.localScale = new Vector3(diameter * progress, diameter * progress, 1f);
         }
