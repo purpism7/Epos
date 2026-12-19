@@ -247,6 +247,10 @@ namespace Managers
                         Debug.LogWarning($"[BattleManager] {character.name}: 캐릭터 데이터에 id '{dataId}' 가 없어 인스펙터 능력치를 씁니다.");
                 }
 
+                // 편성 화면에서 고른 성향(⚑ 시험용)이 있으면 데이터 값보다 앞선다.
+                if (character != null && character.TryGetComponent<Battles.Setup.BattleDispositionOverride>(out var dispositionOverride))
+                    stats = stats.WithDisposition(dispositionOverride.Disposition);
+
                 int unitId = _simulation.AddUnit(_teams[i], _startPositions[i], stats);
                 Debug.Assert(unitId == i, "[BattleManager] 유닛 번호와 캐릭터 칸 번호가 어긋났습니다.");
             }

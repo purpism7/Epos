@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine.InputSystem;
 
 using Battles.Result;
+using Battles.Setup;
 using Battles.Simulation;
 using Managers;
 
@@ -11,9 +12,12 @@ namespace Battles
     /// 서바이벌 장면의 판 흐름: 시작하면 바로 싸운다 → 한쪽이 모두 전투 불능이면 결과를 띄운다 → R 키로 같은 배치에서 다시.
     /// 승패를 가르는 규칙은 시뮬 쪽(BattleOutcomeJudge)에 있고, 여기는 결과 화면과 다시 하기 입력만 잇는다.
     /// 판의 이벤트를 세어(BattleResultTally) 결과 창에 «MVP · 연계 n회 · 이긴 이유 3줄»을 함께 띄운다(확정 원리 3절 — 표현 전용).
+    /// 편성 화면이 있는 장면이면 F 키로 편성 화면에 돌아간다(BattleSetupFlow — 고른 것은 그대로).
     /// </summary>
     public sealed class SurvivalMode : BattleMode
     {
+        private const string SetupHintText = "R  다시 하기       F  편성 바꾸기";
+
         private IBattleManager _battleManager = null;
         private BattleResultView _resultView = null;
         private BattleResultTally _tally = null;
@@ -24,6 +28,9 @@ namespace Battles
             _battleManager = battleManager;
             _resultView = resultView;
             _tally = new BattleResultTally(ticksPerSecond);
+
+            if (BattleSetupFlow.IsSetupScene)
+                _resultView?.SetHint(SetupHintText);
         }
 
         public override void Activate()
@@ -61,6 +68,12 @@ namespace Battles
             // 다시 하기는 판이 끝난 뒤에만 받는다.
             if (!IsActive || _battleManager == null || _battleManager.Outcome == BattleOutcome.Ongoing)
                 return;
+
+            if (BattleSetupFlow.IsSetupScene && WasSetupPressed())
+            {
+                BattleSetupFlow.OpenSetup();
+                return;
+            }
 
             if (!WasRestartPressed())
                 return;
@@ -107,6 +120,12 @@ namespace Battles
         private string GetComboName(int casterId, int responderId)
         {
             return _battleManager.TryGetComboName(casterId, responderId, out string name) ? name : null;
+        }
+
+        private static bool WasSetupPressed()
+        {
+            var keyboard = Keyboard.current;
+            return keyboard != null && keyboard.fKey.wasPressedThisFrame;
         }
 
         private static bool WasRestartPressed()

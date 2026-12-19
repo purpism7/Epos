@@ -106,5 +106,13 @@ namespace Battles.Simulation
             AttackDurationSec = attackDurationSec;
             AttackIntervalSec = attackIntervalSec;
         }
+
+        /// <summary>성향만 바꾼 사본(편성 화면이 고른 성향 — 다른 값은 그대로).</summary>
+        public BattleUnitStats WithDisposition(BattleDisposition disposition)
+        {
+            return new BattleUnitStats(MaxHp, AttackDamage, AttackRange, MoveSpeed, AttackHitSec, AttackDurationSec, AttackIntervalSec,
+                BodyRadius, Mass, GuardArt, Nimble, Passive, HeavyAttackCooldownSec, disposition,
+                SkillCooldownSec, SkillDamage, SkillKnockback, Ultimate);
+        }
     }
 }

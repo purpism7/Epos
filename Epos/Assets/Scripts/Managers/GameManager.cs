@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 
 using Battles;
+using Battles.Setup;
 using Characters.Data;
 using Commons;
 using GameStates;
@@ -53,6 +54,9 @@ namespace Managers
 
         private GameState _gameState = null;
 
+        /// <summary>결과 · 피해 숫자에 쓰는 한글 글꼴(편성 화면도 빌려 쓴다). 비었으면 null.</summary>
+        public TMP_FontAsset BattleResultFont => battleResultFont;
+
         private void Awake()
         {
             Debug.Log("GameManager Awake");
@@ -63,6 +67,10 @@ namespace Managers
             // 임시
             // GameInitializer 가 장면을 읽기 전에 만들기 때문에 Awake 에서는 장면 오브젝트가 아직 깨어나지 않아 비활성으로 보인다
             // (꺼진 캐릭터로 여겨 전투에 넣지 못하고, 자식 컴포넌트 찾기도 실패할 수 있다). 장면이 모두 깨어난 뒤인 Start 에서 초기화한다.
+            // 편성 화면이 떠 있으면 전투를 차리지 않는다(«전투 시작»이 장면을 다시 읽어 고른 편성으로 차린다).
+            if (BattleSetupFlow.IsShowingSetup)
+                return;
+
             Initialize();
         }
 

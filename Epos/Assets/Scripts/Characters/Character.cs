@@ -23,6 +23,9 @@ namespace Characters
         /// <summary>캐릭터 데이터 id(기사 또는 종류). 비었으면 Battle Stats 만 쓴다.</summary>
         public string DataId => dataId;
 
+        /// <summary>편성 화면이 장면에 새로 세운 기사의 데이터 id 를 정한다. 전투가 캐릭터를 모으기 전(장면을 읽은 직후)에만 부른다.</summary>
+        public void SetDataId(string id) => dataId = id ?? string.Empty;
+
         /// <summary>전투 편. 인스펙터의 Battle Side 가 «캐릭터 종류대로»면 DefaultBattleTeam(플레이어 캐릭터 = 아군, 그 밖 = 적).</summary>
         public BattleTeam BattleTeam => battleSide switch
         {

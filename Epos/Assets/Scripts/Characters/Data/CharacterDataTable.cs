@@ -16,6 +16,7 @@ namespace Characters.Data
         private readonly Dictionary<string, CharacterKindData> _kinds = new Dictionary<string, CharacterKindData>(StringComparer.Ordinal);
         private readonly Dictionary<string, KnightData> _knights = new Dictionary<string, KnightData>(StringComparer.Ordinal);
         private readonly List<string> _duplicateIds = new List<string>();
+        private readonly List<KnightData> _knightOrder = new List<KnightData>();
 
         public CharacterDataTable(CharacterKindDataFile kinds, KnightDataFile knights)
         {
@@ -29,6 +30,13 @@ namespace Characters.Data
             {
                 foreach (var knight in knights.Knights)
                     AddUnique(_knights, knight);
+
+                // 파일 차례 그대로(겹친 id 는 먼저 온 것만).
+                foreach (var knight in knights.Knights)
+                {
+                    if (knight != null && !string.IsNullOrEmpty(knight.Id) && _knights.TryGetValue(knight.Id, out var kept) && ReferenceEquals(kept, knight))
+                        _knightOrder.Add(knight);
+                }
             }
         }
 
@@ -44,6 +52,9 @@ namespace Characters.Data
 
         public int KindCount => _kinds.Count;
         public int KnightCount => _knights.Count;
+
+        /// <summary>기사 전부(파일 차례 · 편성 화면의 목록).</summary>
+        public IReadOnlyList<KnightData> Knights => _knightOrder;
 
         public bool TryGetKind(string id, out CharacterKindData kind)
         {
