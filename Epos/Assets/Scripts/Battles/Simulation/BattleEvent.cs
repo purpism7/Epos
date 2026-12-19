@@ -9,7 +9,10 @@ namespace Battles.Simulation
     /// </summary>
     public enum BattleEventKind
     {
-        /// <summary>표적이 바뀜(intent). Source = 고른 유닛, Target = 새 표적(없으면 NoId), Value = 0, Position = 고른 유닛 자리.</summary>
+        /// <summary>
+        /// 표적 · 의도 이유가 바뀜(intent). Source = 고른 유닛, Target = 새 표적(없으면 NoId), Value = 의도 이유(IntentReason — 성향이 없는 유닛은 늘 0),
+        /// Position = 고른 유닛 자리.
+        /// </summary>
         Intent = 0,
         /// <summary>
         /// 기본 공격 · 강공격이 맞음(hit). Source = 공격자, Target = 맞은 유닛, Value = 실제로 깎인 HP(막기 · 패링 뒤 · 같은 틱에 먼저 0 이 됐으면 0),
@@ -30,6 +33,10 @@ namespace Battles.Simulation
         Parried = 7,
         /// <summary>강공격이 빗나감(맞는 순간 닿는 거리 밖). Source = 피한 유닛, Target = 공격자, Value = 0, Position = 피한 유닛 자리.</summary>
         Evaded = 8,
+        /// <summary>물러섬 시작(성향 판단). Source = 물러서는 유닛, Target = NoId, Value = 0, Position = 시작 자리. 이어서 Intent(Value = Retreat)가 나간다.</summary>
+        RetreatStart = 9,
+        /// <summary>물러섬 끝(시간이 다 됨 · 이동 입력). Source = 그 유닛, Target = NoId, Value = 0, Position = 그 자리.</summary>
+        RetreatEnd = 10,
     }
 
     /// <summary>시뮬이 한 틱 동안 모았다가 틱이 끝난 뒤 내주는 가벼운 이벤트 {키, 틱, 주체, 대상, 값, 좌표}. 값 형식이라 만들어도 힙을 쓰지 않는다.</summary>

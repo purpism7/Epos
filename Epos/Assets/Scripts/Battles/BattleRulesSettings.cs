@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 using UnityEngine;
 
 using Battles.Simulation;
@@ -77,6 +79,43 @@ namespace Battles
         [Tooltip("패링 누적 셈의 판 시작 값(0~1). 시도마다 성공률을 더해 1 이상이면 성공(운 없음). ⚑ 0.5")]
         [Range(0f, 1f)] [SerializeField] private float parryChargeStart = 0.5f;
 
+        [Header("성향 판단 ⚑ — 성향이 있는 유닛만(판단 명세 2 · 3단계). 거리는 통의 값 × 몸 반경 비 1.78")]
+        [Tooltip("뭉침 축: 표적 둘레 이 반경(유니티 단위) 안의 적 수를 센다. ⚑ 3.5")]
+        [Min(0f)] [SerializeField] private float clusterRadius = 3.5f;
+
+        [Tooltip("뭉침 축: 이 수(자기 포함)면 1. ⚑ 3")]
+        [Min(1)] [SerializeField] private int clusterMax = 3;
+
+        [Tooltip("깊이 축: 적 무리의 가로 폭이 이보다 좁으면 이 값으로 나눈다. ⚑ 3.5")]
+        [Min(0.01f)] [SerializeField] private float depthMinSpan = 3.5f;
+
+        [Tooltip("맞붙음 = 거리 ≤ 두 사거리 가운데 긴 것 + 이 값. 물러섬의 위협에 쓴다. ⚑ 0.1")]
+        [Min(0f)] [SerializeField] private float engagedSlack = 0.1f;
+
+        [Tooltip("물러섬 기본 문턱(최대 HP 에 대한 비) — 🔵 누구나 물러섬 · 후퇴 거부만 버팀. 성향의 문턱(아래 표)이 있으면 그 값. ⚑ 0.15")]
+        [Range(0f, 1f)] [SerializeField] private float retreatBaseHp = 0.15f;
+
+        [Tooltip("물러섬 위협: 이 거리 안에 적이 있거나 맞붙은 적이 있어야 물러선다. ⚑ 2.7")]
+        [Min(0f)] [SerializeField] private float retreatTriggerDistance = 2.7f;
+
+        [Tooltip("한 번 물러서는 시간(초). ⚑ 2")]
+        [Min(0f)] [SerializeField] private float retreatSec = 2f;
+
+        [Tooltip("물러섬이 끝난 뒤 다시 물러설 수 있기까지(초). ⚑ 6")]
+        [Min(0f)] [SerializeField] private float retreatCooldownSec = 6f;
+
+        [Tooltip("자기 진영 쪽으로 물러설 거리(유니티 단위). ⚑ 5.3")]
+        [Min(0f)] [SerializeField] private float retreatDistance = 5.3f;
+
+        [Tooltip("살아 있는 아군 무리가 있으면 그 가운데보다 적어도 이만큼 뒤에 선다. ⚑ 3.5")]
+        [Min(0f)] [SerializeField] private float retreatBehindAllies = 3.5f;
+
+        [Tooltip("성향의 축 기울임: 가중 = max(0, 기본 가중 × 곱 + 더함). 기본 가중은 위 «표적 점수»의 셋(나머지 축은 0). ⚑ 통의 성향 표")]
+        [SerializeField] private List<DispositionTiltSetting> dispositionTilts = DispositionTiltSetting.CreateDefaults();
+
+        [Tooltip("성향의 물러섬 문턱(없는 성향 = 기본 문턱). 0 = 물러서지 않음. ⚑ 위험 회피 0.35 · 후퇴 거부 0")]
+        [SerializeField] private List<DispositionRetreatSetting> dispositionRetreatHp = DispositionRetreatSetting.CreateDefaults();
+
         public BattleRules ToBattleRules()
         {
             return new BattleRules(ticksPerSecond, decisionSec);
@@ -92,6 +131,69 @@ namespace Battles
         public TargetScoreRules ToTargetScoreRules()
         {
             return new TargetScoreRules(targetNormalizeRadius, targetDistanceWeight, targetHpLackWeight, targetKeepWeight, targetSwitchMargin);
+        }
+
+        public JudgementRules ToJudgementRules()
+        {
+            var tilts = new List<DispositionTilt>(dispositionTilts?.Count ?? 0);
+            if (dispositionTilts != null)
+            {
+                foreach (var row in dispositionTilts)
+                {
+                    if (row != null)
+                        tilts.Add(new DispositionTilt(row.disposition, row.axis, row.multiply, row.add));
+                }
+            }
+
+            var retreatHp = new List<KeyValuePair<BattleDisposition, float>>(dispositionRetreatHp?.Count ?? 0);
+            if (dispositionRetreatHp != null)
+            {
+                foreach (var row in dispositionRetreatHp)
+                {
+                    if (row != null)
+                        retreatHp.Add(new KeyValuePair<BattleDisposition, float>(row.disposition, row.retreatHp));
+                }
+            }
+
+            var retreat = new RetreatRules(retreatBaseHp, retreatTriggerDistance, retreatSec, retreatCooldownSec, retreatDistance, retreatBehindAllies);
+            return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp);
+        }
+    }
+
+    /// <summary>성향 기울임 한 줄(인스펙터).</summary>
+    [System.Serializable]
+    public sealed class DispositionTiltSetting
+    {
+        public BattleDisposition disposition = BattleDisposition.None;
+        public JudgementAxis axis = JudgementAxis.Dist;
+        [Tooltip("기본 가중에 곱한다. 1 = 그대로")]
+        public float multiply = 1f;
+        [Tooltip("곱한 뒤 더한다. 0 = 그대로")]
+        public float add = 0f;
+
+        public static List<DispositionTiltSetting> CreateDefaults()
+        {
+            var rows = new List<DispositionTiltSetting>(JudgementRules.DefaultTilts.Length);
+            foreach (var tilt in JudgementRules.DefaultTilts)
+                rows.Add(new DispositionTiltSetting { disposition = tilt.Disposition, axis = tilt.Axis, multiply = tilt.Multiply, add = tilt.Add });
+            return rows;
+        }
+    }
+
+    /// <summary>성향의 물러섬 문턱 한 줄(인스펙터).</summary>
+    [System.Serializable]
+    public sealed class DispositionRetreatSetting
+    {
+        public BattleDisposition disposition = BattleDisposition.None;
+        [Tooltip("HP 가 최대 HP 의 이 비보다 낮으면 물러선다. 0 = 물러서지 않음")]
+        [Range(0f, 1f)] public float retreatHp = 0f;
+
+        public static List<DispositionRetreatSetting> CreateDefaults()
+        {
+            var rows = new List<DispositionRetreatSetting>(JudgementRules.DefaultRetreatHp.Length);
+            foreach (var pair in JudgementRules.DefaultRetreatHp)
+                rows.Add(new DispositionRetreatSetting { disposition = pair.Key, retreatHp = pair.Value });
+            return rows;
         }
     }
 }

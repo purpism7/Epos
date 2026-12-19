@@ -32,6 +32,17 @@ namespace Characters.Data.EditorTools
 
         private static readonly string[] PassiveMenuForKind = { "비움 (= 없음)", "없음", "패링", "대시" };
         private static readonly PassiveSkill?[] PassiveMenuValues = { null, PassiveSkill.None, PassiveSkill.Parry, PassiveSkill.Dash };
+        private static readonly string[] DispositionMenu =
+        {
+            "비움 (= 없음 · 옛 규칙)", "결투 선호", "보호 우선", "후방 유지", "전방 돌파", "위험 회피",
+            "광역 스킬 선호", "스킬 아끼기", "후퇴 거부", "추격 집착", "라인 고수",
+        };
+        private static readonly KnightDisposition?[] DispositionMenuValues =
+        {
+            null, KnightDisposition.Duel, KnightDisposition.Protect, KnightDisposition.Rearguard, KnightDisposition.Breakthrough,
+            KnightDisposition.Evasive, KnightDisposition.Aoe, KnightDisposition.SaveSkill, KnightDisposition.NoRetreat,
+            KnightDisposition.Pursuit, KnightDisposition.HoldLine,
+        };
 
         [SerializeField] private Tab _tab = Tab.Knights;
         [SerializeField] private string _search = string.Empty;
@@ -542,6 +553,9 @@ namespace Characters.Data.EditorTools
 
             DrawPassivePopup(entry, knight != null ? kind : null);
 
+            if (knight != null)
+                DrawDispositionPopup(knight);
+
             EditorGUILayout.LabelField("메모");
             string memo = EditorGUILayout.TextArea(entry.Memo ?? string.Empty, GUILayout.MinHeight(34f));
             entry.Memo = string.IsNullOrEmpty(memo) ? null : memo;
@@ -581,6 +595,17 @@ namespace Characters.Data.EditorTools
             int index = Array.IndexOf(PassiveMenuValues, entry.Passive);
             int picked = EditorGUILayout.Popup(new GUIContent("패시브", "패시브 기술(임시 키 passive) — 패링 · 대시. 기사가 비우면 종류의 것."), Mathf.Max(0, index), labels);
             entry.Passive = PassiveMenuValues[picked];
+        }
+
+        private static void DrawDispositionPopup(KnightData knight)
+        {
+            // «없음»을 따로 두지 않는다 — 비움과 같은 뜻이라 JSON 에는 키를 적지 않는다.
+            var value = knight.Disposition == KnightDisposition.None ? null : knight.Disposition;
+            int index = Mathf.Max(0, Array.IndexOf(DispositionMenuValues, value));
+            int picked = EditorGUILayout.Popup(new GUIContent("성향",
+                "성향(임시 키 disposition) — 표적 고르기 · 물러섬만 기울인다(능력치 ✗). 비우면 성향 없이 옛 규칙(가장 알맞은 가까운 적 · 물러서지 않음)."),
+                index, DispositionMenu);
+            knight.Disposition = DispositionMenuValues[picked];
         }
 
         private bool DrawGroupHeader(CharacterStatGroup group, bool isKnight, int fieldCount)

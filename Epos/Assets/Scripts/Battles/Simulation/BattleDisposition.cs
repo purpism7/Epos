@@ -1,0 +1,74 @@
+namespace Battles.Simulation
+{
+    /// <summary>
+    /// 성향(🔵 10종 — 성향 · 판단 한 장). 선택만 기울인다 — 능력치를 바꾸지 않는다(🔵 금지선).
+    /// None = 성향 칸이 빈 유닛(몬스터 · 아직 정하지 않은 기사) — 판단 6단계를 쓰지 않고 옛 규칙(표적 점수 기본꼴)대로 한다 ⚑.
+    /// 기록에 쓰일 수 있으므로 있는 값을 바꾸지 말고 뒤에 더한다.
+    /// </summary>
+    public enum BattleDisposition
+    {
+        None = 0,
+        /// <summary>결투 선호 — 센 적과 붙고 표적을 오래 잡는다.</summary>
+        Duel = 1,
+        /// <summary>보호 우선 — 약한 아군을 노리는 적을 친다(구역 · 곁 지킴은 다음 조각 ⚑).</summary>
+        Protect = 2,
+        /// <summary>후방 유지 — 원거리 적을 친다(뒤에 서기는 다음 조각 ⚑).</summary>
+        Rearguard = 3,
+        /// <summary>전방 돌파 — 적 뒷줄로 파고든다.</summary>
+        Breakthrough = 4,
+        /// <summary>위험 회피 — 일찍 물러선다(문턱 ⚑ 0.35).</summary>
+        Evasive = 5,
+        /// <summary>광역 스킬 선호 — 뭉친 적을 친다(궁극기 때의 몫은 스킬이 생긴 뒤 ⚑).</summary>
+        Aoe = 6,
+        /// <summary>스킬 아끼기 — 표적 고르기에는 기울임이 없다(스킬이 생긴 뒤 ⚑).</summary>
+        SaveSkill = 7,
+        /// <summary>후퇴 거부 — 물러서지 않고 표적을 오래 잡는다.</summary>
+        NoRetreat = 8,
+        /// <summary>추격 집착 — 다치고 물러서는 적을 쫓는다.</summary>
+        Pursuit = 9,
+        /// <summary>라인 고수 — 가까운 적을 더 본다(자리 구역 · 진형은 다음 조각 ⚑).</summary>
+        HoldLine = 10,
+    }
+
+    /// <summary>표적 점수의 축(판단 명세 3-2). 값은 모두 0~1. 배열 칸 번호로 쓴다 — 차례를 바꾸지 않는다.</summary>
+    public enum JudgementAxis
+    {
+        /// <summary>가까움 = 1 − 거리 ÷ 정규화 반경.</summary>
+        Dist = 0,
+        /// <summary>잃은 HP = 1 − HP ÷ 최대 HP.</summary>
+        HpLack = 1,
+        /// <summary>지금 표적이면 1.</summary>
+        Keep = 2,
+        /// <summary>뭉침 = 표적 둘레(뭉침 반경)의 적 수(자기 포함) ÷ 뭉침 최대 수.</summary>
+        Cluster = 3,
+        /// <summary>깊이 = 적 무리 안에서 상대 진영 쪽으로 얼마나 뒤에 있나(x 기준 · 아군 = 왼쪽).</summary>
+        Depth = 4,
+        /// <summary>아군 위협 = 1 − (가장 약한 아군과의 거리 ÷ 정규화 반경).</summary>
+        AllyThreat = 5,
+        /// <summary>강함 = 최대 HP ÷ 살아 있는 적 가운데 가장 큰 최대 HP(다쳐도 안 바뀐다).</summary>
+        Strength = 6,
+        /// <summary>물러서는 중이면 1.</summary>
+        Fleeing = 7,
+        /// <summary>원거리 적이 내 사거리 안이면 1 — 유니티 시뮬에는 아직 원거리 유닛이 없어 늘 0 ⚑.</summary>
+        Ranged = 8,
+    }
+
+    /// <summary>
+    /// 의도 이유(판단 명세 3-8). Intent 이벤트의 Value 로 나간다(성향이 있는 유닛만 — 성향이 없으면 Value 0 = Nearest).
+    /// 기록에 쓰일 수 있으므로 있는 값을 바꾸지 말고 뒤에 더한다.
+    /// </summary>
+    public enum IntentReason
+    {
+        /// <summary>가장 가까운 후보(또는 다른 축이 앞서지 않음).</summary>
+        Nearest = 0,
+        Weakest = 1,
+        Cluster = 2,
+        Backline = 3,
+        Protect = 4,
+        Duel = 5,
+        Fleeing = 6,
+        Ranged = 7,
+        /// <summary>물러섬(표적 없음).</summary>
+        Retreat = 8,
+    }
+}

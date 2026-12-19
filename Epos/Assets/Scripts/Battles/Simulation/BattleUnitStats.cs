@@ -58,14 +58,19 @@ namespace Battles.Simulation
         /// <summary>강공격 간격(초) — 강공격을 한 번 시작한 뒤 다음 강공격까지. 0 이면 강공격을 하지 않는다(기본 공격만).</summary>
         public float HeavyAttackCooldownSec { get; }
 
+        /// <summary>성향. None(비움)이면 판단 6단계를 쓰지 않는다(옛 규칙 그대로).</summary>
+        public BattleDisposition Disposition { get; }
+
         /// <param name="guardArt">방어술. 비우면 10.</param>
         /// <param name="nimble">민첩. 비우면 10.</param>
         /// <param name="heavyAttackCooldownSec">강공격 간격(초). 비우거나 0 이면 강공격 없음.</param>
+        /// <param name="disposition">성향. 비우면 없음.</param>
         public BattleUnitStats(int maxHp, int attackDamage, float attackRange, float moveSpeed,
             float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass,
             int guardArt = DefaultSkill, int nimble = DefaultSkill, BattlePassive passive = BattlePassive.None,
-            float heavyAttackCooldownSec = 0f)
+            float heavyAttackCooldownSec = 0f, BattleDisposition disposition = BattleDisposition.None)
         {
+            Disposition = disposition;
             GuardArt = guardArt;
             Nimble = nimble;
             Passive = passive;

@@ -14,6 +14,9 @@ namespace Characters.Data
         /// <summary>종류(병종) id — kinds.json 의 id.</summary>
         [JsonProperty("kind", Order = -8)] public string Kind = string.Empty;
 
+        /// <summary>성향(선택만 기울인다 — 능력치 ✗). 비우면 없음 — 판단 6단계를 쓰지 않는다. 종류에는 없다(기사 개인의 것).</summary>
+        [JsonProperty("disposition", Order = -7)] public KnightDisposition? Disposition;
+
         // ── 몸(9칸 · 1~20) ──
 
         [CharacterStat(CharacterStatGroup.Body, "힘", "물리 출력 · 밀어냄", Min = 1, Max = 20, Default = 10)]

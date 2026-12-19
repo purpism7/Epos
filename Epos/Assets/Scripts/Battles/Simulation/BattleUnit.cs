@@ -29,6 +29,8 @@ namespace Battles.Simulation
         /// <summary>대시 중 — 공격자에게서 멀어지는 쪽으로 빠르게 나아간다(무적 아님 — 맞는 순간의 거리로만 피한다).
         /// 대시가 끝난 뒤 그 강공격이 맞거나 끊길 때까지는 Idle 로 서서 공격자를 본다(다시 걸어 들어가지 않는다).</summary>
         Dashing = 7,
+        /// <summary>물러서는 중(성향 판단 — 판단 명세 2-6) — 물러설 자리로 달려가고 공격하지 않는다. 자리에 닿으면 Idle 로 선다.</summary>
+        Retreating = 8,
     }
 
     /// <summary>
@@ -67,6 +69,9 @@ namespace Battles.Simulation
         public int GuardArt { get; }
         public int Nimble { get; }
         public BattlePassive Passive { get; }
+
+        /// <summary>성향(선택만 기울인다 — 능력치를 바꾸지 않는다). None 이면 판단 6단계를 쓰지 않는다.</summary>
+        public BattleDisposition Disposition { get; }
 
         /// <summary>강공격 간격(틱). 0 이면 강공격을 하지 않는다.</summary>
         public int HeavyAttackCooldownTicks { get; }
@@ -121,6 +126,14 @@ namespace Battles.Simulation
         public int EvadeThreatId { get; internal set; } = NoId;
         public bool IsEvading => EvadeThreatId != NoId;
 
+        /// <summary>지금 의도의 이유(성향이 있는 유닛만 — 없으면 늘 Nearest). Intent 이벤트의 Value 와 같다.</summary>
+        public IntentReason IntentReason { get; internal set; } = IntentReason.Nearest;
+
+        /// <summary>물러서는 중인가(성향 판단). 물러설 자리로 가고 공격하지 않는다.</summary>
+        public bool IsRetreating { get; internal set; }
+        /// <summary>물러설 자리(물러섬을 시작할 때 정한다).</summary>
+        public Vector2 RetreatPoint { get; internal set; } = Vector2.zero;
+
         /// <summary>지금 휘두르는 강공격이 맞을 틱. 강공격 준비 중이 아니면(기본 공격 · 이미 맞음 · 휘두르지 않음) NoTick.</summary>
         public int HeavyHitTick => IsSwinging && IsHeavySwing && !HasHitThisSwing ? SwingStartTick + HeavyHitTicks : NoTick;
 
@@ -156,6 +169,10 @@ namespace Battles.Simulation
         internal int ParryCharge { get; set; }
         // 받아쳐진 뒤 이 틱 전까지 굳어 아무것도 하지 않는다(이동 입력도 받지 않는다).
         internal int StaggerEndTick { get; set; }
+        // 물러섬: 시작한 틱 · 이 틱에 끝난다 · 다음 물러섬을 시작할 수 있는 틱(끝난 뒤 쿨). 물러선 적이 없으면 NoTick.
+        internal int RetreatStartTick { get; set; } = NoTick;
+        internal int RetreatEndTick { get; set; } = NoTick;
+        internal int NextRetreatTick { get; set; }
 
         /// <summary>지금 휘두르기의 맞는 때 · 전체 길이(틱) — 강공격이면 강공격 값.</summary>
         internal int SwingHitTicks => IsHeavySwing ? HeavyHitTicks : AttackHitTicks;
@@ -163,6 +180,12 @@ namespace Battles.Simulation
 
         internal bool IsDashing(int now) => now < DashEndTick;
         internal bool IsStaggered(int now) => now < StaggerEndTick;
+
+        /// <summary>
+        /// 틱 now 가 시작될 때(= 지난 틱이 끝났을 때) 물러서는 중이었나. 다른 유닛의 물러섬은 이것으로만 본다 —
+        /// 같은 틱에 앞 번호가 시작한 물러섬을 뒷 번호가 보면 결과가 등록 순서에 기댄다.
+        /// </summary>
+        internal bool WasRetreatingAtTickStart(int now) => RetreatStartTick != NoTick && RetreatStartTick < now && now <= RetreatEndTick;
 
         internal BattleUnit(int id, BattleTeam team, Vector2 position, BattleUnitStats stats, int ticksPerSecond, int currentTick)
             : this(id, team, position, stats, ticksPerSecond, currentTick, HeavyAttackRules.Default)
@@ -202,6 +225,7 @@ namespace Battles.Simulation
             GuardArt = DefenseMath.ClampSkill(stats.GuardArt);
             Nimble = DefenseMath.ClampSkill(stats.Nimble);
             Passive = stats.Passive;
+            Disposition = (uint)stats.Disposition < JudgementRules.DispositionCount ? stats.Disposition : BattleDisposition.None;
 
             HeavyAttackCooldownTicks = SecondsToTicks(stats.HeavyAttackCooldownSec, ticksPerSecond);
             // 맞는 때는 최소 1틱 뒤 · 뒤 굳음은 최소 1틱(맞는 틱이 휘두르기가 끝나기 전에 오게).

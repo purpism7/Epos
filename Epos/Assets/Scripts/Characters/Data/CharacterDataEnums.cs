@@ -10,6 +10,35 @@ namespace Characters.Data
         Dash,
     }
 
+    /// <summary>
+    /// 성향(🔵 10종 — 성향 · 판단 한 장 · ⚑ 키 disposition). JSON 에는 duel · protect · rearguard · breakthrough · evasive · aoe ·
+    /// saveSkill · noRetreat · pursuit · holdLine 로 적는다(통의 키 그대로). 비우면 성향 없음(판단 6단계를 쓰지 않는다).
+    /// </summary>
+    public enum KnightDisposition
+    {
+        None,
+        /// <summary>결투 선호</summary>
+        Duel,
+        /// <summary>보호 우선</summary>
+        Protect,
+        /// <summary>후방 유지</summary>
+        Rearguard,
+        /// <summary>전방 돌파</summary>
+        Breakthrough,
+        /// <summary>위험 회피</summary>
+        Evasive,
+        /// <summary>광역 스킬 선호</summary>
+        Aoe,
+        /// <summary>스킬 아끼기</summary>
+        SaveSkill,
+        /// <summary>후퇴 거부</summary>
+        NoRetreat,
+        /// <summary>추격 집착</summary>
+        Pursuit,
+        /// <summary>라인 고수</summary>
+        HoldLine,
+    }
+
     /// <summary>부상(⚑ 키 injury). JSON 에는 none · light · heavy · treat 로 적는다.</summary>
     public enum InjuryState
     {

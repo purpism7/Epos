@@ -1,0 +1,252 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Battles.Simulation
+{
+    /// <summary>성향 하나가 축 하나에 거는 기울임(판단 명세 3-5): 가중 = max(0, 기본 가중 × Multiply + Add).</summary>
+    public readonly struct DispositionTilt
+    {
+        public BattleDisposition Disposition { get; }
+        public JudgementAxis Axis { get; }
+        public float Multiply { get; }
+        public float Add { get; }
+
+        public DispositionTilt(BattleDisposition disposition, JudgementAxis axis, float multiply, float add)
+        {
+            Disposition = disposition;
+            Axis = axis;
+            Multiply = multiply;
+            Add = add;
+        }
+    }
+
+    /// <summary>
+    /// 물러섬 규칙(판단 명세 2-6 · ⚑ 임시값). 거리는 유니티 단위, 시간은 초.
+    /// 🔵 누구나 물러선다(후퇴 거부만 버틴다) — 기본 문턱 ⚑ 0.15. 성향 칸이 빈 유닛은 판단 6단계를 쓰지 않아 물러서지 않는다 ⚑.
+    /// </summary>
+    public readonly struct RetreatRules
+    {
+        /// <summary>기본 문턱(최대 HP 에 대한 비) — HP 가 이보다 낮으면 물러선다. 성향의 문턱이 있으면 그 값.</summary>
+        public float BaseHpRatio { get; }
+        /// <summary>이 거리 안에 적이 있거나 맞붙은 적이 있어야 물러선다(위협이 없으면 물러서지 않는다).</summary>
+        public float TriggerDistance { get; }
+        /// <summary>한 번 물러서는 시간.</summary>
+        public float DurationSec { get; }
+        /// <summary>물러섬이 끝난 뒤 다시 물러설 수 있기까지.</summary>
+        public float CooldownSec { get; }
+        /// <summary>자기 진영 쪽으로 물러설 거리(아군 = 왼쪽 · 적 = 오른쪽).</summary>
+        public float Distance { get; }
+        /// <summary>살아 있는 아군 무리가 있으면 그 무리 가운데보다 적어도 이만큼 뒤에 선다(아군이 적과 나 사이에 오게).</summary>
+        public float BehindAllies { get; }
+
+        public RetreatRules(float baseHpRatio, float triggerDistance, float durationSec, float cooldownSec, float distance, float behindAllies)
+        {
+            BaseHpRatio = baseHpRatio;
+            TriggerDistance = triggerDistance;
+            DurationSec = durationSec;
+            CooldownSec = cooldownSec;
+            Distance = distance;
+            BehindAllies = behindAllies;
+        }
+
+        /// <summary>
+        /// ⚑ 통의 값(문턱 0.15 🔵 · 위협 1.5 · 2초 · 쿨 6초 · 3.0 · 뒤 2.0)을 몸 반경 비(유니티 0.8 ÷ 통 0.45 ≈ 1.78)로 늘린 거리.
+        /// 깨지는 조건: 유니티의 몸 · 사거리 눈금이 바뀌면 거리 셋을 다시 잰다.
+        /// </summary>
+        public static RetreatRules Default => new RetreatRules(0.15f, 2.7f, 2f, 6f, 5.3f, 3.5f);
+    }
+
+    /// <summary>
+    /// 판단 6단계(1~3단계 — 후보 · 점수 · 물러섬)의 규칙. 성향 칸이 있는 유닛만 쓴다. 만든 뒤 바뀌지 않는다(시뮬이 판단 차례마다 읽기만 한다).
+    /// 표적 점수 = 100 × Σ(w·x) ÷ Σw · w = max(0, 기본 w × 성향 곱 + 성향 더함)(판단 명세 3-2 · 3-5). 임무 · 방침 · 외침의 더함은 아직 없다(0).
+    /// 잘못된 값(음수 · NaN · 무한대)은 안전한 값으로 고쳐 쓴다.
+    /// </summary>
+    public sealed class JudgementRules
+    {
+        public const int AxisCount = 9;
+        public const int DispositionCount = 11;
+
+        private const float MinRadius = 0.01f;
+
+        // [성향 × AxisCount + 축] 마지막 가중 · [성향] 가중 합계 · [성향] 물러섬 문턱 천분율(0 = 물러서지 않음).
+        private readonly float[] _weights = new float[DispositionCount * AxisCount];
+        private readonly float[] _weightSums = new float[DispositionCount];
+        private readonly int[] _retreatPermille = new int[DispositionCount];
+
+        /// <summary>거리 · 아군 위협 축을 0~1 로 펴는 반경.</summary>
+        public float NormalizeRadius { get; }
+        /// <summary>표적 바꾸기 여유(점) — 새 1순위가 지금 표적보다 이만큼 넘게 높아야 바꾼다.</summary>
+        public float SwitchMargin { get; }
+        /// <summary>뭉침 축: 표적 둘레 이 반경 안의 적 수(자기 포함)를 센다.</summary>
+        public float ClusterRadius { get; }
+        /// <summary>뭉침 축: 이 수면 1.</summary>
+        public int ClusterMax { get; }
+        /// <summary>깊이 축: 적 무리의 x 폭이 이보다 좁으면 이 값으로 나눈다(적이 한 줄이면 깊이가 0/0 이 되지 않게).</summary>
+        public float DepthMinSpan { get; }
+        /// <summary>맞붙음 = 거리 ≤ 두 사거리 가운데 긴 것 + 이 값(유니티 사거리는 두 유닛 위치 사이 거리라 몸 반경을 더하지 않는다).</summary>
+        public float EngagedSlack { get; }
+        public RetreatRules Retreat { get; }
+
+        /// <param name="scoreRules">기본 셋(거리 · 잃은 HP · 유지)의 가중 · 정규화 반경 · 여유 — 성향 없는 유닛의 표적 점수와 같은 값.</param>
+        /// <param name="tilts">성향 기울임 줄(없는 줄 = 곱 1 · 더함 0). 같은 성향 · 축이 둘이면 뒤의 것.</param>
+        /// <param name="retreatHpByDisposition">성향마다 물러섬 문턱(없는 성향 = 기본 문턱). 0 이하 = 물러서지 않음(후퇴 거부).</param>
+        public JudgementRules(TargetScoreRules scoreRules, float clusterRadius, int clusterMax, float depthMinSpan, float engagedSlack,
+            RetreatRules retreat, IReadOnlyList<DispositionTilt> tilts, IReadOnlyList<KeyValuePair<BattleDisposition, float>> retreatHpByDisposition)
+        {
+            NormalizeRadius = Mathf.Max(MinRadius, FiniteNonNegative(scoreRules.NormalizeRadius));
+            SwitchMargin = FiniteNonNegative(scoreRules.SwitchMargin);
+            ClusterRadius = FiniteNonNegative(clusterRadius);
+            ClusterMax = Mathf.Max(1, clusterMax);
+            DepthMinSpan = Mathf.Max(MinRadius, FiniteNonNegative(depthMinSpan));
+            EngagedSlack = FiniteNonNegative(engagedSlack);
+            Retreat = retreat;
+
+            var baseWeights = new float[AxisCount];
+            baseWeights[(int)JudgementAxis.Dist] = FiniteNonNegative(scoreRules.DistanceWeight);
+            baseWeights[(int)JudgementAxis.HpLack] = FiniteNonNegative(scoreRules.HpLackWeight);
+            baseWeights[(int)JudgementAxis.Keep] = FiniteNonNegative(scoreRules.KeepWeight);
+
+            var multiply = new float[DispositionCount * AxisCount];
+            var add = new float[DispositionCount * AxisCount];
+            for (int i = 0; i < multiply.Length; i++)
+                multiply[i] = 1f;
+
+            if (tilts != null)
+            {
+                for (int i = 0; i < tilts.Count; i++)
+                {
+                    var tilt = tilts[i];
+                    if (!IsValid(tilt.Disposition) || (uint)tilt.Axis >= AxisCount)
+                        continue;
+
+                    int index = (int)tilt.Disposition * AxisCount + (int)tilt.Axis;
+                    multiply[index] = FiniteOr(tilt.Multiply, 1f);
+                    add[index] = FiniteOr(tilt.Add, 0f);
+                }
+            }
+
+            for (int d = 0; d < DispositionCount; d++)
+            {
+                float sum = 0f;
+                for (int a = 0; a < AxisCount; a++)
+                {
+                    int index = d * AxisCount + a;
+                    float weight = baseWeights[a] * multiply[index] + add[index];
+                    weight = weight > 0f ? weight : 0f;
+                    _weights[index] = weight;
+                    sum += weight;
+                }
+
+                _weightSums[d] = sum;
+            }
+
+            int baseRetreat = ToPermille(retreat.BaseHpRatio);
+            for (int d = 0; d < DispositionCount; d++)
+                _retreatPermille[d] = baseRetreat;
+
+            if (retreatHpByDisposition != null)
+            {
+                for (int i = 0; i < retreatHpByDisposition.Count; i++)
+                {
+                    var pair = retreatHpByDisposition[i];
+                    if (IsValid(pair.Key))
+                        _retreatPermille[(int)pair.Key] = ToPermille(pair.Value);
+                }
+            }
+        }
+
+        /// <summary>성향의 축 가중(0 이상).</summary>
+        public float Weight(BattleDisposition disposition, JudgementAxis axis)
+        {
+            return IsValid(disposition) && (uint)axis < AxisCount ? _weights[(int)disposition * AxisCount + (int)axis] : 0f;
+        }
+
+        /// <summary>성향의 가중 합계(Σw). 0 이면 점수는 늘 0.</summary>
+        public float WeightSum(BattleDisposition disposition)
+        {
+            return IsValid(disposition) ? _weightSums[(int)disposition] : 0f;
+        }
+
+        /// <summary>성향의 물러섬 문턱 천분율(정수로 견준다 — 실수 곱이면 문턱에 딱 걸친 HP 가 최대 HP 에 따라 갈린다). 0 = 물러서지 않음.</summary>
+        public int RetreatHpPermille(BattleDisposition disposition)
+        {
+            return IsValid(disposition) ? _retreatPermille[(int)disposition] : 0;
+        }
+
+        /// <summary>
+        /// 축 값(0~1, AxisCount 칸 · 축 번호 차례)으로 점수(0~100)를 낸다. 시험에서 명세의 손 계산과 견줄 수 있게 따로 둔다.
+        /// </summary>
+        public float Score(BattleDisposition disposition, IReadOnlyList<float> axisValues)
+        {
+            float sum = WeightSum(disposition);
+            if (!(sum > 0f) || axisValues == null)
+                return 0f;
+
+            int offset = (int)disposition * AxisCount;
+            float weighted = 0f;
+            int count = Mathf.Min(AxisCount, axisValues.Count);
+            for (int a = 0; a < count; a++)
+                weighted += _weights[offset + a] * axisValues[a];
+
+            return 100f * weighted / sum;
+        }
+
+        /// <summary>
+        /// ⚑ 통(arena.json)의 성향 값: 결투 선호 유지 ×4 · 강함 +1.2 / 보호 우선 거리 ×0.6 · 아군 위협 +1.5 / 후방 유지 원거리 +0.6 /
+        /// 전방 돌파 거리 ×0.4 · 깊이 +1.5 / 광역 스킬 선호 뭉침 +1.2 / 후퇴 거부 유지 ×1.5 / 추격 집착 유지 ×1.5 · 잃은 HP +1.5 · 물러섬 +1.5 /
+        /// 라인 고수 거리 ×1.2. 스킬 아끼기 · 위험 회피는 표적 기울임이 없다.
+        /// </summary>
+        public static readonly DispositionTilt[] DefaultTilts =
+        {
+            new DispositionTilt(BattleDisposition.Duel, JudgementAxis.Keep, 4f, 0f),
+            new DispositionTilt(BattleDisposition.Duel, JudgementAxis.Strength, 1f, 1.2f),
+            new DispositionTilt(BattleDisposition.Protect, JudgementAxis.Dist, 0.6f, 0f),
+            new DispositionTilt(BattleDisposition.Protect, JudgementAxis.AllyThreat, 1f, 1.5f),
+            new DispositionTilt(BattleDisposition.Rearguard, JudgementAxis.Ranged, 1f, 0.6f),
+            new DispositionTilt(BattleDisposition.Breakthrough, JudgementAxis.Dist, 0.4f, 0f),
+            new DispositionTilt(BattleDisposition.Breakthrough, JudgementAxis.Depth, 1f, 1.5f),
+            new DispositionTilt(BattleDisposition.Aoe, JudgementAxis.Cluster, 1f, 1.2f),
+            new DispositionTilt(BattleDisposition.NoRetreat, JudgementAxis.Keep, 1.5f, 0f),
+            new DispositionTilt(BattleDisposition.Pursuit, JudgementAxis.Keep, 1.5f, 0f),
+            new DispositionTilt(BattleDisposition.Pursuit, JudgementAxis.HpLack, 1f, 1.5f),
+            new DispositionTilt(BattleDisposition.Pursuit, JudgementAxis.Fleeing, 1f, 1.5f),
+            new DispositionTilt(BattleDisposition.HoldLine, JudgementAxis.Dist, 1.2f, 0f),
+        };
+
+        /// <summary>⚑ 위험 회피 0.35 · 후퇴 거부 0(🔵 물러서지 않음) · 나머지는 기본 문턱.</summary>
+        public static readonly KeyValuePair<BattleDisposition, float>[] DefaultRetreatHp =
+        {
+            new KeyValuePair<BattleDisposition, float>(BattleDisposition.Evasive, 0.35f),
+            new KeyValuePair<BattleDisposition, float>(BattleDisposition.NoRetreat, 0f),
+        };
+
+        /// <summary>
+        /// ⚑ 기본값: 통의 성향 표 · 뭉침 최대 3 · 맞붙음 여유 0.1 · 거리(뭉침 반경 · 깊이 최소 폭)는 통의 2.0 을 몸 반경 비로 늘린 3.5.
+        /// </summary>
+        public static JudgementRules CreateDefault(TargetScoreRules scoreRules)
+        {
+            return new JudgementRules(scoreRules, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default, DefaultTilts, DefaultRetreatHp);
+        }
+
+        private static bool IsValid(BattleDisposition disposition)
+        {
+            return (uint)disposition < DispositionCount;
+        }
+
+        // 0~1 비를 천분율로(반올림). NaN · 음수 = 0.
+        private static int ToPermille(float ratio)
+        {
+            return ratio > 0f ? Mathf.RoundToInt(Mathf.Min(ratio, 1f) * 1000f) : 0;
+        }
+
+        private static float FiniteOr(float value, float fallback)
+        {
+            return float.IsNaN(value) || float.IsInfinity(value) ? fallback : value;
+        }
+
+        private static float FiniteNonNegative(float value)
+        {
+            return value > 0f && !float.IsInfinity(value) ? value : 0f;
+        }
+    }
+}

@@ -65,6 +65,8 @@ namespace Managers
 
         private BattleRules _rules = default;
         private HeavyAttackRules _heavyRules = default;
+        // 성향 판단 규칙(만든 뒤 바뀌지 않아 판마다 같이 쓴다). null 이면 성향을 쓰지 않는다.
+        private JudgementRules _judgementRules = null;
         // 표적 고르기(상태가 없어 판마다 다시 만들지 않는다).
         private ITargetSelector _targetSelector = null;
         private BattleSimulation _simulation = null;
@@ -75,8 +77,9 @@ namespace Managers
 
         /// <param name="characterData">캐릭터 데이터(판을 시작할 때마다 읽는다). null 이면 캐릭터 인스펙터 능력치만 쓴다.</param>
         /// <param name="heavyRules">예고 강공격과 막기 · 대시 · 패링 규칙.</param>
+        /// <param name="judgementRules">성향 판단 규칙(물러섬 · 성향 기울임). null 이면 성향을 쓰지 않는다.</param>
         public void Initialize(CharacterManager characterManager, BattleRules rules, TargetScoreRules targetScoreRules,
-            HeavyAttackRules heavyRules, bool logEvents, ICharacterDataSource characterData)
+            HeavyAttackRules heavyRules, JudgementRules judgementRules, bool logEvents, ICharacterDataSource characterData)
         {
             _characterData = characterData;
             _characters.Clear();
@@ -85,6 +88,7 @@ namespace Managers
             _startPositions.Clear();
             _rules = rules;
             _heavyRules = heavyRules;
+            _judgementRules = judgementRules;
             _targetSelector = new TargetScoreSelector(targetScoreRules);
             _logEvents = logEvents;
 
@@ -191,7 +195,7 @@ namespace Managers
         // 새 시뮬에 적어 둔 배치대로 유닛을 넣는다(유닛 번호 = 칸 번호). 능력치는 지금 캐릭터 데이터 · 인스펙터 값을 읽는다.
         private void StartNewBattle()
         {
-            _simulation = new BattleSimulation(_rules, _targetSelector, _heavyRules);
+            _simulation = new BattleSimulation(_rules, _targetSelector, _heavyRules, _judgementRules);
             Outcome = BattleOutcome.Ongoing;
 
             var characterData = _characterData?.Load() ?? CharacterDataTable.Empty;
@@ -308,6 +312,17 @@ namespace Managers
                 case BattleEventKind.Parried:
                 case BattleEventKind.Evaded:
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} {battleEvent.Kind} ← {GetCharacterName(battleEvent.TargetId)} (값 {battleEvent.Value})");
+                    break;
+
+                case BattleEventKind.RetreatStart:
+                case BattleEventKind.RetreatEnd:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} {battleEvent.Kind}");
+                    break;
+
+                case BattleEventKind.Intent:
+                    // 성향이 있는 유닛만(성향 없는 유닛의 표적 바꿈은 예전처럼 적지 않는다).
+                    if (_simulation.TryGetUnit(battleEvent.SourceId, out var chooser) && chooser.Disposition != BattleDisposition.None)
+                        Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)}({chooser.Disposition}) → {GetCharacterName(battleEvent.TargetId)} 이유 {(IntentReason)battleEvent.Value}");
                     break;
             }
         }

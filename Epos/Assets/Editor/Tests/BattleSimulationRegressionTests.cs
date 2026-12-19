@@ -121,6 +121,21 @@ namespace Battles.Tests
             }
         }
 
+        /// <summary>성향 판단을 켜도 성향이 빈 유닛만 있는 판은 기록이 바이트까지 같다(게임은 판단 규칙을 늘 준다 — BattleManager).</summary>
+        [Test]
+        public void JudgementRules_WithoutDispositions_GiveSameTrace()
+        {
+            var judgementRules = JudgementRules.CreateDefault(TargetScoreRules.Default);
+            foreach (var scenario in new[] { Survival(), Mirror3v3(), Crowded3v3() })
+            {
+                var withoutJudgement = BattleRegressionRunner.Run(scenario, MaxTicks);
+                var withJudgement = BattleRegressionRunner.Run(scenario, MaxTicks, judgementRules);
+
+                Assert.AreEqual(withoutJudgement.TraceHash, withJudgement.TraceHash,
+                    $"{scenario.Name}: 성향이 없는데 판단 규칙을 켜자 기록이 달라졌다 — 성향 없는 유닛은 옛 규칙 그대로여야 한다.");
+            }
+        }
+
         private static void AssertTraceHash(ulong expected, BattleRunResult result, string name)
         {
             Assert.AreEqual(expected, result.TraceHash,

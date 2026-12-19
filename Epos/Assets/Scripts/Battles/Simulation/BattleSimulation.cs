@@ -21,6 +21,8 @@ namespace Battles.Simulation
     ///   ④ 타격 — 맞는 때가 된 휘두르기의 피해(강공격은 거리를 다시 재고 막기 · 패링을 본다). 전투 불능 표시는 ⑤에서 하므로 같은 틱의 타격은 동시다.
     ///   ⑤ 불능 — HP 0 이 된 유닛을 전투 불능으로 표시하고 알린다.
     /// 강공격을 하는 유닛이 없으면 ①′는 아무것도 하지 않는다(강공격 없는 판의 기록은 강공격을 넣기 전과 같다).
+    /// 성향이 있는 유닛은 ①에서 판단 6단계(DispositionJudge — 물러섬 · 성향 기울인 표적 점수 · 의도 이유)를 쓴다. 판단 규칙을 주지 않았거나
+    /// 성향이 빈 유닛은 옛 규칙(targetSelector) 그대로다(성향 없는 판의 기록은 성향을 넣기 전과 같다).
     /// </summary>
     public sealed class BattleSimulation
     {
@@ -62,6 +64,11 @@ namespace Battles.Simulation
         // 강공격을 하는 유닛이 하나라도 있는가(없으면 ①′를 건너뛴다).
         private bool _hasHeavyAttacker = false;
 
+        // 성향 판단(없으면 성향을 쓰지 않는다) · 물러섬 길이 · 쿨(틱).
+        private readonly DispositionJudge _judge = null;
+        private readonly int _retreatTicks = 1;
+        private readonly int _retreatCooldownTicks = 0;
+
         public int TicksPerSecond { get; }
 
         /// <summary>마지막으로 끝난 틱 번호. 아직 돌지 않았으면 0, 첫 Tick() 이 1번 틱이다.</summary>
@@ -83,6 +90,12 @@ namespace Battles.Simulation
 
         /// <param name="heavyRules">강공격과 막기 · 대시 · 패링 규칙. 잘못된 값은 고쳐 쓴다(쿨 · 대시 길이 최소 1틱 · 비율은 0 이상).</param>
         public BattleSimulation(BattleRules rules, ITargetSelector targetSelector, HeavyAttackRules heavyRules)
+            : this(rules, targetSelector, heavyRules, null)
+        {
+        }
+
+        /// <param name="judgementRules">성향 판단 규칙. null 이면 성향을 쓰지 않는다(모든 유닛이 targetSelector 로 고른다).</param>
+        public BattleSimulation(BattleRules rules, ITargetSelector targetSelector, HeavyAttackRules heavyRules, JudgementRules judgementRules)
         {
             TicksPerSecond = Mathf.Clamp(rules.TicksPerSecond, 1, MaxTicksPerSecond);
             _decisionTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(rules.DecisionSec, TicksPerSecond));
@@ -97,6 +110,13 @@ namespace Battles.Simulation
             _parryStaggerTicks = BattleUnit.SecondsToTicks(heavyRules.ParryStaggerSec, TicksPerSecond);
             _lowHpPermille = DefenseMath.ToPermille(FiniteOrZero(heavyRules.LowHpRatio));
             _parryDamageScale = Mathf.Max(0f, FiniteOrZero(heavyRules.ParryDamageScale));
+
+            if (judgementRules != null)
+            {
+                _judge = new DispositionJudge(judgementRules);
+                _retreatTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(judgementRules.Retreat.DurationSec, TicksPerSecond));
+                _retreatCooldownTicks = BattleUnit.SecondsToTicks(judgementRules.Retreat.CooldownSec, TicksPerSecond);
+            }
         }
 
         /// <summary>
@@ -195,6 +215,7 @@ namespace Battles.Simulation
                 EndBlock(unit);
                 EndDash(unit, now);
                 EndEvade(unit);
+                EndRetreat(unit, now);
                 ChangeTarget(unit, BattleUnit.NoId, now);
                 unit.DecideAtTick = now;
                 return;
@@ -204,6 +225,16 @@ namespace Battles.Simulation
             {
                 ChangeTarget(unit, BattleUnit.NoId, now);
                 return;
+            }
+
+            // 물러서는 동안은 판단하지 않는다. 시간이 다 되면 끝내고 바로 다시 판단한다.
+            if (unit.IsRetreating)
+            {
+                if (now < unit.RetreatEndTick)
+                    return;
+
+                EndRetreat(unit, now);
+                unit.DecideAtTick = now;
             }
 
             // 막기 · 대시(피한 뒤 서 있는 동안 포함) 동안은 표적을 그대로 둔다(끝난 뒤 판단 차례가 지났으면 바로 고른다).
@@ -223,12 +254,67 @@ namespace Battles.Simulation
             // 표적을 잃은 휘두르기는 끊는다(피해 전이면 간격을 돌려받는다).
             CancelSwing(unit);
 
+            if (UsesJudgement(unit))
+            {
+                DecideByDisposition(unit, now);
+                return;
+            }
+
             int selectedId = _targetSelector.SelectTarget(unit, _units);
             if (!IsValidTarget(unit, selectedId))
                 selectedId = BattleUnit.NoId;   // 바꿔 끼운 고르기가 잘못 골라도 안전하게.
 
             unit.DecideAtTick = now + _decisionTicks;
             ChangeTarget(unit, selectedId, now);
+        }
+
+        // ① 판단(성향): 물러설 때면 물러서고, 아니면 성향이 기울인 점수로 표적과 이유를 고른다.
+        private void DecideByDisposition(BattleUnit unit, int now)
+        {
+            unit.DecideAtTick = now + _decisionTicks;
+
+            if (_judge.ShouldRetreat(unit, _units, now))
+            {
+                StartRetreat(unit, now);
+                return;
+            }
+
+            int selectedId = _judge.SelectTarget(unit, _units, now, out var reason);
+            if (!IsValidTarget(unit, selectedId))
+            {
+                selectedId = BattleUnit.NoId;
+                reason = IntentReason.Nearest;
+            }
+
+            ChangeIntent(unit, selectedId, reason, now);
+        }
+
+        // 물러섬 시작: 물러설 자리를 정하고 알린 뒤 표적을 놓는다(Intent 이유 = 물러섬).
+        private void StartRetreat(BattleUnit unit, int now)
+        {
+            unit.IsRetreating = true;
+            unit.RetreatStartTick = now;
+            unit.RetreatEndTick = now + _retreatTicks;
+            unit.RetreatPoint = _judge.RetreatPoint(unit, _units, now);
+            _events.Add(new BattleEvent(BattleEventKind.RetreatStart, now, unit.Id, BattleUnit.NoId, 0, unit.Position));
+            ChangeIntent(unit, BattleUnit.NoId, IntentReason.Retreat, now);
+        }
+
+        // 물러섬 끝(시간이 다 됨 · 이동 입력): 쿨은 끝난 때부터 센다. 물러서는 중이 아니면 아무것도 하지 않는다.
+        private void EndRetreat(BattleUnit unit, int now)
+        {
+            if (!unit.IsRetreating)
+                return;
+
+            unit.IsRetreating = false;
+            unit.RetreatEndTick = now;
+            unit.NextRetreatTick = now + _retreatCooldownTicks;
+            _events.Add(new BattleEvent(BattleEventKind.RetreatEnd, now, unit.Id, BattleUnit.NoId, 0, unit.Position));
+        }
+
+        private bool UsesJudgement(BattleUnit unit)
+        {
+            return _judge != null && unit.Disposition != BattleDisposition.None;
         }
 
         // ①′ 대응: 자기를 노린 강공격이 맞기까지 ReactSec 안으로 들어오면 막기 · 대시 · 버팀 가운데 고른다(DefenseMath.Choose).
@@ -392,6 +478,23 @@ namespace Battles.Simulation
                     unit.LookToward(blockedAttacker.Position - unit.Position);
 
                 unit.Activity = BattleUnitActivity.Blocking;
+                return;
+            }
+
+            // 물러서는 중이면 물러설 자리로 달린다(그 쪽을 본다). 닿으면 서서 기다린다.
+            if (unit.IsRetreating)
+            {
+                Vector2 toPoint = unit.RetreatPoint - unit.Position;
+                float pointDistance = toPoint.magnitude;
+                if (unit.MoveSpeedPerTick <= 0f || pointDistance <= ChaseStopInset)
+                {
+                    unit.Activity = BattleUnitActivity.Idle;
+                    return;
+                }
+
+                unit.PlannedStep = toPoint * (Mathf.Min(unit.MoveSpeedPerTick, pointDistance) / pointDistance);
+                unit.LookToward(toPoint);
+                unit.Activity = BattleUnitActivity.Retreating;
                 return;
             }
 
@@ -609,6 +712,7 @@ namespace Battles.Simulation
             EndBlock(unit);
             EndDash(unit, now);
             EndEvade(unit);
+            unit.IsRetreating = false;
 
             _events.Add(new BattleEvent(BattleEventKind.Down, now, unit.LastAttackerId, unit.Id, 0, unit.Position));
         }
@@ -679,11 +783,18 @@ namespace Battles.Simulation
 
         private void ChangeTarget(BattleUnit unit, int targetId, int now)
         {
-            if (unit.TargetId == targetId)
+            ChangeIntent(unit, targetId, IntentReason.Nearest, now);
+        }
+
+        // 표적이나 이유가 바뀔 때만 알린다(성향이 없는 유닛은 이유가 늘 Nearest = 0 이라 표적이 바뀔 때만).
+        private void ChangeIntent(BattleUnit unit, int targetId, IntentReason reason, int now)
+        {
+            if (unit.TargetId == targetId && unit.IntentReason == reason)
                 return;
 
             unit.TargetId = targetId;
-            _events.Add(new BattleEvent(BattleEventKind.Intent, now, unit.Id, targetId, 0, unit.Position));
+            unit.IntentReason = reason;
+            _events.Add(new BattleEvent(BattleEventKind.Intent, now, unit.Id, targetId, (int)reason, unit.Position));
         }
 
         private bool TryGetValidTarget(BattleUnit unit, out BattleUnit target)

@@ -81,7 +81,7 @@ namespace Characters.Data
                 return false;
             }
 
-            // 방어술 · 민첩은 기사 개인 칸(종류에는 없다) · 패시브는 기사 → 종류 차례.
+            // 방어술 · 민첩 · 성향은 기사 개인 칸(종류에는 없다) · 패시브는 기사 → 종류 차례.
             var ownKnight = own as KnightData;
             var passive = own.Passive ?? kind?.Passive;
 
@@ -98,8 +98,27 @@ namespace Characters.Data
                 ownKnight?.GuardArt ?? fallback.GuardArt,
                 ownKnight?.Nimble ?? fallback.Nimble,
                 passive.HasValue ? ToBattlePassive(passive.Value) : fallback.Passive,
-                own.HeavyCooldownSec ?? kind?.HeavyCooldownSec ?? fallback.HeavyAttackCooldownSec);
+                own.HeavyCooldownSec ?? kind?.HeavyCooldownSec ?? fallback.HeavyAttackCooldownSec,
+                ownKnight?.Disposition is KnightDisposition disposition ? ToBattleDisposition(disposition) : fallback.Disposition);
             return true;
+        }
+
+        private static BattleDisposition ToBattleDisposition(KnightDisposition disposition)
+        {
+            return disposition switch
+            {
+                KnightDisposition.Duel => BattleDisposition.Duel,
+                KnightDisposition.Protect => BattleDisposition.Protect,
+                KnightDisposition.Rearguard => BattleDisposition.Rearguard,
+                KnightDisposition.Breakthrough => BattleDisposition.Breakthrough,
+                KnightDisposition.Evasive => BattleDisposition.Evasive,
+                KnightDisposition.Aoe => BattleDisposition.Aoe,
+                KnightDisposition.SaveSkill => BattleDisposition.SaveSkill,
+                KnightDisposition.NoRetreat => BattleDisposition.NoRetreat,
+                KnightDisposition.Pursuit => BattleDisposition.Pursuit,
+                KnightDisposition.HoldLine => BattleDisposition.HoldLine,
+                _ => BattleDisposition.None,
+            };
         }
 
         private static BattlePassive ToBattlePassive(PassiveSkill passive)

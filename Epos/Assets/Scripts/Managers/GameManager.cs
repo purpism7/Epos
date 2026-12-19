@@ -51,7 +51,7 @@ namespace Managers
             
             var rulesSettings = battleRules ?? new BattleRulesSettings();
             _battleManager?.Initialize(_characterManager, rulesSettings.ToBattleRules(), rulesSettings.ToTargetScoreRules(),
-                rulesSettings.ToHeavyAttackRules(), logBattleEvents, new ResourcesCharacterDataSource());
+                rulesSettings.ToHeavyAttackRules(), rulesSettings.ToJudgementRules(), logBattleEvents, new ResourcesCharacterDataSource());
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont));
             _damageNumbers?.Initialize(_battleManager, battleResultFont);
 

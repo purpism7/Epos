@@ -177,6 +177,8 @@ namespace Battles
                     break;
 
                 case BattleUnitActivity.Moving:
+                case BattleUnitActivity.Retreating:
+                    // 물러섬은 걷기 그림으로 달아난다(물러서는 모션이 생기기 전까지 ⚑).
                     if (isNewActivity)
                         actionController.ShowMove(unit.LookDirection);
                     break;
