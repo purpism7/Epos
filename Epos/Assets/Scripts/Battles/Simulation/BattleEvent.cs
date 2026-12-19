@@ -37,6 +37,16 @@ namespace Battles.Simulation
         RetreatStart = 9,
         /// <summary>물러섬 끝(시간이 다 됨 · 이동 입력). Source = 그 유닛, Target = NoId, Value = 0, Position = 그 자리.</summary>
         RetreatEnd = 10,
+        /// <summary>액티브 스킬을 써서 맞힘. Source = 쓴 유닛, Target = 맞은 유닛, Value = 실제로 깎인 HP, Position = 맞은 유닛 자리. 이름 · 그림은 표현이 정한다.</summary>
+        Skill = 11,
+        /// <summary>궁극기 예고 시작. Source = 쓴 유닛, Target = 노린 유닛, Value = 예고 틱 수, Position = 조준점(시작 때 고정).</summary>
+        UltStart = 12,
+        /// <summary>궁극기 발동(내려찍기 착지 · 돌진 출발). Source = 쓴 유닛, Value = 내려찍기는 맞힌 수(돌진은 0), Position = 조준점.</summary>
+        UltFire = 13,
+        /// <summary>궁극기 · 호응의 타격. Source = 친 유닛(호응이면 호응 기사), Target = 맞은 유닛, Value = 실제로 깎인 HP, Position = 맞은 유닛 자리.</summary>
+        UltHit = 14,
+        /// <summary>호응. Source = 호응한 유닛(B), Target = 궁극기를 쓴 유닛(A), Value = ComboAction(0 따라 찍기 · 1 넓히기), Position = 조준점. 참여 순서대로.</summary>
+        Combo = 15,
     }
 
     /// <summary>시뮬이 한 틱 동안 모았다가 틱이 끝난 뒤 내주는 가벼운 이벤트 {키, 틱, 주체, 대상, 값, 좌표}. 값 형식이라 만들어도 힙을 쓰지 않는다.</summary>

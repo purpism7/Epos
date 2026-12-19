@@ -132,13 +132,22 @@ namespace Battles.Simulation
         public float EngagedSlack { get; }
         public RetreatRules Retreat { get; }
         public ZoneRules Zones { get; }
+        /// <summary>거리 두기(원거리 유닛 — 성향이 없어도 쓴다).</summary>
+        public KiteRules Kite { get; }
+        /// <summary>액티브 스킬(판 전체 규칙 — 성향이 없어도 쓴다).</summary>
+        public ActiveSkillRules ActiveSkill { get; }
+        /// <summary>궁극기(판 전체 규칙 — 성향이 없어도 쓴다).</summary>
+        public UltimateRules Ultimate { get; }
+        /// <summary>호응(짝은 BattleSimulation.AddBond).</summary>
+        public ComboRules Combo { get; }
 
         /// <param name="scoreRules">기본 셋(거리 · 잃은 HP · 유지)의 가중 · 정규화 반경 · 여유 — 성향 없는 유닛의 표적 점수와 같은 값.</param>
         /// <param name="tilts">성향 기울임 줄(없는 줄 = 곱 1 · 더함 0). 같은 성향 · 축이 둘이면 뒤의 것.</param>
         /// <param name="retreatHpByDisposition">성향마다 물러섬 문턱(없는 성향 = 기본 문턱). 0 이하 = 물러서지 않음(후퇴 거부).</param>
         public JudgementRules(TargetScoreRules scoreRules, float clusterRadius, int clusterMax, float depthMinSpan, float engagedSlack,
             RetreatRules retreat, IReadOnlyList<DispositionTilt> tilts, IReadOnlyList<KeyValuePair<BattleDisposition, float>> retreatHpByDisposition,
-            ZoneRules zones)
+            ZoneRules zones, KiteRules? kite = null, ActiveSkillRules? activeSkill = null,
+            UltimateRules? ultimate = null, ComboRules? combo = null)
         {
             NormalizeRadius = Mathf.Max(MinRadius, FiniteNonNegative(scoreRules.NormalizeRadius));
             SwitchMargin = FiniteNonNegative(scoreRules.SwitchMargin);
@@ -151,6 +160,10 @@ namespace Battles.Simulation
                 FiniteNonNegative(zones.GuardHysteresis), FiniteNonNegative(zones.GuardDistance), FiniteNonNegative(zones.RearEngageRadius),
                 FiniteNonNegative(zones.RearDistance), FiniteNonNegative(zones.AdvanceStep), FiniteNonNegative(zones.HelpRadius),
                 Mathf.Max(MinRadius, FiniteNonNegative(zones.ArriveDistance)));
+            Kite = kite ?? KiteRules.Default;
+            ActiveSkill = activeSkill ?? ActiveSkillRules.Default;
+            Ultimate = ultimate ?? UltimateRules.Default;
+            Combo = combo ?? ComboRules.Default;
 
             var baseWeights = new float[AxisCount];
             baseWeights[(int)JudgementAxis.Dist] = FiniteNonNegative(scoreRules.DistanceWeight);

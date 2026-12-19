@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Battles.Simulation
@@ -96,6 +97,22 @@ namespace Battles.Simulation
         /// <summary>강공격을 하는 유닛인가.</summary>
         public bool HasHeavyAttack => HeavyAttackCooldownTicks > 0 && CanAttack;
 
+        /// <summary>액티브 스킬 간격(틱 · 0 = 없음) · 한 번의 피해.</summary>
+        public int SkillCooldownTicks { get; }
+        public int SkillDamage { get; }
+
+        /// <summary>액티브 스킬을 가진 유닛인가.</summary>
+        public bool HasSkill => SkillCooldownTicks > 0 && SkillDamage > 0 && CanAttack;
+
+        /// <summary>액티브 스킬에 맞은 적을 미는 거리.</summary>
+        public float SkillKnockback { get; }
+
+        /// <summary>궁극기 값.</summary>
+        public UltimateSpec Ultimate { get; }
+
+        /// <summary>궁극기를 가진 유닛인가.</summary>
+        public bool HasUltimate => Ultimate.IsValid && CanAttack;
+
         // ── 상태(바깥에서는 읽기만) ──
         public Vector2 Position { get; internal set; }
         public int Hp { get; internal set; }
@@ -111,8 +128,18 @@ namespace Battles.Simulation
         /// </summary>
         public Vector2 LookDirection { get; private set; } = Vector2.zero;
 
+        /// <summary>궁극기 예고 · 발동(표현이 읽는다). 예고 중이 아니면 UltGoTick = NoTick.</summary>
+        public int UltStartTick { get; internal set; } = NoTick;
+        public int UltGoTick { get; internal set; } = NoTick;
+        public Vector2 UltAim { get; internal set; }
+        public int UltTargetId { get; internal set; } = NoId;
+        /// <summary>궁극기 예고 중인가.</summary>
+        public bool IsUltTelegraphing => UltGoTick != NoTick;
+
         /// <summary>휘두르기를 시작할 때마다 1 늘어난다. 표현이 연달아 시작된 휘두르기를 놓치지 않고 처음부터 다시 튼다.</summary>
         public int AttackSerial { get; internal set; }
+        /// <summary>액티브 스킬을 쓸 때마다 1 오른다(표현이 «새 스킬»을 알아보는 번호).</summary>
+        public int SkillSerial { get; internal set; }
 
         /// <summary>이동 입력(정리된 값). 0 이 아니면 공격하지 않고 이 쪽으로 움직인다.</summary>
         public Vector2 MoveInput { get; internal set; } = Vector2.zero;
@@ -182,6 +209,10 @@ namespace Battles.Simulation
         internal int RetreatStartTick { get; set; } = NoTick;
         internal int RetreatEndTick { get; set; } = NoTick;
         internal int NextRetreatTick { get; set; }
+        // 거리 두기(원거리): 이 틱 전까지 KitePoint 로 걷는다 · 다음 거리 두기를 잴 수 있는 틱.
+        internal int KiteEndTick { get; set; }
+        internal Vector2 KitePoint { get; set; }
+        internal int NextKiteTick { get; set; }
 
         /// <summary>지금 휘두르기의 맞는 때 · 전체 길이(틱) — 강공격이면 강공격 값.</summary>
         internal int SwingHitTicks => IsHeavySwing ? HeavyHitTicks : AttackHitTicks;
@@ -189,6 +220,26 @@ namespace Battles.Simulation
 
         internal bool IsDashing(int now) => now < DashEndTick;
         internal bool IsStaggered(int now) => now < StaggerEndTick;
+        internal bool IsKiting(int now) => now < KiteEndTick;
+
+        // 밀려남(스킬 · 궁극기에 맞음): 이 틱 전까지 틱마다 KnockStepPerTick 만큼 밀린다(제 걸음 대신).
+        internal int KnockEndTick { get; set; }
+        internal Vector2 KnockStepPerTick { get; set; } = Vector2.zero;
+        internal bool IsKnocked(int now) => now < KnockEndTick;
+
+        // 궁극기: 이 틱부터 쓸 수 있다 · 내려찍기는 UltLeapTick 부터 조준점으로 뛰어든다 · 돌진은 ChargeEndTick 전까지 달리고 RecoverEndTick 전까지 숨 고르기.
+        internal int NextUltTick { get; set; }
+        internal int UltLeapTick { get; set; } = NoTick;
+        internal Vector2 UltLeapStepPerTick { get; set; } = Vector2.zero;
+        internal int ChargeEndTick { get; set; }
+        internal Vector2 ChargeStepPerTick { get; set; } = Vector2.zero;
+        internal int RecoverEndTick { get; set; }
+        internal readonly List<int> ChargeHitIds = new List<int>(4);
+        internal bool IsCharging(int now) => now < ChargeEndTick;
+        /// <summary>궁극기 때문에 다른 일을 못 하는 때(예고 · 돌진 · 숨 고르기).</summary>
+        internal bool IsUltBusy(int now) => UltGoTick != NoTick || now < ChargeEndTick || now < RecoverEndTick;
+        // 액티브 스킬: 이 틱부터 쓸 수 있다(판에 넣을 때 첫 사용 대기를 건다).
+        internal int NextSkillTick { get; set; }
 
         /// <summary>
         /// 틱 now 가 시작될 때(= 지난 틱이 끝났을 때) 물러서는 중이었나. 다른 유닛의 물러섬은 이것으로만 본다 —
@@ -252,6 +303,11 @@ namespace Battles.Simulation
 
             // 첫 강공격은 판 시작 뒤 한 간격이 지나서(⚑ — 판이 강공격으로 열리지 않게).
             NextHeavyTick = currentTick + HeavyAttackCooldownTicks;
+
+            SkillCooldownTicks = SecondsToTicks(stats.SkillCooldownSec, ticksPerSecond);
+            SkillDamage = Mathf.Max(0, stats.SkillDamage);
+            SkillKnockback = stats.SkillKnockback;
+            Ultimate = stats.Ultimate;
         }
 
         /// <summary>이 유닛이 other 를 겨눌 수 있는가: 자기가 아니고 · 다른 편이고 · 전투 불능이 아니다.</summary>

@@ -550,7 +550,389 @@ namespace Battles.Tests
             Assert.AreEqual(expected.y, actual.y, 0.01f, "y");
         }
 
+        // ── 거리 두기(원거리 유닛 — KiteRules.Default: 사거리 5 이상 · 시작 3 · 멈춤 5 · 한 번 2 · 후방 유지 사거리 × 0.6 → × 0.9) ──
+
+        [Test]
+        public void Kite_RangedUnit_StepsBackFromCloseEnemy_ThenShoots()
+        {
+            // 적이 2 앞(< 3) → 반대 쪽으로 2(= min(한 번 2, 멈춤 5 − 2)) 물러선 뒤 쏜다. 물러서는 동안은 쏘지 않는다.
+            var simulation = NewSimulation(Judgement);
+            int rangedId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Ranged(BattleDisposition.None));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(100));
+            var ranged = Unit(simulation, rangedId);
+
+            for (int tick = 0; tick < 20; tick++)
+                simulation.Tick();
+
+            Assert.AreEqual(0, ranged.AttackSerial, "물러서는 동안 쏘지 않는다");
+            Assert.Less(ranged.Position.x, -1f, "반대 쪽으로 물러선다");
+
+            for (int tick = 0; tick < 40; tick++)
+                simulation.Tick();
+
+            Assert.AreEqual(-2f, ranged.Position.x, 0.06f, "한 번에 2 까지");
+            Assert.AreEqual(0f, ranged.Position.y, 0.01f);
+            Assert.Greater(ranged.AttackSerial, 0, "물러선 뒤 사거리 안이라 쏜다");
+        }
+
+        [Test]
+        public void Kite_MeleeUnit_NeverStepsBack()
+        {
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(1000));
+            var knight = Unit(simulation, knightId);
+
+            float minX = 0f;
+            for (int tick = 0; tick < 60; tick++)
+            {
+                simulation.Tick();
+                minX = Mathf.Min(minX, knight.Position.x);
+            }
+
+            Assert.GreaterOrEqual(minX, -0.01f, "사거리 2.5 는 원거리가 아니다");
+            Assert.Greater(knight.AttackSerial, 0);
+        }
+
+        [Test]
+        public void Kite_Rearguard_StartsAtShareOfRange()
+        {
+            // 적이 4.5 앞: 성향 없음은 시작 거리 3 밖이라 그대로 · 후방 유지는 사거리 9 × 0.6 = 5.4 안이라 물러선다.
+            Assert.GreaterOrEqual(MinXWithEnemyAt(BattleDisposition.None, 4.5f), -0.01f);
+            Assert.Less(MinXWithEnemyAt(BattleDisposition.Rearguard, 4.5f), -1.9f);
+        }
+
+        private static float MinXWithEnemyAt(BattleDisposition disposition, float enemyX)
+        {
+            var simulation = NewSimulation(Judgement);
+            int rangedId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Ranged(disposition));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(enemyX, 0f), Dummy(1000));
+            var ranged = Unit(simulation, rangedId);
+
+            float minX = 0f;
+            for (int tick = 0; tick < 40; tick++)
+            {
+                simulation.Tick();
+                minX = Mathf.Min(minX, ranged.Position.x);
+            }
+
+            return minX;
+        }
+
+        // ── 액티브 스킬(ActiveSkillRules.Default: 첫 사용 4초 · 순번마다 0.7초) ──
+
+        [Test]
+        public void ActiveSkill_FirstUseAfterDelay_ThenEveryCooldown()
+        {
+            // 간격 6초 · 피해 8: 첫 사용은 240틱 뒤(휘두르는 중이면 그 뒤 첫 틱) · 다음은 360틱 뒤. 기본 공격과 따로 깎는다.
+            var simulation = NewSimulation(Judgement);
+            int userId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, SkillKnight());
+            int dummyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+
+            var skillTicks = new List<int>();
+            for (int tick = 0; tick < 700; tick++)
+            {
+                simulation.Tick();
+                for (int i = 0; i < simulation.EventCount; i++)
+                {
+                    var battleEvent = simulation.GetEvent(i);
+                    if (battleEvent.Kind != BattleEventKind.Skill)
+                        continue;
+
+                    Assert.AreEqual(userId, battleEvent.SourceId);
+                    Assert.AreEqual(dummyId, battleEvent.TargetId);
+                    Assert.AreEqual(8, battleEvent.Value);
+                    skillTicks.Add(battleEvent.Tick);
+                }
+            }
+
+            Assert.AreEqual(2, skillTicks.Count, "700틱 안에 두 번");
+            Assert.That(skillTicks[0], Is.InRange(240, 255), "첫 사용 4초 뒤(휘두르는 중이면 끝난 뒤)");
+            Assert.That(skillTicks[1] - skillTicks[0], Is.InRange(360, 375), "간격 6초");
+        }
+
+        [Test]
+        public void ActiveSkill_TeamSlotsStaggerFirstUse_NoSkillWithoutJudgement()
+        {
+            // 같은 편 둘째 스킬 유닛은 0.7초(42틱) 늦게 · 스킬 없는 유닛은 순번에 들지 않는다 · 적 편은 따로 센다.
+            var simulation = NewSimulation(Judgement);
+            int first = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, SkillKnight());
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 3f), Knight(BattleDisposition.None));
+            int second = simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, -3f), SkillKnight());
+            int enemy = simulation.AddUnit(BattleTeam.Enemy, new Vector2(5f, 0f), SkillKnight());
+
+            Assert.AreEqual(240, Unit(simulation, first).NextSkillTick);
+            Assert.AreEqual(282, Unit(simulation, second).NextSkillTick);
+            Assert.AreEqual(240, Unit(simulation, enemy).NextSkillTick);
+
+            // 판단 규칙이 없는 판(옛 규칙)은 스킬을 쓰지 않는다.
+            var oldRules = NewSimulation(null);
+            oldRules.AddUnit(BattleTeam.Ally, Vector2.zero, SkillKnight());
+            oldRules.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+            for (int tick = 0; tick < 400; tick++)
+            {
+                oldRules.Tick();
+                Assert.IsFalse(HasEvent(oldRules, BattleEventKind.Skill, 0));
+            }
+        }
+
+        // ── 밀어내기 · 궁극기 · 호응 ──
+
+        [Test]
+        public void Skill_Knockback_PushesTargetAwayOverShortTime()
+        {
+            // 방패 치기 1.2: 맞은 허수아비가 쓴 유닛의 반대쪽으로 0.2초(12틱)에 걸쳐 1.2 밀린다.
+            var simulation = NewSimulation(Judgement);
+            simulation.AddUnit(BattleTeam.Ally, Vector2.zero,
+                new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8, skillKnockback: 1.2f));
+            int dummyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+
+            int skillTick = -1;
+            for (int tick = 0; tick < 300 && skillTick < 0; tick++)
+            {
+                simulation.Tick();
+                if (HasEvent(simulation, BattleEventKind.Skill, 0))
+                    skillTick = simulation.CurrentTick;
+            }
+
+            Assert.Greater(skillTick, 0, "스킬을 썼다");
+            float before = Unit(simulation, dummyId).Position.x;
+            for (int tick = 0; tick < 15; tick++)
+                simulation.Tick();
+
+            Assert.AreEqual(before + 1.2f, Unit(simulation, dummyId).Position.x, 0.01f, "1.2 밀림");
+        }
+
+        [Test]
+        public void Ultimate_Smash_TelegraphsLeapsAndHitsAroundAim()
+        {
+            // 첫 사용 0 · 예고 60틱(뒤 30틱은 뛰어듦) · 반지름 4 · 피해 30 · 밀림 3.
+            var simulation = NewSimulation(UltJudgement());
+            int caster = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Smasher());
+            int aimed = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(1000));
+            int inside = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 3f), Dummy(1000));
+            int outside = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 6f), Dummy(1000));
+
+            simulation.Tick();
+            var start = FindEvent(simulation, BattleEventKind.UltStart, caster);
+            Assert.AreEqual(aimed, start.TargetId, "가장 가까운 지금 표적");
+            Assert.AreEqual(60, start.Value, "예고 60틱");
+            AssertPoint(new Vector2(8f, 0f), start.Position);
+
+            Vector2 standAt = Unit(simulation, caster).Position;
+            for (int tick = 0; tick < 29; tick++)
+                simulation.Tick();
+            AssertPoint(standAt, Unit(simulation, caster).Position);   // 예고 앞쪽은 제자리
+
+            var hits = new Dictionary<int, int>();
+            int fireTick = -1;
+            for (int tick = 0; tick < 40 && fireTick < 0; tick++)
+            {
+                simulation.Tick();
+                for (int i = 0; i < simulation.EventCount; i++)
+                {
+                    var battleEvent = simulation.GetEvent(i);
+                    if (battleEvent.Kind == BattleEventKind.UltFire)
+                    {
+                        fireTick = battleEvent.Tick;
+                        Assert.AreEqual(2, battleEvent.Value, "둘레 안 둘");
+                    }
+                    else if (battleEvent.Kind == BattleEventKind.UltHit)
+                        hits[battleEvent.TargetId] = battleEvent.Value;
+                }
+            }
+
+            Assert.AreEqual(61, fireTick, "시작 틱 + 60");
+            Assert.AreEqual(30, hits[aimed]);
+            Assert.AreEqual(30, hits[inside]);
+            Assert.IsFalse(hits.ContainsKey(outside), "둘레 밖은 맞지 않는다");
+            Assert.That(Unit(simulation, caster).Position.x, Is.InRange(6.5f, 7.6f), "조준점 바로 앞에 내려앉았다");
+
+            for (int tick = 0; tick < 20; tick++)
+                simulation.Tick();
+            Assert.AreEqual(6f, Unit(simulation, inside).Position.y, 0.05f, "조준점에서 바깥으로 3 밀림");
+            Assert.LessOrEqual(Unit(simulation, aimed).Hp, 1000 - 30, "내려앉은 뒤엔 기본 공격도 이어진다");
+        }
+
+        [Test]
+        public void Ultimate_Charge_HitsPathOnce_EndImpact_ThenRecovers()
+        {
+            // 돌진: 길 반폭 1.5 · 피해 26 · 끝 둘레 3.5 · 피해 12. 표적은 길에서 한 번 + 끝 둘레에서 한 번.
+            var simulation = NewSimulation(UltJudgement());
+            int caster = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Charger());
+            int aimed = simulation.AddUnit(BattleTeam.Enemy, new Vector2(6f, 0f), Dummy(1000));
+            int side = simulation.AddUnit(BattleTeam.Enemy, new Vector2(6f, 2.5f), Dummy(1000));
+
+            var damageByTarget = new Dictionary<int, List<int>>();
+            int fireTick = -1;
+            for (int tick = 0; tick < 120; tick++)
+            {
+                simulation.Tick();
+                for (int i = 0; i < simulation.EventCount; i++)
+                {
+                    var battleEvent = simulation.GetEvent(i);
+                    if (battleEvent.Kind == BattleEventKind.UltFire && battleEvent.SourceId == caster)
+                    {
+                        fireTick = battleEvent.Tick;
+                        Assert.AreEqual(0, battleEvent.Value);
+                    }
+                    else if (battleEvent.Kind == BattleEventKind.UltHit && battleEvent.SourceId == caster)
+                    {
+                        if (!damageByTarget.TryGetValue(battleEvent.TargetId, out var list))
+                            damageByTarget[battleEvent.TargetId] = list = new List<int>();
+                        list.Add(battleEvent.Value);
+                    }
+                }
+            }
+
+            Assert.AreEqual(61, fireTick);
+            CollectionAssert.AreEqual(new[] { 26, 12 }, damageByTarget[aimed], "길 한 번 · 끝 둘레 한 번");
+            CollectionAssert.AreEqual(new[] { 12 }, damageByTarget[side], "길 밖 · 끝 둘레 안");
+            Assert.Greater(Unit(simulation, caster).Position.x, 4.5f, "조준점까지 달렸다");
+        }
+
+        [Test]
+        public void Combo_SpecialWidenFirst_ThenFollow_OnlyNearBondedAllies()
+        {
+            var simulation = NewSimulation(UltJudgement(ComboRules.Default));
+            int caster = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Smasher());
+            int aimed = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(1000));
+            int wideOnly = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 5f), Dummy(1000));   // 반지름 4 밖 · 넓힌 6 안
+            int widener = simulation.AddUnit(BattleTeam.Ally, new Vector2(5f, 2f), Dummy(100));
+            int follower = simulation.AddUnit(BattleTeam.Ally, new Vector2(5f, -2f), Dummy(100));
+            int farAway = simulation.AddUnit(BattleTeam.Ally, new Vector2(-20f, 0f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(5f, 3f), Dummy(100));   // 짝 없음
+            simulation.AddBond(caster, follower);
+            simulation.AddBond(caster, widener, 0f, caster, true);
+            simulation.AddBond(caster, farAway);
+
+            var order = new List<int>();
+            var actions = new List<int>();
+            var hits = new List<(int source, int target, int value)>();
+            for (int tick = 0; tick < 70; tick++)
+            {
+                simulation.Tick();
+                for (int i = 0; i < simulation.EventCount; i++)
+                {
+                    var battleEvent = simulation.GetEvent(i);
+                    if (battleEvent.Kind == BattleEventKind.Combo)
+                    {
+                        Assert.AreEqual(caster, battleEvent.TargetId);
+                        order.Add(battleEvent.SourceId);
+                        actions.Add(battleEvent.Value);
+                    }
+                    else if (battleEvent.Kind == BattleEventKind.UltHit)
+                        hits.Add((battleEvent.SourceId, battleEvent.TargetId, battleEvent.Value));
+                }
+            }
+
+            CollectionAssert.AreEqual(new[] { widener, follower }, order, "특화 먼저 · 멀거나 짝 없으면 호응 없음");
+            CollectionAssert.AreEqual(new[] { (int)ComboAction.Widen, (int)ComboAction.Follow }, actions);
+            Assert.IsTrue(hits.Contains((caster, wideOnly, 30)), "넓힌 범위");
+            Assert.IsTrue(hits.Contains((follower, aimed, 15)), "따라 찍기 0.5배");
+            Assert.IsFalse(hits.Exists(h => h.source == follower && h.target == wideOnly), "따라 찍기는 원래 반지름");
+            Assert.IsFalse(hits.Exists(h => h.source == widener), "넓히기 기사는 치지 않는다");
+
+            // 호응을 끄면 넓히지도 따라 찍지도 않는다.
+            var off = NewSimulation(UltJudgement(ComboRules.Off));
+            off.AddUnit(BattleTeam.Ally, Vector2.zero, Smasher());
+            off.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(1000));
+            int offWide = off.AddUnit(BattleTeam.Enemy, new Vector2(8f, 5f), Dummy(1000));
+            int offWidener = off.AddUnit(BattleTeam.Ally, new Vector2(5f, 2f), Dummy(100));
+            off.AddBond(0, offWidener, 0f, 0, true);
+            for (int tick = 0; tick < 70; tick++)
+            {
+                off.Tick();
+                Assert.IsFalse(HasEvent(off, BattleEventKind.Combo, offWidener));
+            }
+
+            Assert.AreEqual(1000, Unit(off, offWide).Hp);
+        }
+
+        [Test]
+        public void Ultimate_SavesActiveWhileReady_NoUltimateWithoutJudgement()
+        {
+            // 궁극기가 준비됐는데 쓸 표적이 없으면(붙은 표적은 최소 거리 2.5 안) 액티브를 아낀다.
+            var stats = new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,
+                ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
+            var saving = NewSimulation(UltJudgement());
+            saving.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            saving.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+            for (int tick = 0; tick < 400; tick++)
+            {
+                saving.Tick();
+                Assert.IsFalse(HasEvent(saving, BattleEventKind.Skill, 0), "아낌");
+                Assert.IsFalse(HasEvent(saving, BattleEventKind.UltStart, 0), "붙은 표적엔 쓰지 않는다");
+            }
+
+            // 궁극기 규칙을 끄면 아끼지 않는다.
+            var noUlt = NewSimulation(new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
+                JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default, ultimate: UltimateRules.Off));
+            noUlt.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            noUlt.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+            bool usedSkill = false;
+            for (int tick = 0; tick < 300; tick++)
+            {
+                noUlt.Tick();
+                usedSkill |= HasEvent(noUlt, BattleEventKind.Skill, 0);
+            }
+
+            Assert.IsTrue(usedSkill);
+
+            // 판단 규칙이 없는 판(옛 규칙)은 궁극기를 쓰지 않는다.
+            var oldRules = NewSimulation(null);
+            oldRules.AddUnit(BattleTeam.Ally, Vector2.zero, Smasher());
+            oldRules.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(1000));
+            for (int tick = 0; tick < 400; tick++)
+            {
+                oldRules.Tick();
+                Assert.IsFalse(HasEvent(oldRules, BattleEventKind.UltStart, 0));
+            }
+        }
+
         // ── 도움 ──
+
+        // 궁극기 시험 규칙: 첫 사용 0 · 예고 1초(뒤 0.5 뛰어듦) · 쿨 5초 · 거리 2.5~15 · 돌진 30/초 · 숨 고르기 0.25초 · 밀림 0.2초 · 아낌 1.5초.
+        private static JudgementRules UltJudgement(ComboRules? combo = null)
+        {
+            return new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
+                JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default,
+                ultimate: new UltimateRules(true, 0f, 1f, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f), combo: combo ?? ComboRules.Off);
+        }
+
+        private static BattleUnitStats Smasher()
+        {
+            return new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
+        }
+
+        private static BattleUnitStats Charger()
+        {
+            return new BattleUnitStats(100, 10, 3.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f,
+                ultimate: new UltimateSpec(UltimateKind.Charge, 26, 1.5f, 2f, 12, 3.5f, 1f));
+        }
+
+        private static BattleEvent FindEvent(BattleSimulation simulation, BattleEventKind kind, int sourceId)
+        {
+            for (int i = 0; i < simulation.EventCount; i++)
+            {
+                var battleEvent = simulation.GetEvent(i);
+                if (battleEvent.Kind == kind && battleEvent.SourceId == sourceId)
+                    return battleEvent;
+            }
+
+            Assert.Fail($"#{sourceId} 의 {kind} 이벤트가 없다.");
+            return default;
+        }
+
+        private static BattleUnitStats SkillKnight()
+        {
+            return new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8);
+        }
+
+        private static BattleUnitStats Ranged(BattleDisposition disposition)
+        {
+            return new BattleUnitStats(100, 10, 9f, 5f, 0.4f, 0.5f, 0.9f, 1f, 4f, disposition: disposition);
+        }
 
         private static float[] Axes(float dist = 0f, float hpLack = 0f, float keep = 0f, float cluster = 0f, float depth = 0f,
             float allyThreat = 0f, float strength = 0f, float fleeing = 0f, float ranged = 0f)

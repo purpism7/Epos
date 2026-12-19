@@ -44,6 +44,10 @@ namespace Battles.Simulation
 
         // 한 틱의 이벤트는 보통 이보다 훨씬 적다. 넘으면 목록이 한 번 늘어난 뒤 그 크기를 계속 쓴다.
         private const int InitialEventCapacity = 64;
+        // 거리 두기: 물러설 쪽 후보(반대 쪽에서 돈 각도 — 적 편은 부호를 뒤집는다) · 그 자리의 몸 여유.
+        private static readonly float[] KiteTurnDegrees = { 0f, 45f, -45f, 90f, -90f };
+        private static readonly int KiteTurnCount = KiteTurnDegrees.Length;
+        private const float KiteClearance = 0.1f;
 
         private readonly List<BattleUnit> _units = new List<BattleUnit>();
         private readonly List<BattleEvent> _events = new List<BattleEvent>(InitialEventCapacity);
@@ -66,6 +70,47 @@ namespace Battles.Simulation
 
         // 성향 판단(없으면 성향을 쓰지 않는다) · 물러섬 길이 · 쿨(틱).
         private readonly DispositionJudge _judge = null;
+        // 거리 두기(원거리 유닛). 판단 규칙이 없으면 끈다.
+        private readonly KiteRules _kite = KiteRules.Off;
+        private readonly int _kiteCooldownTicks = 1;
+        private readonly int _kiteMaxTicks = 1;
+        // 액티브 스킬. 판단 규칙이 없으면 끈다.
+        private readonly ActiveSkillRules _activeSkill = ActiveSkillRules.Off;
+        private readonly int _skillFirstUseTicks;
+        private readonly int _skillStaggerTicks;
+        private readonly int _skillKnockTicks = 1;
+        // 궁극기 · 호응. 판단 규칙이 없으면 끈다.
+        private readonly UltimateRules _ultimate = UltimateRules.Off;
+        private readonly ComboRules _combo = ComboRules.Off;
+        private readonly int _ultFirstUseTicks;
+        private readonly int _ultTelegraphTicks = 1;
+        private readonly int _ultLeapTicks;
+        private readonly int _ultCooldownTicks;
+        private readonly int _ultRecoverTicks;
+        private readonly int _ultKnockTicks = 1;
+        private readonly int _ultSaveTicks;
+        private bool _hasUltimate = false;
+
+        // 호응 짝(AddBond — 켜진 짝만) · 호응 판정에 돌려 쓰는 목록.
+        private struct Bond
+        {
+            public int A;
+            public int B;
+            public float Near;
+            public int SpecialFromId;
+            public bool SpecialWidens;
+        }
+
+        private struct ComboPick
+        {
+            public int UnitId;
+            public ComboAction Action;
+            public bool Special;
+            public float DistanceSqr;
+        }
+
+        private readonly List<Bond> _bonds = new List<Bond>();
+        private readonly List<ComboPick> _comboPicks = new List<ComboPick>(4);
         private readonly int _retreatTicks = 1;
         private readonly int _retreatCooldownTicks = 0;
 
@@ -116,7 +161,44 @@ namespace Battles.Simulation
                 _judge = new DispositionJudge(judgementRules);
                 _retreatTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(judgementRules.Retreat.DurationSec, TicksPerSecond));
                 _retreatCooldownTicks = BattleUnit.SecondsToTicks(judgementRules.Retreat.CooldownSec, TicksPerSecond);
+                _kite = judgementRules.Kite;
+                _kiteCooldownTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_kite.CooldownSec, TicksPerSecond));
+                _kiteMaxTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_kite.MaxSec, TicksPerSecond));
+                _activeSkill = judgementRules.ActiveSkill;
+                _skillFirstUseTicks = BattleUnit.SecondsToTicks(_activeSkill.FirstUseSec, TicksPerSecond);
+                _skillStaggerTicks = BattleUnit.SecondsToTicks(_activeSkill.StaggerSec, TicksPerSecond);
+                _skillKnockTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_activeSkill.KnockbackSec, TicksPerSecond));
+
+                _ultimate = judgementRules.Ultimate;
+                _combo = judgementRules.Combo;
+                _ultFirstUseTicks = BattleUnit.SecondsToTicks(_ultimate.FirstUseSec, TicksPerSecond);
+                _ultTelegraphTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_ultimate.TelegraphSec, TicksPerSecond));
+                _ultLeapTicks = Mathf.Clamp(BattleUnit.SecondsToTicks(_ultimate.TelegraphSec * _ultimate.LeapShare, TicksPerSecond), 0, _ultTelegraphTicks);
+                _ultCooldownTicks = BattleUnit.SecondsToTicks(_ultimate.CooldownSec, TicksPerSecond);
+                _ultRecoverTicks = BattleUnit.SecondsToTicks(_ultimate.RecoverSec, TicksPerSecond);
+                _ultKnockTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_ultimate.KnockbackSec, TicksPerSecond));
+                _ultSaveTicks = BattleUnit.SecondsToTicks(_ultimate.SaveSec, TicksPerSecond);
             }
+        }
+
+        /// <summary>
+        /// 호응 짝 하나를 넣는다(스킬 · 연계 한 장 2절 🔵 — 짝은 두 기사의 관계). 꺼진 짝은 넣지 않는다.
+        /// near 0 = 호응 규칙의 근처 값. specialFromId 가 있으면 그 유닛이 궁극기를 쓸 때만 특화(specialWidens = 넓히기, 아니면 따라 찍기) · 반대 방향은 범용.
+        /// 같은 편이 아니거나 없는 유닛이면 넣지 않는다.
+        /// </summary>
+        public void AddBond(int unitA, int unitB, float near = 0f, int specialFromId = BattleUnit.NoId, bool specialWidens = false)
+        {
+            if (unitA == unitB || !TryGetUnit(unitA, out var a) || !TryGetUnit(unitB, out var b) || a.Team != b.Team)
+                return;
+
+            _bonds.Add(new Bond
+            {
+                A = unitA,
+                B = unitB,
+                Near = float.IsNaN(near) || float.IsInfinity(near) || near < 0f ? 0f : near,
+                SpecialFromId = specialFromId == unitA || specialFromId == unitB ? specialFromId : BattleUnit.NoId,
+                SpecialWidens = specialWidens,
+            });
         }
 
         /// <summary>
@@ -129,8 +211,27 @@ namespace Battles.Simulation
             var safePosition = IsFinite(position) ? position : Vector2.zero;
 
             var unit = new BattleUnit(unitId, team, safePosition, stats, TicksPerSecond, CurrentTick, _heavyRules);
+
+            // 액티브 스킬의 첫 사용: 판 시작 뒤 대기 + 같은 편에서 먼저 넣은 스킬 유닛 수만큼 늦춤(같은 순번은 두 편이 같은 틱).
+            if (unit.HasSkill)
+            {
+                int slot = 0;
+                for (int i = 0; i < _units.Count; i++)
+                {
+                    if (_units[i].Team == team && _units[i].HasSkill)
+                        slot++;
+                }
+
+                unit.NextSkillTick = CurrentTick + _skillFirstUseTicks + slot * _skillStaggerTicks;
+            }
+
+            // 궁극기의 첫 사용: 판 시작 뒤 대기(한 편에 한 명씩만 예고하므로 순번 늦춤은 두지 않는다).
+            if (unit.HasUltimate)
+                unit.NextUltTick = CurrentTick + _ultFirstUseTicks;
+
             _units.Add(unit);
             _hasHeavyAttacker |= unit.HasHeavyAttack;
+            _hasUltimate |= unit.HasUltimate;
             return unitId;
         }
 
@@ -188,6 +289,15 @@ namespace Battles.Simulation
 
             ResolveOverlaps();
 
+            if (_activeSkill.Enabled)
+            {
+                for (int i = 0; i < count; i++)
+                    UseSkill(_units[i], now);
+            }
+
+            if (_ultimate.Enabled && _hasUltimate)
+                StepUltimates(now);
+
             for (int i = 0; i < count; i++)
                 ResolveHit(_units[i], now);
 
@@ -204,8 +314,8 @@ namespace Battles.Simulation
             // 동작 길이가 다 지난 휘두르기는 여기서 끝낸다 → 연달아 휘두를 때(간격 = 동작 길이)도 판단 차례를 놓치지 않는다.
             EndSwingIfFinished(unit, now);
 
-            // 받아쳐져 굳은 동안은 아무것도 하지 않는다(표적도 그대로).
-            if (unit.IsStaggered(now))
+            // 받아쳐져 굳은 동안 · 궁극기(예고 · 돌진 · 숨 고르기) 동안은 아무것도 하지 않는다(표적도 그대로).
+            if (unit.IsStaggered(now) || unit.IsUltBusy(now))
                 return;
 
             // 이동 입력이 있으면 공격하지 않는다(움직이면 멈춤 · 막기 · 대시도 끊는다). 손을 뗀 틱에 바로 다시 고르도록 판단 차례를 지금으로 당겨 둔다.
@@ -216,6 +326,7 @@ namespace Battles.Simulation
                 EndDash(unit, now);
                 EndEvade(unit);
                 EndRetreat(unit, now);
+                unit.KiteEndTick = now;
                 ChangeTarget(unit, BattleUnit.NoId, now);
                 unit.DecideAtTick = now;
                 return;
@@ -348,7 +459,7 @@ namespace Battles.Simulation
             // 대응할 수 없는 때: 직접 조작 중 · 굳음 · 이미 막거나 피하는 중 · 자기 강공격을 준비하는 중(경직 ⚑) · 막기도 대시도 못 하는 유닛.
             // ⚑ 막기 · 피하기는 그 강공격 하나에만 건다 — 다른 공격자의 강공격이 같이 오면 그것은 그대로 맞는다.
             if (unit.HasMoveInput || unit.IsStaggered(now) || unit.IsBlocking || unit.IsEvading || unit.IsDashing(now) ||
-                (unit.IsSwinging && unit.IsHeavySwing))
+                (unit.IsSwinging && unit.IsHeavySwing) || unit.IsUltBusy(now))
                 return;
 
             bool hasBlockSkill = unit.GuardArt >= _heavyRules.BlockMinGuardArt;
@@ -450,6 +561,20 @@ namespace Battles.Simulation
             if (unit.IsDown)
                 return;
 
+            // 궁극기: 예고 중엔 서서 조준점을 본다 → 내려찍기는 끝 무렵 조준점으로 뛰어든다 · 돌진은 달린다 · 끝나면 숨 고르기.
+            if (unit.IsUltBusy(now))
+            {
+                PlanUltimateStep(unit, now);
+                return;
+            }
+
+            // 스킬 · 궁극기에 밀리는 동안은 제 걸음 대신 밀린다(하던 휘두르기는 그대로).
+            if (unit.IsKnocked(now))
+            {
+                unit.PlannedStep = unit.KnockStepPerTick;
+                return;
+            }
+
             // 받아쳐져 굳은 동안은 서 있는다(이동 입력도 받지 않는다).
             if (unit.IsStaggered(now))
             {
@@ -509,6 +634,24 @@ namespace Battles.Simulation
                 unit.LookToward(toPoint);
                 unit.Activity = BattleUnitActivity.Retreating;
                 return;
+            }
+
+            // 거리 두기(원거리): 물러서는 중이면 그 자리로 뒷걸음질한다(왔던 쪽 = 위협 쪽을 본다). 아니면 가까이 온 적이 있는지 잰다.
+            // 닿으면 끝내고 쿨을 건 뒤 이 틱은 아래(칸 · 표적)로 이어 간다.
+            if (unit.IsKiting(now) || TryStartKite(unit, now))
+            {
+                Vector2 toKite = unit.KitePoint - unit.Position;
+                float kiteDistance = toKite.magnitude;
+                if (unit.MoveSpeedPerTick > 0f && kiteDistance > ChaseStopInset)
+                {
+                    unit.PlannedStep = toKite * (Mathf.Min(unit.MoveSpeedPerTick, kiteDistance) / kiteDistance);
+                    unit.LookToward(-toKite);
+                    unit.Activity = BattleUnitActivity.Moving;
+                    return;
+                }
+
+                unit.KiteEndTick = now;
+                unit.NextKiteTick = now + _kiteCooldownTicks;
             }
 
             // 갈 곳(칸 · 곁 · 뒤)으로 가는 중이면 그리로 걷는다. 갈 곳은 틱마다 다시 잰다(진형 · 아군 · 적을 따라 옮긴다). 닿으면 적 진영 쪽을 보고 선다.
@@ -586,6 +729,98 @@ namespace Battles.Simulation
             unit.Activity = BattleUnitActivity.Chasing;
         }
 
+        // 거리 두기를 시작할 수 있으면 물러설 자리 · 끝 틱 · 다음 쿨을 적고 true. 위치는 틱 시작 때 값만 읽는다(등록 순서에 기대지 않는다).
+        // 가장 가까운 적(같으면 번호가 작은 쪽)의 반대 → ±45° → ±90° 차례로, 다른 유닛과 겹치지 않고 다른 적에게 더 가까워지지 않는 첫 자리.
+        // 적 편은 회전 차례를 거울로 둔다(두 편이 좌우 거울 자리에 서므로 같은 차례면 한 편은 늘 위로, 다른 편은 늘 아래로 비킨다).
+        // 안전한 자리가 없거나 벌릴 거리가 짧으면 움직이지 않고 쿨만 건다(무리한 반복 금지).
+        private bool TryStartKite(BattleUnit unit, int now)
+        {
+            if (!_kite.Enabled || unit.AttackRange < _kite.RangedMinRange || unit.IsSwinging || now < unit.NextKiteTick ||
+                unit.MoveSpeedPerTick <= 0f)
+                return false;
+
+            bool isRear = unit.Disposition == BattleDisposition.Rearguard;
+            float startDistance = isRear ? unit.AttackRange * _kite.RearStartShare : _kite.StartDistance;
+            float stopDistance = isRear ? unit.AttackRange * _kite.RearStopShare : _kite.StopDistance;
+
+            BattleUnit threat = null;
+            float threatSq = startDistance * startDistance;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var other = _units[i];
+                if (other.Team == unit.Team || other.IsDown)
+                    continue;
+
+                float sq = (other.Position - unit.Position).sqrMagnitude;
+                if (sq < threatSq)
+                {
+                    threatSq = sq;
+                    threat = other;
+                }
+            }
+
+            if (threat == null)
+                return false;
+
+            float distance = Mathf.Sqrt(threatSq);
+            float need = Mathf.Min(_kite.StepMax, Mathf.Max(0f, stopDistance - distance));
+            if (need < _kite.MinStep)
+            {
+                unit.NextKiteTick = now + _kiteCooldownTicks;
+                return false;
+            }
+
+            Vector2 away = distance > MinOverlapDistance
+                ? (unit.Position - threat.Position) / distance
+                : new Vector2(unit.Team == BattleTeam.Ally ? -1f : 1f, 0f);
+            float firstTurn = unit.Team == BattleTeam.Enemy ? -1f : 1f;
+
+            for (int candidate = 0; candidate < KiteTurnCount; candidate++)
+            {
+                Vector2 direction = Rotate(away, KiteTurnDegrees[candidate] * firstTurn);
+                Vector2 point = unit.Position + direction * need;
+                if (!IsSafeKitePoint(unit, point, threatSq))
+                    continue;
+
+                unit.KitePoint = point;
+                unit.KiteEndTick = now + Mathf.Min(_kiteMaxTicks, Mathf.CeilToInt(need / unit.MoveSpeedPerTick) + 2);
+                unit.NextKiteTick = unit.KiteEndTick + _kiteCooldownTicks;
+                return true;
+            }
+
+            unit.NextKiteTick = now + _kiteCooldownTicks;
+            return false;
+        }
+
+        // 그 자리에 다른 유닛이 있으면(몸 반경 합 + 여유) 안 된다(아군 앞줄을 밀지 않게) · 어떤 적이든 지금 위협보다 가까워지면 안 된다.
+        private bool IsSafeKitePoint(BattleUnit unit, Vector2 point, float threatSq)
+        {
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var other = _units[i];
+                if (other.Id == unit.Id || other.IsDown)
+                    continue;
+
+                float sq = (other.Position - point).sqrMagnitude;
+                float occupied = unit.BodyRadius + other.BodyRadius + KiteClearance;
+                if (sq < occupied * occupied)
+                    return false;
+
+                if (other.Team != unit.Team && sq < threatSq)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static Vector2 Rotate(Vector2 direction, float degrees)
+        {
+            float radians = degrees * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(radians);
+            float sin = Mathf.Sin(radians);
+            return new Vector2(direction.x * cos - direction.y * sin, direction.x * sin + direction.y * cos);
+        }
+
         // ③ 이동: 모두 한꺼번에 옮긴다.
         private static void ApplyMovement(BattleUnit unit)
         {
@@ -649,6 +884,382 @@ namespace Battles.Simulation
 
         // ④ 타격: 맞는 때가 된 휘두르기의 피해. 불능 표시는 ⑤에서 하므로 이 틱에 먼저 0 이 된 표적도 맞는다(동시 타격).
         // 기본 공격은 휘두르기가 시작되면 맞는 때에 거리를 다시 재지 않는다(휘두른 공격은 들어간다 ⚑). 강공격은 다시 잰다(피할 수 있게).
+        // 액티브 스킬(스킬 · 연계 한 장 1절 — 판단 규칙이 있을 때만): 쿨이 끝났고 휘두르는 중이 아니면, 지금 표적이 공격 사거리 안일 때
+        // 한 번 바로 친다(예비동작 없음 ⚑ — 통과 같은 꼴). 궁극기가 아직 없어 «아낌»은 없다. 쓰러짐은 마지막에 한꺼번에(같은 틱의 차례에 기대지 않게).
+        private void UseSkill(BattleUnit unit, int now)
+        {
+            if (!unit.HasSkill || now < unit.NextSkillTick || unit.IsDown || unit.IsSwinging || unit.HasMoveInput || unit.IsStaggered(now) ||
+                unit.IsRetreating || unit.IsDashing(now) || unit.IsBlocking || unit.IsEvading || unit.IsUltBusy(now) || unit.IsKnocked(now))
+                return;
+            // «아낌»(판단 4단계 🔵): 궁극기가 준비됐거나 곧 준비되면 액티브를 쓰지 않는다(궁극기가 없는 유닛은 아끼지 않는다).
+            if (_ultimate.Enabled && unit.HasUltimate && unit.NextUltTick - now <= _ultSaveTicks)
+                return;
+
+            if (!TryGetValidTarget(unit, out var target))
+                return;
+
+            Vector2 toTarget = target.Position - unit.Position;
+            if (toTarget.sqrMagnitude > unit.AttackRange * unit.AttackRange)
+                return;
+
+            unit.NextSkillTick = now + unit.SkillCooldownTicks;
+            unit.SkillSerial++;
+            unit.LookToward(toTarget);
+
+            int removedHp = Mathf.Min(unit.SkillDamage, target.Hp);
+            target.Hp -= removedHp;
+            if (removedHp > 0)
+                target.LastAttackerId = unit.Id;
+
+            _events.Add(new BattleEvent(BattleEventKind.Skill, now, unit.Id, target.Id, removedHp, target.Position));
+            Knock(target, unit.Position, unit.SkillKnockback, _skillKnockTicks, now);
+        }
+
+        // 맞은 유닛을 from 의 반대쪽으로 distance 만큼 ticks 틱에 걸쳐 민다(다음 틱부터). 쓰러질 유닛 · 거리 0 이면 밀지 않는다.
+        private static void Knock(BattleUnit target, Vector2 from, float distance, int ticks, int now)
+        {
+            if (distance <= 0f || target.IsDown || target.Hp <= 0)
+                return;
+
+            Vector2 away = target.Position - from;
+            float length = away.magnitude;
+            Vector2 direction = length > 0.0001f ? away / length : (target.Team == BattleTeam.Ally ? Vector2.left : Vector2.right);
+            int knockTicks = Mathf.Max(1, ticks);
+            target.KnockStepPerTick = direction * (distance / knockTicks);
+            target.KnockEndTick = now + 1 + knockTicks;
+        }
+
+        // ── 궁극기 · 호응 ──
+
+        // 궁극기 동안의 걸음(PlanAction 이 부른다).
+        private void PlanUltimateStep(BattleUnit unit, int now)
+        {
+            if (unit.IsUltTelegraphing)
+            {
+                bool leaping = unit.UltLeapTick != BattleUnit.NoTick && now >= unit.UltLeapTick;
+                unit.PlannedStep = leaping ? unit.UltLeapStepPerTick : Vector2.zero;
+                unit.LookToward(unit.UltAim - unit.Position);
+                unit.Activity = leaping ? BattleUnitActivity.Chasing : BattleUnitActivity.Charging;
+                return;
+            }
+
+            if (unit.IsCharging(now))
+            {
+                unit.PlannedStep = unit.ChargeStepPerTick;
+                unit.Activity = BattleUnitActivity.Chasing;
+                return;
+            }
+
+            unit.PlannedStep = Vector2.zero;
+            unit.Activity = BattleUnitActivity.Idle;
+        }
+
+        // 틱마다(이동 · 겹침 풀기 · 스킬 뒤 · 맞음 전): 발동 → 돌진 진행 → 새 예고(편마다 한 명).
+        private void StepUltimates(int now)
+        {
+            int count = _units.Count;
+
+            // 발동 틱이 된 예고: 내려찍기 먼저 → 돌진, 같은 꼴은 번호 순(통 그대로 — 같은 틱의 발동은 «동시»라 먼저 친 쪽이 뒤 발동을 지우지 못한다).
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var kind = pass == 0 ? UltimateKind.Smash : UltimateKind.Charge;
+                for (int i = 0; i < count; i++)
+                {
+                    var unit = _units[i];
+                    if (!unit.IsUltTelegraphing || unit.Ultimate.Kind != kind || now < unit.UltGoTick)
+                        continue;
+
+                    if (unit.IsDown)
+                    {
+                        EndUltimate(unit, now);
+                        continue;
+                    }
+
+                    if (kind == UltimateKind.Smash)
+                        FireSmash(unit, now);
+                    else if (unit.Hp > 0)
+                        StartCharge(unit, now);
+                    else
+                        EndUltimate(unit, now);
+                }
+            }
+
+            // 예고 중 쓰러지면 거둔다 · 달리는 돌진은 길 위의 적을 한 번씩 치고, 끝 틱에 둘레를 친다.
+            for (int i = 0; i < count; i++)
+            {
+                var unit = _units[i];
+                if (unit.IsUltTelegraphing && unit.IsDown)
+                {
+                    EndUltimate(unit, now);
+                    continue;
+                }
+
+                if (unit.IsCharging(now) && !unit.IsDown)
+                    StepCharge(unit, now);
+            }
+
+            TryBeginUltimate(BattleTeam.Ally, now);
+            TryBeginUltimate(BattleTeam.Enemy, now);
+        }
+
+        // 그 편에 예고 · 돌진 중인 유닛이 없으면 번호 순으로 첫 «쓸 수 있는» 유닛 하나가 예고를 시작한다.
+        // 표적 = 지금 표적이 거리 안이면 그것, 아니면 거리 안 적 가운데 성향 점수가 가장 높은 유닛(같으면 번호 순 — 통 그대로).
+        private void TryBeginUltimate(BattleTeam team, int now)
+        {
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var other = _units[i];
+                if (other.Team == team && !other.IsDown && (other.IsUltTelegraphing || other.IsCharging(now)))
+                    return;
+            }
+
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var unit = _units[i];
+                if (unit.Team != team || !unit.HasUltimate || unit.IsDown || now < unit.NextUltTick || unit.IsUltBusy(now) ||
+                    unit.IsSwinging || unit.HasMoveInput || unit.IsStaggered(now) || unit.IsKnocked(now) || unit.IsDashing(now) ||
+                    unit.IsBlocking || unit.IsEvading || unit.IsRetreating)
+                    continue;
+
+                if (!TryFindUltimateTarget(unit, now, out var target))
+                    continue;
+
+                BeginUltimate(unit, target, now);
+                return;
+            }
+        }
+
+        private bool TryFindUltimateTarget(BattleUnit unit, int now, out BattleUnit target)
+        {
+            if (TryGetValidTarget(unit, out target) && IsInUltimateRange(unit, target))
+                return true;
+
+            target = null;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var candidate = _units[i];
+                if (!unit.CanTarget(candidate) || !IsInUltimateRange(unit, candidate))
+                    continue;
+
+                float score = _judge != null ? _judge.Score(unit, candidate, _units, now) : -(candidate.Position - unit.Position).sqrMagnitude;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    target = candidate;
+                }
+            }
+
+            return target != null;
+        }
+
+        private bool IsInUltimateRange(BattleUnit unit, BattleUnit target)
+        {
+            float distanceSqr = (target.Position - unit.Position).sqrMagnitude;
+            return distanceSqr >= _ultimate.MinDistance * _ultimate.MinDistance && distanceSqr <= _ultimate.MaxDistance * _ultimate.MaxDistance;
+        }
+
+        // 예고 시작: 조준점 = 그 순간 표적 자리(고정 — 마지막 순간 표적을 바꾸지 않는다) · 내려찍기는 뛰어들 걸음을 미리 정한다.
+        private void BeginUltimate(BattleUnit unit, BattleUnit target, int now)
+        {
+            unit.UltStartTick = now;
+            unit.UltGoTick = now + _ultTelegraphTicks;
+            unit.UltAim = target.Position;
+            unit.UltTargetId = target.Id;
+            unit.UltLeapTick = BattleUnit.NoTick;
+            unit.UltLeapStepPerTick = Vector2.zero;
+
+            Vector2 toAim = unit.UltAim - unit.Position;
+            float distance = toAim.magnitude;
+            if (unit.Ultimate.Kind == UltimateKind.Smash && _ultLeapTicks > 0 && distance > unit.BodyRadius)
+            {
+                // 조준점 바로 앞(몸 반경만큼 덜)에 내려앉는다.
+                Vector2 landing = unit.UltAim - toAim / distance * unit.BodyRadius;
+                unit.UltLeapTick = unit.UltGoTick - _ultLeapTicks;
+                unit.UltLeapStepPerTick = (landing - unit.Position) / _ultLeapTicks;
+            }
+
+            unit.LookToward(toAim);
+            unit.Activity = BattleUnitActivity.Charging;
+            _events.Add(new BattleEvent(BattleEventKind.UltStart, now, unit.Id, target.Id, _ultTelegraphTicks, unit.UltAim));
+        }
+
+        private void EndUltimate(BattleUnit unit, int now)
+        {
+            unit.UltGoTick = BattleUnit.NoTick;
+            unit.UltLeapTick = BattleUnit.NoTick;
+            unit.NextUltTick = now + _ultCooldownTicks;
+        }
+
+        // 내려찍기 발동: 호응을 먼저 정하고(친 뒤의 상태를 읽지 않게) · 넓히기가 있으면 범위를 넓혀 친 뒤 · 따라 찍기는 같은 조준점을 줄여 친다.
+        private void FireSmash(BattleUnit unit, int now)
+        {
+            var spec = unit.Ultimate;
+            Vector2 aim = unit.UltAim;
+            FindComboResponders(unit);
+
+            bool widened = false;
+            for (int i = 0; i < _comboPicks.Count; i++)
+                widened |= _comboPicks[i].Action == ComboAction.Widen;
+
+            float radius = spec.Radius * (widened ? _combo.WidenShare : 1f);
+            int fireEvent = _events.Count;
+            _events.Add(default);
+            int hits = AreaStrike(unit, aim, radius, spec.Damage, spec.Knockback, now);
+            _events[fireEvent] = new BattleEvent(BattleEventKind.UltFire, now, unit.Id, BattleUnit.NoId, hits, aim);
+            EndUltimate(unit, now);
+
+            FireCombo(unit, aim, spec.Radius, spec.Damage, spec.Knockback, now);
+        }
+
+        // 돌진 발동: 조준점까지 ChargeSpeed 로 달린다(다음 틱부터). 따라 찍기는 출발 틱에 조준점 둘레(끝 둘레 반지름)를 친다 · 넓히기는 돌진엔 효과 없음(이벤트만 — 통 그대로).
+        private void StartCharge(BattleUnit unit, int now)
+        {
+            var spec = unit.Ultimate;
+            Vector2 aim = unit.UltAim;
+            FindComboResponders(unit);
+            EndUltimate(unit, now);
+
+            Vector2 toAim = aim - unit.Position;
+            float distance = toAim.magnitude;
+            float stepLength = _ultimate.ChargeSpeed / TicksPerSecond;
+            int ticks = stepLength > 0f ? Mathf.Max(1, Mathf.CeilToInt(distance / stepLength)) : 1;
+            unit.ChargeStepPerTick = distance > 0.0001f ? toAim / ticks : Vector2.zero;
+            unit.ChargeEndTick = now + 1 + ticks;
+            unit.ChargeHitIds.Clear();
+            unit.LookToward(toAim);
+            _events.Add(new BattleEvent(BattleEventKind.UltFire, now, unit.Id, BattleUnit.NoId, 0, aim));
+
+            float followRadius = spec.EndRadius > 0f ? spec.EndRadius : spec.Radius;
+            FireCombo(unit, aim, followRadius, spec.Damage, spec.Knockback, now);
+        }
+
+        // 달리는 틱(이번 틱에 옮긴 뒤): 길 위(반폭 + 상대 몸)의 적을 한 번씩 · 마지막 틱이면 끝 둘레를 치고 숨 고르기.
+        private void StepCharge(BattleUnit unit, int now)
+        {
+            var spec = unit.Ultimate;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var other = _units[i];
+                if (!unit.CanTarget(other) || other.Hp <= 0 || unit.ChargeHitIds.Contains(other.Id))
+                    continue;
+
+                float reach = spec.Radius + other.BodyRadius;
+                if ((other.Position - unit.Position).sqrMagnitude > reach * reach)
+                    continue;
+
+                unit.ChargeHitIds.Add(other.Id);
+                StrikeOne(unit, other, unit.Position, spec.Damage, spec.Knockback, now);
+            }
+
+            if (now != unit.ChargeEndTick - 1)
+                return;
+
+            if (spec.EndDamage > 0 && spec.EndRadius > 0f)
+                AreaStrike(unit, unit.Position, spec.EndRadius, spec.EndDamage, spec.EndKnockback, now);
+
+            unit.RecoverEndTick = now + 1 + _ultRecoverTicks;
+        }
+
+        // 중심에서 radius 안(중심 거리)의 적을 번호 순으로 친다. 맞힌 수를 돌려준다.
+        private int AreaStrike(BattleUnit striker, Vector2 center, float radius, int damage, float knockback, int now)
+        {
+            int hits = 0;
+            float radiusSqr = radius * radius;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var other = _units[i];
+                if (other.Team == striker.Team || other.IsDown || other.Hp <= 0 || (other.Position - center).sqrMagnitude > radiusSqr)
+                    continue;
+
+                StrikeOne(striker, other, center, damage, knockback, now);
+                hits++;
+            }
+
+            return hits;
+        }
+
+        // 한 유닛을 친다(막기 · 피하기 없음 ⚑ — 궁극기는 막을 수 없다). 피해 · 밀림 · 이벤트.
+        private void StrikeOne(BattleUnit striker, BattleUnit target, Vector2 pushFrom, int damage, float knockback, int now)
+        {
+            int removedHp = Mathf.Min(damage, target.Hp);
+            target.Hp -= removedHp;
+            if (removedHp > 0)
+                target.LastAttackerId = striker.Id;
+
+            _events.Add(new BattleEvent(BattleEventKind.UltHit, now, striker.Id, target.Id, removedHp, target.Position));
+            Knock(target, pushFrom, knockback, _ultKnockTicks, now);
+        }
+
+        // 호응(스킬 · 연계 한 장 3절 🔵): 같은 편 · 살아 있음 · 굳지 않음 · 짝 · 근처. 순서 = 특화 먼저 → 가까운 순 → 번호 순 · 최대 MaxResponders.
+        private void FindComboResponders(BattleUnit caster)
+        {
+            _comboPicks.Clear();
+            if (!_combo.Enabled)
+                return;
+
+            for (int i = 0; i < _bonds.Count; i++)
+            {
+                var bond = _bonds[i];
+                int otherId = bond.A == caster.Id ? bond.B : bond.B == caster.Id ? bond.A : BattleUnit.NoId;
+                if (!TryGetUnit(otherId, out var other) || other.IsDown || other.Hp <= 0 || other.IsStaggered(CurrentTick))
+                    continue;
+
+                float near = bond.Near > 0f ? bond.Near : _combo.Near;
+                float distanceSqr = (other.Position - caster.Position).sqrMagnitude;
+                if (distanceSqr > near * near)
+                    continue;
+
+                bool special = bond.SpecialFromId == caster.Id;
+                var pick = new ComboPick
+                {
+                    UnitId = otherId,
+                    Action = special && bond.SpecialWidens ? ComboAction.Widen : ComboAction.Follow,
+                    Special = special,
+                    DistanceSqr = distanceSqr,
+                };
+
+                int insertAt = _comboPicks.Count;
+                while (insertAt > 0 && ComesBefore(pick, _comboPicks[insertAt - 1]))
+                    insertAt--;
+                _comboPicks.Insert(insertAt, pick);
+            }
+
+            if (_comboPicks.Count > _combo.MaxResponders)
+                _comboPicks.RemoveRange(_combo.MaxResponders, _comboPicks.Count - _combo.MaxResponders);
+        }
+
+        private static bool ComesBefore(in ComboPick a, in ComboPick b)
+        {
+            if (a.Special != b.Special)
+                return a.Special;
+            if (a.DistanceSqr != b.DistanceSqr)
+                return a.DistanceSqr < b.DistanceSqr;
+            return a.UnitId < b.UnitId;
+        }
+
+        // 호응 실행(참여 순서대로 이벤트): 넓히기 = 이벤트만(범위는 원 궁극기가 이미 넓혀 쳤다) · 따라 찍기 = 같은 조준점을 FollowShare 배로.
+        // 호응 기사의 쿨 · 자리 · 동작은 바꾸지 않는다(비용 0).
+        private void FireCombo(BattleUnit caster, Vector2 aim, float radius, int damage, float knockback, int now)
+        {
+            for (int i = 0; i < _comboPicks.Count; i++)
+            {
+                var pick = _comboPicks[i];
+                if (!TryGetUnit(pick.UnitId, out var responder))
+                    continue;
+
+                _events.Add(new BattleEvent(BattleEventKind.Combo, now, responder.Id, caster.Id, (int)pick.Action, aim));
+                if (pick.Action == ComboAction.Follow)
+                {
+                    int followDamage = Mathf.RoundToInt(damage * _combo.FollowShare);
+                    if (followDamage > 0)
+                        AreaStrike(responder, aim, radius, followDamage, knockback * _combo.FollowShare, now);
+                }
+            }
+
+            _comboPicks.Clear();
+        }
+
         private void ResolveHit(BattleUnit unit, int now)
         {
             if (!unit.IsSwinging || unit.HasHitThisSwing)

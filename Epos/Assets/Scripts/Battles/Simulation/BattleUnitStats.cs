@@ -61,16 +61,37 @@ namespace Battles.Simulation
         /// <summary>성향. None(비움)이면 판단 6단계를 쓰지 않는다(옛 규칙 그대로).</summary>
         public BattleDisposition Disposition { get; }
 
+        /// <summary>액티브 스킬 간격(초). 0 이면 스킬이 없다. 사거리는 공격 사거리를 쓴다(⚑).</summary>
+        public float SkillCooldownSec { get; }
+
+        /// <summary>액티브 스킬 한 번의 피해.</summary>
+        public int SkillDamage { get; }
+
+        /// <summary>액티브 스킬에 맞은 적을 미는 거리(0 = 밀지 않음).</summary>
+        public float SkillKnockback { get; }
+
+        /// <summary>궁극기(없으면 UltimateSpec.None).</summary>
+        public UltimateSpec Ultimate { get; }
+
         /// <param name="guardArt">방어술. 비우면 10.</param>
         /// <param name="nimble">민첩. 비우면 10.</param>
         /// <param name="heavyAttackCooldownSec">강공격 간격(초). 비우거나 0 이면 강공격 없음.</param>
         /// <param name="disposition">성향. 비우면 없음.</param>
+        /// <param name="skillCooldownSec">액티브 스킬 간격(초). 비우거나 0 이면 스킬 없음.</param>
+        /// <param name="skillDamage">액티브 스킬 한 번의 피해.</param>
+        /// <param name="skillKnockback">액티브 스킬에 맞은 적을 미는 거리.</param>
+        /// <param name="ultimate">궁극기. 비우면 없음.</param>
         public BattleUnitStats(int maxHp, int attackDamage, float attackRange, float moveSpeed,
             float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass,
             int guardArt = DefaultSkill, int nimble = DefaultSkill, BattlePassive passive = BattlePassive.None,
-            float heavyAttackCooldownSec = 0f, BattleDisposition disposition = BattleDisposition.None)
+            float heavyAttackCooldownSec = 0f, BattleDisposition disposition = BattleDisposition.None,
+            float skillCooldownSec = 0f, int skillDamage = 0, float skillKnockback = 0f, UltimateSpec ultimate = default)
         {
+            SkillKnockback = float.IsNaN(skillKnockback) || float.IsInfinity(skillKnockback) || skillKnockback < 0f ? 0f : skillKnockback;
+            Ultimate = ultimate;
             Disposition = disposition;
+            SkillCooldownSec = skillCooldownSec;
+            SkillDamage = skillDamage;
             GuardArt = guardArt;
             Nimble = nimble;
             Passive = passive;
