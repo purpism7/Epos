@@ -135,6 +135,18 @@ PrefabInstance:
       propertyPath: battleSide
       value: 2
       objectReference: {fileID: 0}
+    - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: battleStats.bodyRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.75
+      objectReference: {fileID: 0}
     - target: {fileID: 3951010546871825646, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -199,6 +211,18 @@ PrefabInstance:
     - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: battleSide
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: battleStats.bodyRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.75
       objectReference: {fileID: 0}
     - target: {fileID: 3951010546871825646, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Mesh
@@ -429,6 +453,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Ally_Knight_3
       objectReference: {fileID: 0}
+    - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: battleStats.bodyRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.75
+      objectReference: {fileID: 0}
     - target: {fileID: 3951010546871825646, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -490,6 +526,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Ally_Knight_1
       objectReference: {fileID: 0}
+    - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: battleStats.bodyRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.75
+      objectReference: {fileID: 0}
     - target: {fileID: 3951010546871825646, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -550,6 +598,18 @@ PrefabInstance:
     - target: {fileID: 2460403612390899628, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Name
       value: Ally_Knight_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: battleStats.bodyRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.75
       objectReference: {fileID: 0}
     - target: {fileID: 3951010546871825646, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Mesh
@@ -615,6 +675,18 @@ PrefabInstance:
     - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: battleSide
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3695650451239144296, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: battleStats.bodyRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922156327067978680, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.75
       objectReference: {fileID: 0}
     - target: {fileID: 3951010546871825646, guid: 5a7a3057044a9ccbd6901d2d17e66edd, type: 3}
       propertyPath: m_Mesh

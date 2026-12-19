@@ -19,6 +19,7 @@ namespace Managers
         private readonly SurvivalMode _survivalMode = new SurvivalMode();
         private readonly BattleDamageNumbers _damageNumbers = new BattleDamageNumbers();
         private readonly BattleSpeechBubbles _speechBubbles = new BattleSpeechBubbles();
+        private readonly BattleCameraFraming _battleCamera = new BattleCameraFraming();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -31,6 +32,9 @@ namespace Managers
 
         [Tooltip("까닭 말풍선 ⚑(판단이 읽히게 한 장 · 시험 A): 우리 기사의 판단이 바뀔 때 그 까닭을 성향의 말투로 짧게 띄운다. 끄면 띄우지 않는다. 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private bool showReasonSpeech = true;
+
+        [Tooltip("싸움을 담는 카메라 ⚑: 기사끼리 맞붙는 판(양 편 모두 기사)이면 서 있는 유닛 모두를 한 화면에 담고 그 안에서 가까이 다가간다(기사 키 = 화면 세로의 20%까지). 끄거나 몬스터 판이면 조종하는 기사를 따라가는 옛 카메라. 플레이를 시작할 때 한 번 읽는다.")]
+        [SerializeField] private bool frameKnightBattle = true;
 
         private GameState _gameState = null;
 
@@ -60,6 +64,7 @@ namespace Managers
             _damageNumbers?.Initialize(_battleManager, battleResultFont);
             if (showReasonSpeech)
                 _speechBubbles?.Initialize(_battleManager, battleResultFont, rulesSettings.ToBattleRules().TicksPerSecond);
+            _battleCamera?.Initialize(_battleManager, frameKnightBattle);
 
             Activate();
         }
@@ -73,6 +78,7 @@ namespace Managers
             _survivalMode?.Activate();
             _damageNumbers?.Activate();
             _speechBubbles?.Activate();
+            _battleCamera?.Activate();
 
             base.Activate();
         }
@@ -86,6 +92,7 @@ namespace Managers
             _survivalMode?.Deactivate();
             _damageNumbers?.Deactivate();
             _speechBubbles?.Deactivate();
+            _battleCamera?.Deactivate();
 
             base.Deactivate();
         }
@@ -107,7 +114,11 @@ namespace Managers
 
         private void LateUpdate()
         {
-            _cameraManager?.ChainLateUpdate();
+            // 기사끼리 맞붙는 판이면 싸움 전체를 담는 카메라, 아니면 조종하는 기사를 따라가는 카메라.
+            if (_battleCamera != null && _battleCamera.IsFramingBattle)
+                _battleCamera.ChainLateUpdate();
+            else
+                _cameraManager?.ChainLateUpdate();
         }
 
         public void SetGameState(GameState gameState)
