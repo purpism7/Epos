@@ -42,11 +42,52 @@ namespace Characters
         [Tooltip("예고 강공격 간격(초) — 한 번 시작한 뒤 다음 강공격까지. 0 이면 강공격을 하지 않는다. 예고 길이 · 피해 · 닿는 거리는 GameManager 의 전투 규칙. ⚑ 0")]
         [Min(0f)] [SerializeField] private float heavyAttackCooldownSec = 0f;
 
+        [Tooltip("액티브 스킬 이름 — 쓸 때 머리 위에 뜨는 글자(표현만 · 시뮬은 모른다). ⚑")]
+        [SerializeField] private string skillName = "";
+
+        [Tooltip("액티브 스킬 간격(초). 판 시작 뒤 첫 사용 대기는 GameManager 의 전투 규칙. 쿨이 끝나면 휘두르는 중이 아닐 때 지금 표적이 공격 사거리 안이면 한 번 바로 친다. 0 이면 스킬 없음. ⚑ 0")]
+        [Min(0f)] [SerializeField] private float skillCooldownSec = 0f;
+
+        [Tooltip("액티브 스킬 한 번의 피해. ⚑ 0")]
+        [Min(0)] [SerializeField] private int skillDamage = 0;
+
+        [Tooltip("액티브 스킬에 맞은 적을 미는 거리(0 = 밀지 않음). ⚑ 방패 치기 1.2 · 찌르기 0.6(통의 밀침 값)")]
+        [Min(0f)] [SerializeField] private float skillKnockback = 0f;
+
+        [Tooltip("궁극기 이름 — 컷인 · 머리 위에 뜨는 글자(표현만 · 시뮬은 모른다). ⚑")]
+        [SerializeField] private string ultimateName = "";
+
+        [Tooltip("궁극기 꼴: 없음 · 내려찍기(조준점으로 뛰어들어 둘레를 친다) · 관통 돌진(조준점까지 달리며 길 위를 친다). 예고 · 쿨은 GameManager 의 전투 규칙.")]
+        [SerializeField] private UltimateKind ultimateKind = UltimateKind.None;
+
+        [Tooltip("궁극기 피해(내려찍기 = 둘레 · 돌진 = 길 위). ⚑ 내려찍기 30 · 돌진 26(통)")]
+        [Min(0)] [SerializeField] private int ultimateDamage = 0;
+
+        [Tooltip("내려찍기 = 둘레 반지름 · 돌진 = 길의 반폭. ⚑ 4 · 1.5(통 1.6 · 0.6 × 2.5)")]
+        [Min(0f)] [SerializeField] private float ultimateRadius = 0f;
+
+        [Tooltip("궁극기에 맞은 적을 미는 거리. ⚑ 내려찍기 3.4 · 돌진 2.2(통의 밀침 값)")]
+        [Min(0f)] [SerializeField] private float ultimateKnockback = 0f;
+
+        [Tooltip("돌진 끝 둘레의 피해 · 반지름 · 미는 거리(내려찍기는 0). ⚑ 12 · 3.5 · 1.2(통)")]
+        [Min(0)] [SerializeField] private int ultimateEndDamage = 0;
+        [Min(0f)] [SerializeField] private float ultimateEndRadius = 0f;
+        [Min(0f)] [SerializeField] private float ultimateEndKnockback = 0f;
+
+        /// <summary>궁극기 이름(표현용 — 비어 있으면 띄우지 않는다).</summary>
+        public string UltimateName => ultimateName;
+
+        /// <summary>액티브 스킬 이름(표현용 — 비어 있으면 띄우지 않는다).</summary>
+        public string SkillName => skillName;
+
         // 방어술 · 민첩 · 패시브는 인스펙터에 두지 않는다 — 캐릭터 데이터(Data Id)의 기사 칸에서 온다(없으면 10 · 10 · 없음).
         public BattleUnitStats ToBattleUnitStats()
         {
             return new BattleUnitStats(maxHp, attackDamage, attackRange, moveSpeed, attackHitSec, attackDurationSec, attackIntervalSec,
-                bodyRadius, mass, heavyAttackCooldownSec: heavyAttackCooldownSec);
+                bodyRadius, mass, heavyAttackCooldownSec: heavyAttackCooldownSec, skillCooldownSec: skillCooldownSec, skillDamage: skillDamage,
+                skillKnockback: skillKnockback,
+                ultimate: new UltimateSpec(ultimateKind, ultimateDamage, ultimateRadius, ultimateKnockback,
+                    ultimateEndDamage, ultimateEndRadius, ultimateEndKnockback));
         }
     }
 }

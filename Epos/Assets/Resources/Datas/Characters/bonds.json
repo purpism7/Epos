@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "_memo": "호응 짝(스킬 · 연계 한 장 3절 v0 시연 짝 ⚑). a · b = 기사 id 또는 종류 id. near 비우면 전투 규칙의 값(7.5). special.from 쪽이 궁극기를 쓸 때만 전용 이름 · 동작(widen = 넓히기 · follow = 따라 찍기).",
+  "bonds": [
+    {
+      "a": "fighter",
+      "b": "mage",
+      "on": true,
+      "near": 10,
+      "special": {
+        "name": "공명 강타",
+        "from": "fighter",
+        "action": "widen"
+      }
+    },
+    {
+      "a": "fighter",
+      "b": "lancer",
+      "on": true
+    },
+    {
+      "a": "lancer",
+      "b": "mage",
+      "on": false
+    }
+  ]
+}

@@ -136,6 +136,72 @@ namespace Battles
         [Tooltip("갈 곳(칸 · 곁 · 뒤)에 이만큼 가까우면 닿은 것으로 보고 선다. ⚑ 0.5(통 0.3)")]
         [Min(0f)] [SerializeField] private float stayArriveDistance = 0.5f;
 
+        [Header("거리 두기 ⚑ — 원거리 유닛의 짧은 물러남(통의 «제한적 후퇴»). 거리는 통의 값 × 몸 반경 비 2.5")]
+        [Tooltip("이 사거리 이상인 유닛만 거리를 둔다(기사 2.5 · 랜서 3.5 · 메이지 9).")]
+        [Min(0f)] [SerializeField] private float kiteRangedMinRange = 5f;
+        [Tooltip("가장 가까운 적이 이 거리 안이면 물러선다. 0 이면 거리 두기를 끈다(한 번 거리도 0).")]
+        [Min(0f)] [SerializeField] private float kiteStartDistance = 3f;
+        [Tooltip("이 거리까지 벌린다.")]
+        [Min(0f)] [SerializeField] private float kiteStopDistance = 5f;
+        [Tooltip("한 번에 물러서는 가장 긴 거리. 0 이면 거리 두기를 끈다.")]
+        [Min(0f)] [SerializeField] private float kiteStepMax = 2f;
+        [Tooltip("벌릴 거리가 이보다 짧으면 움직이지 않는다(떨림 막이).")]
+        [Min(0f)] [SerializeField] private float kiteMinStep = 0.4f;
+        [Tooltip("물러섬이 끝난 뒤 다시 재지 않는 시간(초).")]
+        [Min(0f)] [SerializeField] private float kiteCooldownSec = 1.2f;
+        [Tooltip("한 번 물러서는 가장 긴 시간(초).")]
+        [Min(0f)] [SerializeField] private float kiteMaxSec = 1f;
+        [Tooltip("후방 유지 성향: 사거리의 이 몫 안에 적이 오면 물러선다.")]
+        [Min(0f)] [SerializeField] private float kiteRearStartShare = 0.6f;
+        [Tooltip("후방 유지 성향: 사거리의 이 몫까지 벌린다.")]
+        [Min(0f)] [SerializeField] private float kiteRearStopShare = 0.9f;
+
+        [Header("액티브 스킬 ⚑ — 스킬 · 연계 한 장 1절. 스킬의 이름 · 간격 · 피해는 캐릭터마다(인스펙터)")]
+        [Tooltip("끄면 아무도 액티브 스킬을 쓰지 않는다.")]
+        [SerializeField] private bool activeSkillEnabled = true;
+        [Tooltip("판 시작 뒤 첫 사용까지(초). ⚑ 4(통)")]
+        [Min(0f)] [SerializeField] private float activeSkillFirstUseSec = 4f;
+        [Tooltip("같은 편 안 순번마다 첫 사용을 이만큼 늦춘다(초 — 셋이 같은 틱에 한꺼번에 쓰지 않게). ⚑ 0.7(통)")]
+        [Min(0f)] [SerializeField] private float activeSkillStaggerSec = 0.7f;
+        [Tooltip("스킬에 맞은 적이 밀려나는 시간(초 — 미는 거리는 캐릭터마다). ⚑ 0.2")]
+        [Min(0f)] [SerializeField] private float activeSkillKnockbackSec = 0.2f;
+
+        [Header("궁극기 ⚑ — 스킬 · 연계 한 장 1절. 꼴 · 피해 · 범위는 캐릭터마다(인스펙터). 통의 시간 값 절반(판이 짧다) · 거리 ×2.5")]
+        [Tooltip("끄면 아무도 궁극기를 쓰지 않는다.")]
+        [SerializeField] private bool ultimateEnabled = true;
+        [Tooltip("판 시작 뒤 첫 사용까지(초). ⚑ 5(통 10)")]
+        [Min(0f)] [SerializeField] private float ultimateFirstUseSec = 5f;
+        [Tooltip("예고 길이(초) — 이 동안 제자리에서 준비한다. ⚑ 1.5(통 3)")]
+        [Min(0f)] [SerializeField] private float ultimateTelegraphSec = 1.5f;
+        [Tooltip("내려찍기: 예고의 끝 이만큼(몫)은 조준점으로 뛰어든다. ⚑ 0.4(통 1.2 / 3)")]
+        [Range(0f, 1f)] [SerializeField] private float ultimateLeapShare = 0.4f;
+        [Tooltip("쓴 뒤 다음 사용까지(초). ⚑ 7.5(통 15)")]
+        [Min(0f)] [SerializeField] private float ultimateCooldownSec = 7.5f;
+        [Tooltip("표적이 이 거리보다 가까우면 그 표적에는 쓰지 않는다(다른 표적을 찾는다). ⚑ 2.5(통 1)")]
+        [Min(0f)] [SerializeField] private float ultimateMinDistance = 2.5f;
+        [Tooltip("표적이 이 거리 안일 때만 쓴다. ⚑ 15(통 6)")]
+        [Min(0f)] [SerializeField] private float ultimateMaxDistance = 15f;
+        [Tooltip("관통 돌진의 빠르기(유닛/초). ⚑ 22.5(통 9)")]
+        [Min(0f)] [SerializeField] private float ultimateChargeSpeed = 22.5f;
+        [Tooltip("돌진 끝에서 숨 고르기(초). ⚑ 0.3(통 0.6)")]
+        [Min(0f)] [SerializeField] private float ultimateRecoverSec = 0.3f;
+        [Tooltip("궁극기에 맞은 적이 밀려나는 시간(초). ⚑ 0.2")]
+        [Min(0f)] [SerializeField] private float ultimateKnockbackSec = 0.2f;
+        [Tooltip("«아낌»: 궁극기가 준비됐거나 이 초 안에 준비되면 액티브를 쓰지 않는다. ⚑ 1.5(통 3)")]
+        [Min(0f)] [SerializeField] private float ultimateSaveSec = 1.5f;
+
+        [Header("호응 ⚑ — 스킬 · 연계 한 장 3절. 짝은 Resources/Datas/Characters/bonds.json(우리 편만)")]
+        [Tooltip("끄면 아무도 호응하지 않는다.")]
+        [SerializeField] private bool comboEnabled = true;
+        [Tooltip("짝에 근처 값이 없으면 이 거리 안에서 호응한다. ⚑ 7.5(통 3칸)")]
+        [Min(0f)] [SerializeField] private float comboNear = 7.5f;
+        [Tooltip("따라 찍기: 원 궁극기의 이 배(피해 · 밀림). ⚑ 0.5")]
+        [Min(0f)] [SerializeField] private float comboFollowShare = 0.5f;
+        [Tooltip("넓히기: 원 궁극기 범위의 이 배. ⚑ 1.5")]
+        [Min(0f)] [SerializeField] private float comboWidenShare = 1.5f;
+        [Tooltip("한 번에 호응하는 기사 수의 끝. ⚑ 2")]
+        [Min(0)] [SerializeField] private int comboMaxResponders = 2;
+
         public BattleRules ToBattleRules()
         {
             return new BattleRules(ticksPerSecond, decisionSec);
@@ -178,7 +244,14 @@ namespace Battles
             var retreat = new RetreatRules(retreatBaseHp, retreatTriggerDistance, retreatSec, retreatCooldownSec, retreatDistance, retreatBehindAllies);
             var zones = new ZoneRules(holdLineRadius, guardThreatRadius, guardHysteresis, guardDistance, rearEngageRadius, rearDistance,
                 formationAdvanceStep, helpRadius, stayArriveDistance);
-            return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones);
+            var kite = new KiteRules(kiteRangedMinRange, kiteStartDistance, kiteStopDistance, kiteStepMax, kiteMinStep, kiteCooldownSec, kiteMaxSec,
+                kiteRearStartShare, kiteRearStopShare);
+            var activeSkill = new ActiveSkillRules(activeSkillEnabled, activeSkillFirstUseSec, activeSkillStaggerSec, activeSkillKnockbackSec);
+            var ultimate = new UltimateRules(ultimateEnabled, ultimateFirstUseSec, ultimateTelegraphSec, ultimateLeapShare, ultimateCooldownSec,
+                ultimateMinDistance, ultimateMaxDistance, ultimateChargeSpeed, ultimateRecoverSec, ultimateKnockbackSec, ultimateSaveSec);
+            var combo = new ComboRules(comboEnabled, comboNear, comboFollowShare, comboWidenShare, comboMaxResponders);
+            return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones,
+                kite, activeSkill, ultimate, combo);
         }
     }
 

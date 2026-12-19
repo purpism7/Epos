@@ -99,7 +99,8 @@ namespace Characters.Data
                 ownKnight?.Nimble ?? fallback.Nimble,
                 passive.HasValue ? ToBattlePassive(passive.Value) : fallback.Passive,
                 own.HeavyCooldownSec ?? kind?.HeavyCooldownSec ?? fallback.HeavyAttackCooldownSec,
-                ownKnight?.Disposition is KnightDisposition disposition ? ToBattleDisposition(disposition) : fallback.Disposition);
+                ownKnight?.Disposition is KnightDisposition disposition ? ToBattleDisposition(disposition) : fallback.Disposition,
+                fallback.SkillCooldownSec, fallback.SkillDamage, fallback.SkillKnockback, fallback.Ultimate);   // 액티브 스킬 · 궁극기는 아직 캐릭터 데이터에 칸이 없다 — 인스펙터 값
             return true;
         }
 
