@@ -50,9 +50,10 @@ namespace Managers
     /// </summary>
     public class BattleManager : Entity, IBattleManager
     {
-        // 한 프레임에 따라잡는 최대 시간(초 · 60틱/초면 15틱). 이보다 밀린 시간은 버린다(멈칫 · 디버거 정지 뒤 몰아서 돌지 않게).
+        // 한 프레임에 따라잡는 최대 시간(초 · 60틱/초면 3틱). 이보다 밀린 시간은 버린다(멈칫 · 디버거 정지 뒤 몰아서 돌지 않게).
         // 틱 수가 아니라 시간으로 정한다 — 틱 수/초를 올려도 평소 프레임에서 한도에 걸려 전투가 느려지지 않게.
-        private const float MaxCatchUpSeconds = 0.25f;
+        // ⚑ 0.25 → 0.05(12-20): 멈칫한 프레임에 15틱을 몰아 돌면 기사가 한 칸 넘게 순간이동해 여러 개로 보였다 — 이제 멈칫하면 전투가 잠깐 느려진다(초당 20프레임 아래에서만).
+        private const float MaxCatchUpSeconds = 0.05f;
 
         /// <summary>
         /// 틱이 하나 끝날 때마다 그 틱의 이벤트를 생긴 순서대로 알린다(틱 도중에는 알리지 않는다).
@@ -379,7 +380,7 @@ namespace Managers
 
                 // 표적(없으면 null) — 원거리 강공격 예고를 표적 발밑에 그린다.
                 _simulation.TryGetUnit(unit.TargetId, out var target);
-                _presenters[unitId].Present(unit, _simulation.CurrentTick, target);
+                _presenters[unitId].Present(unit, _simulation.CurrentTick, target, _tickAccumulator.PendingFraction);
             }
         }
 

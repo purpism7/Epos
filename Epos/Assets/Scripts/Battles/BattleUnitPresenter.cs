@@ -38,6 +38,11 @@ namespace Battles
         // 강공격 예고 · 막기 · 대시 표현. 첫 틱(또는 첫 Present)에서 만든다.
         private BattleDefenseVisuals _defenseVisuals = null;
 
+        // 마지막 두 틱의 자리 — 그림은 이 둘 사이를 이어 그린다(틱은 1/60초 · 프레임은 그보다 잦거나 드물어, 틱 자리를 그대로 옮기면 멈췄다 뛰었다 하며 여러 개로 보였다 — 12-20).
+        private Vector2 _previousTickPosition = Vector2.zero;
+        private Vector2 _lastTickPosition = Vector2.zero;
+        private bool _hasPreviousTickPosition = false;
+
         // 마지막으로 그림에 반영한 상태. 같으면 다시 알리지 않는다.
         private bool _hasShownActivity = false;
         private BattleUnitActivity _shownActivity = BattleUnitActivity.Idle;
@@ -79,6 +84,7 @@ namespace Battles
             _chasedSincePresent = false;
             _downTicks = 0;
             _shownDownFade = 0f;
+            _hasPreviousTickPosition = false;
             _defenseVisuals?.Reset();
 
             // 캐릭터가 파괴됐으면(유니티 null) 건너뛴다.
@@ -91,6 +97,11 @@ namespace Battles
         {
             if (unit == null)
                 return;
+
+            // 이 틱 직전의 자리(= 앞 틱이 끝난 자리) — 첫 틱이면 지금 자리.
+            _previousTickPosition = _hasPreviousTickPosition ? _lastTickPosition : unit.Position;
+            _lastTickPosition = unit.Position;
+            _hasPreviousTickPosition = true;
 
             if (unit.IsDown)
                 _downTicks = Mathf.Min(_downTicks + 1, _downFadeDelayTicks + _downFadeTicks);
@@ -113,8 +124,11 @@ namespace Battles
                 _chasedSincePresent = false;
         }
 
-        /// <summary>프레임마다 마지막 틱의 상태를 그림에 옮긴다. currentTick = 시뮬의 마지막 틱(강공격 예고가 차오르는 정도) · target = 지금 표적(없으면 null).</summary>
-        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null)
+        /// <summary>
+        /// 프레임마다 마지막 틱의 상태를 그림에 옮긴다. currentTick = 시뮬의 마지막 틱(강공격 예고가 차오르는 정도) · target = 지금 표적(없으면 null).
+        /// tickFraction = 다음 틱까지 흐른 몫(0~1) — 자리는 앞 틱과 마지막 틱 사이를 이만큼 이어 그린다(1 = 마지막 틱 자리 그대로 · 그림이 한 틱 늦게 따라간다).
+        /// </summary>
+        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null, float tickFraction = 1f)
         {
             // 캐릭터가 파괴됐으면(유니티 null) 아무것도 하지 않는다.
             if (unit == null || _character == null)
@@ -124,7 +138,9 @@ namespace Battles
             if (transform == null)
                 return;
 
-            Vector2 position = unit.Position;
+            Vector2 position = _hasPreviousTickPosition && _lastTickPosition == unit.Position
+                ? Vector2.Lerp(_previousTickPosition, unit.Position, Mathf.Clamp01(tickFraction))
+                : unit.Position;
             transform.position = new Vector3(position.x, position.y, transform.position.z);
             _character.SetSortingOrder(position.y);
 

@@ -47,6 +47,16 @@ namespace Battles.Simulation
             return tickCount;
         }
 
+        /// <summary>다음 틱까지 쌓인 시간의 몫(0~1) — 그림이 마지막 두 틱 사이를 이어 그릴 때 쓴다(시뮬은 쓰지 않는다).</summary>
+        public float PendingFraction
+        {
+            get
+            {
+                double fraction = _tickSeconds > 0d ? _pendingSeconds / _tickSeconds : 0d;
+                return (float)Math.Min(1d, Math.Max(0d, fraction));
+            }
+        }
+
         /// <summary>쌓인 시간을 비운다(전투를 다시 켤 때).</summary>
         public void Reset()
         {
