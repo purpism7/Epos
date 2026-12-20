@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 
 using Battles;
+using Battles.Posture;
 using Battles.Setup;
 using Characters.Data;
 using Commons;
@@ -25,6 +26,7 @@ namespace Managers
         private readonly BattleRangedBolts _rangedBolts = new BattleRangedBolts();
         private readonly BattleUltimateVisuals _ultimateVisuals = new BattleUltimateVisuals();
         private readonly BattleUltimateCutIn _ultimateCutIn = new BattleUltimateCutIn();
+        private readonly BattleDispositionPostures _dispositionPostures = new BattleDispositionPostures();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -51,6 +53,9 @@ namespace Managers
         [Tooltip("가려진 기사 윤곽의 굵기 ⚑(화면 세로의 몫 — 0.006 = 720 줄 화면에서 약 4픽셀). 플레이 중에 바꾸면 바로 바뀐다.")]
         [Range(0.001f, 0.015f)]
         [SerializeField] private float occlusionOutlineWidth = BattleOcclusionOutlines.DefaultOutlineWidthShare;
+
+        [Tooltip("성향 몸짓 ⚑(할 일 2-4 · 가장 싼 꼴): 보호 · 라인 고수 · 후방 유지 · 후퇴 거부 · 돌파 성향의 기사가 서 있을 때 버릇을, 걷기 시작할 때 첫 동작을 그림에만 얹는다. 플레이 중에 끄고 켜며 견줄 수 있다.")]
+        [SerializeField] private bool showDispositionPostures = true;
 
         private GameState _gameState = null;
 
@@ -91,6 +96,7 @@ namespace Managers
             if (showReasonSpeech)
                 _speechBubbles?.Initialize(_battleManager, battleResultFont, rulesSettings.ToBattleRules().TicksPerSecond);
             _battleCamera?.Initialize(_battleManager, frameKnightBattle);
+            _dispositionPostures?.Initialize(_battleManager);
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Initialize(_battleManager);
 
@@ -110,6 +116,7 @@ namespace Managers
             _ultimateCutIn?.Activate();
             _speechBubbles?.Activate();
             _battleCamera?.Activate();
+            _dispositionPostures?.Activate();
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Activate();
 
@@ -129,6 +136,7 @@ namespace Managers
             _ultimateCutIn?.Deactivate();
             _speechBubbles?.Deactivate();
             _battleCamera?.Deactivate();
+            _dispositionPostures?.Deactivate();
             _occlusionOutlines?.Deactivate();
 
             base.Deactivate();
@@ -151,6 +159,12 @@ namespace Managers
             _ultimateCutIn?.ChainUpdate();
             // 까닭 말풍선(표현): 말한 기사를 따라가고 흐려진다.
             _speechBubbles?.ChainUpdate();
+            // 성향 몸짓(표현): 서 있는 기사의 버릇 · 걷기 시작의 첫 동작을 그림에만 얹는다(윤곽이 가림을 재기 전에).
+            if (_dispositionPostures != null)
+            {
+                _dispositionPostures.IsShown = showDispositionPostures;
+                _dispositionPostures.ChainUpdate();
+            }
             // 가려진 기사 윤곽(표현): 캐릭터 그림을 옮긴 뒤 가림을 잰다.
             if (_occlusionOutlines != null)
             {
