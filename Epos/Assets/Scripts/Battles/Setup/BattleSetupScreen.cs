@@ -358,7 +358,7 @@ namespace Battles.Setup
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = ReferenceResolution;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;   // 화면 비가 달라도 판이 잘리지 않고 다 들어온다
 
             var background = new GameObject("Background", typeof(RectTransform), typeof(Image));
             var backgroundRect = (RectTransform)background.transform;
