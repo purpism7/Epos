@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 using Battles.Result;
@@ -9,7 +11,7 @@ using Battles.Simulation;
 namespace Battles
 {
     /// <summary>
-    /// 판이 끝났을 때 화면 가운데에 띄우는 결과(승리 · 패배 · 무승부)와 다시 하기 안내. 표현 전용 — 판 흐름(SurvivalMode)이 켜고 끈다.
+    /// 판이 끝났을 때 화면 가운데에 띄우는 결과(승리 · 패배 · 무승부)와 다음 할 일 단추(다시 하기 · 편성 바꾸기). 표현 전용 — 판 흐름(SurvivalMode)이 켜고 끈다.
     /// 프리팹 없이 처음 한 번 화면 덮개(Canvas)와 글자를 만들어 두고 켜고 끄기만 한다. 크기 · 색은 ⚑ 임시값.
     /// 까닭(BattleResultSummary)이 오면 띠를 키워 확정 원리 3절 순서로 띄운다: 승패 → MVP 크게 → 연계 n회 → 이긴 이유 3줄(셋째 = 결정적 장면).
     /// 금색은 승리 글자 한 곳뿐(원리 3절) · 줄 앞의 점 색 = 누구 이야기인가(우리 파랑 · 상대 빨강).
@@ -22,15 +24,18 @@ namespace Battles
         private const float BandHeight = 360f;
         private const float TitleFontSize = 140f;
         private const float TitleOffsetY = 40f;
-        private const float HintFontSize = 44f;
-        private const float HintOffsetY = -110f;
-        private const string HintText = "R  다시 하기";
+        private const float ButtonFontSize = 40f;
+        private const float ButtonWidth = 360f;
+        private const float ButtonHeight = 104f;
+        private const float ButtonGap = 32f;
+        private const float ButtonOffsetY = -112f;
 
         private static readonly Color BandColor = new Color(0f, 0f, 0f, 0.55f);
         private static readonly Color VictoryColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color DefeatColor = new Color(0.95f, 0.4f, 0.4f, 1f);
         private static readonly Color DrawColor = new Color(0.85f, 0.85f, 0.85f, 1f);
-        private static readonly Color HintColor = new Color(1f, 1f, 1f, 0.85f);
+        private static readonly Color SecondButtonColor = new Color(0.2f, 0.22f, 0.28f, 0.95f);
+        private static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);
 
         // 까닭이 있을 때의 자리(띠 가운데 기준 · 1920×1080 기준 화면)
         private const float ReasonBandHeight = 720f;
@@ -45,7 +50,7 @@ namespace Battles
         private const float ReasonOffsetY = -75f;
         private const float ReasonWidth = 1400f;
         private const float ReasonLineSpacing = 30f;
-        private const float ReasonHintOffsetY = -275f;
+        private const float ReasonButtonOffsetY = -275f;
 
         private const string AllyHex = "#4D99FF";
         private const string EnemyHex = "#F26666";
@@ -61,7 +66,8 @@ namespace Battles
         private readonly TextMeshProUGUI _title = null;
         private readonly RectTransform _band = null;
         private readonly Image _bandImage = null;
-        private TextMeshProUGUI _hint = null;
+        private readonly TMP_FontAsset _font = null;
+        private readonly List<RectTransform> _buttons = new List<RectTransform>(2);
         private readonly TextMeshProUGUI _mvp = null;
         private readonly TextMeshProUGUI _combo = null;
         private readonly TextMeshProUGUI _reasonHead = null;
@@ -74,9 +80,10 @@ namespace Battles
             if (font == null)
                 Debug.LogWarning("[BattleResultView] 결과 글꼴이 비어 있어 TMP 기본 글꼴을 씁니다(한글이 깨질 수 있음). GameManager 프리팹의 Battle Result Font 를 채우세요.");
 
-            _root = new GameObject("BattleResultView");
+            _font = font;
+            _root = new GameObject("BattleResultView", typeof(GraphicRaycaster));
 
-            var canvas = _root.AddComponent<Canvas>();
+            var canvas = _root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = CanvasSortingOrder;
 
@@ -89,11 +96,6 @@ namespace Battles
             _band = band;
             _bandImage = band.GetComponent<Image>();
             _title = CreateText("Title", band, font, TitleFontSize, TitleOffsetY);
-
-            var hint = CreateText("Hint", band, font, HintFontSize, HintOffsetY);
-            hint.text = HintText;
-            hint.color = HintColor;
-            _hint = hint;
 
             _mvp = CreateText("Mvp", band, font, MvpFontSize, MvpOffsetY);
             _mvp.richText = true;
@@ -115,11 +117,20 @@ namespace Battles
 
         public void Show(BattleOutcome outcome) => Show(outcome, null);
 
-        /// <summary>아래 안내 글을 바꾼다(편성 화면이 있는 장면 = «F 편성 바꾸기»를 더함).</summary>
-        public void SetHint(string text)
+        /// <summary>아래에 단추를 하나 더한다(더한 차례대로 왼쪽부터 · 첫 단추가 도드라진다). key = 같은 일을 하는 키 — 작게 함께 적는다.</summary>
+        public void AddButton(string key, string label, UnityAction onClick)
         {
-            if (_hint != null && !string.IsNullOrEmpty(text))
-                _hint.text = text;
+            if (_band == null)
+                return;
+
+            BattlePolicyHud.EnsureEventSystem();
+            var size = new Vector2(ButtonWidth, ButtonHeight);
+            var button = BattleHudParts.CreateButton(key, _band, _buttons.Count == 0 ? BattleHudParts.ActiveButtonColor : SecondButtonColor,
+                Middle, Vector2.zero, size, onClick);
+            BattleHudParts.CreateText("Label", button.transform, _font, ButtonFontSize, Middle, Vector2.zero, size).text =
+                $"<size=70%><alpha=#99>{key}<alpha=#FF></size>  {label}";
+            _buttons.Add(button.rectTransform);
+            PlaceButtons(ButtonOffsetY);
         }
 
         /// <param name="summary">결과 창의 까닭(없으면 옛 띠 — 승패와 다시 하기만).</param>
@@ -138,7 +149,7 @@ namespace Battles
             if (_bandImage != null)
                 _bandImage.color = hasReasons ? ReasonBandColor : BandColor;
             SetOffsetY(_title, hasReasons ? ReasonTitleOffsetY : TitleOffsetY);
-            SetOffsetY(_hint, hasReasons ? ReasonHintOffsetY : HintOffsetY);
+            PlaceButtons(hasReasons ? ReasonButtonOffsetY : ButtonOffsetY);
             SetReasonsActive(hasReasons);
             if (hasReasons)
                 FillReasons(summary);
@@ -179,6 +190,15 @@ namespace Battles
             }
 
             _reasons.text = _builder.ToString();
+        }
+
+        // 가운데로 모아 한 줄로.
+        private void PlaceButtons(float offsetY)
+        {
+            const float step = ButtonWidth + ButtonGap;
+            float left = (_buttons.Count - 1) * step * -0.5f;
+            for (int i = 0; i < _buttons.Count; i++)
+                _buttons[i].anchoredPosition = new Vector2(left + i * step, offsetY);
         }
 
         private void SetReasonsActive(bool active)
