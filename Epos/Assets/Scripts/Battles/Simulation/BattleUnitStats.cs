@@ -61,6 +61,15 @@ namespace Battles.Simulation
         /// <summary>성향. None(비움)이면 판단 6단계를 쓰지 않는다(옛 규칙 그대로).</summary>
         public BattleDisposition Disposition { get; }
 
+        /// <summary>대담성(1~20). 낮을수록 적이 몰린 곳의 표적을 피한다. 20 = 피하지 않음.</summary>
+        public int Boldness { get; }
+
+        /// <summary>승부욕(1~20). 높을수록 HP 가 낮아도 버티고 낮을수록 일찍 물러선다. 10 = 문턱 그대로.</summary>
+        public int Tenacity { get; }
+
+        /// <summary>맡은 임무. None 이면 임무 없음.</summary>
+        public BattleMission Mission { get; }
+
         /// <summary>액티브 스킬 간격(초). 0 이면 스킬이 없다. 사거리는 공격 사거리를 쓴다(⚑).</summary>
         public float SkillCooldownSec { get; }
 
@@ -81,12 +90,19 @@ namespace Battles.Simulation
         /// <param name="skillDamage">액티브 스킬 한 번의 피해.</param>
         /// <param name="skillKnockback">액티브 스킬에 맞은 적을 미는 거리.</param>
         /// <param name="ultimate">궁극기. 비우면 없음.</param>
+        /// <param name="boldness">대담성. 비우면 20.</param>
+        /// <param name="tenacity">승부욕. 비우면 10.</param>
+        /// <param name="mission">임무. 비우면 없음.</param>
         public BattleUnitStats(int maxHp, int attackDamage, float attackRange, float moveSpeed,
             float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass,
             int guardArt = DefaultSkill, int nimble = DefaultSkill, BattlePassive passive = BattlePassive.None,
             float heavyAttackCooldownSec = 0f, BattleDisposition disposition = BattleDisposition.None,
-            float skillCooldownSec = 0f, int skillDamage = 0, float skillKnockback = 0f, UltimateSpec ultimate = default)
+            float skillCooldownSec = 0f, int skillDamage = 0, float skillKnockback = 0f, UltimateSpec ultimate = default,
+            int boldness = MentalMath.FullBoldness, int tenacity = MentalMath.MiddleTenacity, BattleMission mission = BattleMission.None)
         {
+            Boldness = boldness;
+            Tenacity = tenacity;
+            Mission = mission;
             SkillKnockback = float.IsNaN(skillKnockback) || float.IsInfinity(skillKnockback) || skillKnockback < 0f ? 0f : skillKnockback;
             Ultimate = ultimate;
             Disposition = disposition;
@@ -110,9 +126,20 @@ namespace Battles.Simulation
         /// <summary>성향만 바꾼 사본(편성 화면이 고른 성향 — 다른 값은 그대로).</summary>
         public BattleUnitStats WithDisposition(BattleDisposition disposition)
         {
+            return With(disposition, Mission);
+        }
+
+        /// <summary>임무만 바꾼 사본(편성 화면이 고른 임무 — 다른 값은 그대로).</summary>
+        public BattleUnitStats WithMission(BattleMission mission)
+        {
+            return With(Disposition, mission);
+        }
+
+        private BattleUnitStats With(BattleDisposition disposition, BattleMission mission)
+        {
             return new BattleUnitStats(MaxHp, AttackDamage, AttackRange, MoveSpeed, AttackHitSec, AttackDurationSec, AttackIntervalSec,
                 BodyRadius, Mass, GuardArt, Nimble, Passive, HeavyAttackCooldownSec, disposition,
-                SkillCooldownSec, SkillDamage, SkillKnockback, Ultimate);
+                SkillCooldownSec, SkillDamage, SkillKnockback, Ultimate, Boldness, Tenacity, mission);
         }
     }
 }

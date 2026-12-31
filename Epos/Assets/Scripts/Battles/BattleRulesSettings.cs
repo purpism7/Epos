@@ -220,6 +220,30 @@ namespace Battles
         [Tooltip("방어형: 물러섬 문턱(HP 비)에 더한다. 양수 = 일찍 물러섬. ⚑ 0.1(통)")]
         [Range(-1f, 1f)] [SerializeField] private float defensiveRetreatHpAdd = 0.1f;
 
+        [Header("대담성 ⚑ — 낮은 기사는 적이 몰린 곳을 피한다(정신 능력치 명세 1절). 능력치는 기사마다(데이터)")]
+        [Tooltip("적이 몰린 곳의 표적에서 깎는 점수(대담성 0 일 때 · 표적 점수는 0~100). 0 이면 끈다. ⚑ 30(통)")]
+        [Min(0f)] [SerializeField] private float boldnessPenalty = 30f;
+        [Tooltip("표적 곁(뭉침 반경 안)에 다른 적이 이만큼 있으면 가장 위험한 것으로 친다. ⚑ 1(통)")]
+        [Min(1)] [SerializeField] private int boldnessCrowdMax = 1;
+
+        [Header("임무 ⚑ — 편성 화면에서 고른 우리 편만(적은 임무가 없다). 반경은 통의 값 × 몸 반경 비 1.78 · 원거리는 표적을 고를 때 사거리를 더한다")]
+        [Tooltip("라인 가드: 진형 안의 내 칸 둘레 행동 반경. 0 이면 구역 없음. ⚑ 5.3(통 3.0)")]
+        [Min(0f)] [SerializeField] private float lineGuardLeash = 5.3f;
+        [Tooltip("사수의 행동 반경. ⚑ 3.5(통 4.0 × 1.78 = 7.1 의 절반 — 그대로면 메이지 사거리와 더해 전장이 다 구역이다)")]
+        [Min(0f)] [SerializeField] private float marksmanLeash = 3.5f;
+        [Tooltip("엄호대의 행동 반경. ⚑ 7.1(통 4.0)")]
+        [Min(0f)] [SerializeField] private float coverLeash = 7.1f;
+        [Tooltip("사격조율관의 행동 반경. ⚑ 7.1(통 4.0)")]
+        [Min(0f)] [SerializeField] private float fireCoordinatorLeash = 7.1f;
+        [Tooltip("수호대: «아군 위협»(약한 아군에 가까운 적) 가중에 더한다. ⚑ 0.6")]
+        [Min(0f)] [SerializeField] private float guardiansAllyThreatAdd = 0.6f;
+        [Tooltip("엄호대: «아군 위협» 가중에 더한다. ⚑ 0.6")]
+        [Min(0f)] [SerializeField] private float coverAllyThreatAdd = 0.6f;
+        [Tooltip("사격조율관: 이 거리 안의 아군만 이끈다(🔵 범위를 엄격히 제한). ⚑ 9(메이지 사거리 — 7.1 이면 앞줄이 늘 범위 밖이다)")]
+        [Min(0f)] [SerializeField] private float focusRadius = 9f;
+        [Tooltip("사격조율관: 이끌린 아군이 조율관의 표적에 더하는 가중. 0 이면 이끌지 않는다. ⚑ 0.6")]
+        [Min(0f)] [SerializeField] private float focusWeight = 0.6f;
+
         public BattleRules ToBattleRules()
         {
             return new BattleRules(ticksPerSecond, decisionSec);
@@ -269,7 +293,18 @@ namespace Battles
                 ultimateMinDistance, ultimateMaxDistance, ultimateChargeSpeed, ultimateRecoverSec, ultimateKnockbackSec, ultimateSaveSec);
             var combo = new ComboRules(comboEnabled, comboNear, comboFollowShare, comboWidenShare, comboMaxResponders);
             return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones,
-                kite, activeSkill, ultimate, combo, ToPolicyRules());
+                kite, activeSkill, ultimate, combo, ToPolicyRules(), new BoldnessRules(boldnessPenalty, boldnessCrowdMax), ToMissionRules());
+        }
+
+        private MissionRules ToMissionRules()
+        {
+            return new MissionRules(
+                new MissionEffect(lineGuardLeash, 0f),
+                new MissionEffect(0f, guardiansAllyThreatAdd),
+                new MissionEffect(marksmanLeash, 0f),
+                new MissionEffect(coverLeash, coverAllyThreatAdd),
+                new MissionEffect(fireCoordinatorLeash, 0f),
+                focusRadius, focusWeight);
         }
 
         private TeamPolicyRules ToPolicyRules()

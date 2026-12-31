@@ -74,6 +74,13 @@ namespace Battles.Simulation
         /// <summary>성향(선택만 기울인다 — 능력치를 바꾸지 않는다). None 이면 판단 6단계를 쓰지 않는다.</summary>
         public BattleDisposition Disposition { get; }
 
+        /// <summary>대담성 · 승부욕(1~20 으로 자른 값 — 선택만 바꾼다).</summary>
+        public int Boldness { get; }
+        public int Tenacity { get; }
+
+        /// <summary>맡은 임무(판 동안 안 바뀐다). None 이면 임무 없음.</summary>
+        public BattleMission Mission { get; }
+
         /// <summary>지금 팀 방침(시뮬이 편 전체에 같은 값을 둔다 — BattleSimulation.TryChangePolicy).</summary>
         public TeamPolicy Policy { get; internal set; } = TeamPolicy.None;
 
@@ -295,6 +302,9 @@ namespace Battles.Simulation
             Nimble = DefenseMath.ClampSkill(stats.Nimble);
             Passive = stats.Passive;
             Disposition = (uint)stats.Disposition < JudgementRules.DispositionCount ? stats.Disposition : BattleDisposition.None;
+            Boldness = DefenseMath.ClampSkill(stats.Boldness);
+            Tenacity = DefenseMath.ClampSkill(stats.Tenacity);
+            Mission = (uint)stats.Mission < JudgementRules.MissionCount ? stats.Mission : BattleMission.None;
 
             HeavyAttackCooldownTicks = SecondsToTicks(stats.HeavyAttackCooldownSec, ticksPerSecond);
             // 맞는 때는 최소 1틱 뒤 · 뒤 굳음은 최소 1틱(맞는 틱이 휘두르기가 끝나기 전에 오게).

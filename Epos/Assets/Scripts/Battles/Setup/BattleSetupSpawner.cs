@@ -14,6 +14,8 @@ namespace Battles.Setup
         public string DataId;
         public string Name;
         public string KindName;
+        /// <summary>원거리 기사인가(후열의 처음 임무를 가른다).</summary>
+        public bool IsRanged;
     }
 
     /// <summary>편성 화면이 보여 주는 적 하나(장면에 서 있는 그대로 — 자리는 바꾸지 않는다).</summary>
@@ -67,6 +69,14 @@ namespace Battles.Setup
             return data.TryResolveBattleStats(dataId, default, out var stats) ? stats.Disposition : BattleDisposition.None;
         }
 
+        // 원거리 기사인가 — 전투와 같은 차례(데이터 → 비면 캐릭터 인스펙터)의 사거리로 가린다. body = 장면에 선 그 종류의 캐릭터.
+        private static bool IsRanged(string dataId, Character body, CharacterDataTable data)
+        {
+            var inspectorStats = (body.BattleStats ?? new BattleStatsSettings()).ToBattleUnitStats();
+            data.TryResolveBattleStats(dataId, inspectorStats, out var stats);
+            return stats.AttackRange >= KiteRules.Default.RangedMinRange;
+        }
+
         /// <summary>장면에 처음 서 있는 우리 편을 편성으로 옮겨 적는다(가장 가까운 열린 칸 · 위에서 아래 차례). 성향은 우리 편 · 적 모두 데이터 값에서 시작한다.</summary>
         public static BattleSetupSelection ReadDefault(UnityEngine.SceneManagement.Scene scene, CharacterDataTable data)
         {
@@ -85,7 +95,7 @@ namespace Battles.Setup
                     continue;
 
                 int cell = FormationGrid.NearestOpenCell(ally.transform.position, taken);
-                if (selection.Add(dataId, cell, DispositionOf(dataId, data)))
+                if (selection.Add(dataId, cell, DispositionOf(dataId, data), IsRanged(dataId, ally, data)))
                     taken.Add(cell);
             }
 
@@ -104,10 +114,13 @@ namespace Battles.Setup
 
             foreach (var knight in data.Knights)
             {
-                if (string.IsNullOrEmpty(knight.Kind) || !templates.ContainsKey(knight.Kind) || !seen.Add(knight.Id))
+                if (string.IsNullOrEmpty(knight.Kind) || !templates.TryGetValue(knight.Kind, out var template) || !seen.Add(knight.Id))
                     continue;
 
-                roster.Add(new SetupRosterEntry { DataId = knight.Id, Name = NameOf(knight.Id, data, knight.Id), KindName = KindNameOf(knight.Id, data) });
+                roster.Add(new SetupRosterEntry
+                {
+                    DataId = knight.Id, Name = NameOf(knight.Id, data, knight.Id), KindName = KindNameOf(knight.Id, data), IsRanged = IsRanged(knight.Id, template, data),
+                });
             }
 
             foreach (var ally in CollectCharacters(scene, BattleTeam.Ally))
@@ -119,7 +132,10 @@ namespace Battles.Setup
                 // 종류로만 서 있던 것은 이름이 곧 종류라 종류를 한 번만 쓴다.
                 string name = NameOf(dataId, data, ally.name);
                 string kindName = KindNameOf(dataId, data);
-                roster.Add(new SetupRosterEntry { DataId = dataId, Name = name, KindName = kindName == name ? string.Empty : kindName });
+                roster.Add(new SetupRosterEntry
+                {
+                    DataId = dataId, Name = name, KindName = kindName == name ? string.Empty : kindName, IsRanged = IsRanged(dataId, ally, data),
+                });
             }
 
             return roster;
@@ -137,7 +153,7 @@ namespace Battles.Setup
             return list;
         }
 
-        /// <summary>고른 편성대로 우리 편을 새로 세우고(본은 지움) 고른 성향을 붙인다.</summary>
+        /// <summary>고른 편성대로 우리 편을 새로 세우고(본은 지움) 고른 성향 · 임무를 붙인다.</summary>
         public static void Apply(UnityEngine.SceneManagement.Scene scene, BattleSetupSelection selection, CharacterDataTable data)
         {
             if (selection == null)
@@ -165,7 +181,7 @@ namespace Battles.Setup
                 clone.name = $"Ally_{i + 1}_{slot.DataId}";
                 clone.SetActive(true);
                 clone.GetComponent<Character>().SetDataId(slot.DataId);
-                SetDisposition(clone, slot.Disposition);
+                SetChoices(clone, slot.Disposition, slot.Mission);
             }
 
             // 본은 지운다(꺼 두기만 하면 조종 기사 · 캐릭터 목록에 남는다). 전투가 모으기 전이라 바로 지운다.
@@ -173,14 +189,15 @@ namespace Battles.Setup
                 Object.DestroyImmediate(original.gameObject);
 
             foreach (var enemy in CollectCharacters(scene, BattleTeam.Enemy))
-                SetDisposition(enemy.gameObject, selection.EnemyDisposition(enemy.name));
+                SetChoices(enemy.gameObject, selection.EnemyDisposition(enemy.name), BattleMission.None);
         }
 
         // «없음»도 붙인다 — 붙이지 않으면 화면에는 «없음»인데 전투는 데이터의 성향을 쓴다.
-        private static void SetDisposition(GameObject target, BattleDisposition disposition)
+        private static void SetChoices(GameObject target, BattleDisposition disposition, BattleMission mission)
         {
             var mark = target.GetComponent<BattleDispositionOverride>() ?? target.AddComponent<BattleDispositionOverride>();
             mark.Disposition = disposition;
+            mark.Mission = mission;
         }
 
         // 종류마다 본 하나(이름 차례로 첫 것 — 실행마다 같게).

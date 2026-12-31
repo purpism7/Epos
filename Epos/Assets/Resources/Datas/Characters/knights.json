@@ -48,8 +48,9 @@
       "name": "라디아 애버하트",
       "kind": "fighter",
       "disposition": "holdLine",
-      "memo": "성향은 임시값(직업 기준) — 기사마다 정하면 바꾼다.",
-      "guardArt": 15
+      "memo": "성향은 임시값(직업 기준) — 기사마다 정하면 바꾼다. 승부욕도 임시값(«빛의 성벽» — 끝까지 버팀).",
+      "guardArt": 15,
+      "tenacity": 17
     },
     {
       "id": "라이히스레이야미르코",
@@ -359,8 +360,9 @@
       "name": "포치",
       "kind": "lancer",
       "disposition": "protect",
-      "memo": "성향은 임시값(직업 기준) — 기사마다 정하면 바꾼다.",
-      "guardArt": 10
+      "memo": "성향은 임시값(직업 기준) — 기사마다 정하면 바꾼다. 대담성도 임시값(«겁이 많아 숨는다»).",
+      "guardArt": 10,
+      "boldness": 4
     },
     {
       "id": "하모니",

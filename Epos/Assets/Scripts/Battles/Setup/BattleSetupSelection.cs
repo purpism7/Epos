@@ -4,23 +4,35 @@ using Battles.Simulation;
 
 namespace Battles.Setup
 {
-    /// <summary>편성에 든 우리 기사 하나: 데이터 id · 칸 · 성향(처음 값 = 기사 데이터의 성향 · 화면에서 바꿔 볼 수 있다 ⚑ 시험용).</summary>
+    /// <summary>편성에 든 우리 기사 하나: 데이터 id · 칸 · 성향(처음 값 = 기사 데이터의 성향 · 화면에서 바꿔 볼 수 있다 ⚑ 시험용) · 임무(선 열이 정한다).</summary>
     public sealed class BattleSetupSlot
     {
         public string DataId;
         public int Cell;
         public BattleDisposition Disposition;
+        public BattleMission Mission;
+        /// <summary>원거리 기사인가(후열의 처음 임무를 가른다).</summary>
+        public readonly bool IsRanged;
 
-        public BattleSetupSlot(string dataId, int cell, BattleDisposition disposition)
+        public BattleSetupSlot(string dataId, int cell, BattleDisposition disposition, bool isRanged)
         {
             DataId = dataId ?? string.Empty;
             Cell = cell;
             Disposition = disposition;
+            IsRanged = isRanged;
+            Mission = FormationMissions.DefaultFor(FormationGrid.ColumnOf(cell), disposition, isRanged);
+        }
+
+        /// <summary>칸을 옮긴다. 새 열에서 고를 수 없는 임무면 새 열의 처음 임무로 바뀐다.</summary>
+        public void MoveTo(int cell)
+        {
+            Cell = cell;
+            Mission = FormationMissions.AfterMove(Mission, FormationGrid.ColumnOf(cell), Disposition, IsRanged);
         }
     }
 
     /// <summary>
-    /// 편성 화면에서 고른 것(순수 — 장면 · 화면을 모른다): 우리 기사 3명까지의 칸과 성향 · 우리 팀 방침 · 적 기사의 성향(장면 오브젝트 이름으로).
+    /// 편성 화면에서 고른 것(순수 — 장면 · 화면을 모른다): 우리 기사 3명까지의 칸 · 성향 · 임무 · 우리 팀 방침 · 적 기사의 성향(장면 오브젝트 이름으로).
     /// 장면을 다시 읽어도 남도록 BattleSetupFlow 가 들고 있는다.
     /// </summary>
     public sealed class BattleSetupSelection
@@ -61,17 +73,17 @@ namespace Battles.Setup
         }
 
         /// <summary>칸을 정해 넣는다(장면의 처음 배치를 옮겨 적을 때). 이미 있거나 가득 찼거나 칸이 닫혔거나 찼으면 false.</summary>
-        public bool Add(string dataId, int cell, BattleDisposition disposition = BattleDisposition.None)
+        public bool Add(string dataId, int cell, BattleDisposition disposition = BattleDisposition.None, bool isRanged = false)
         {
             if (string.IsNullOrEmpty(dataId) || IsFull || IndexOf(dataId) >= 0 || !FormationGrid.IsOpen(cell) || IndexAtCell(cell) >= 0)
                 return false;
 
-            _allies.Add(new BattleSetupSlot(dataId, cell, disposition));
+            _allies.Add(new BattleSetupSlot(dataId, cell, disposition, isRanged));
             return true;
         }
 
         /// <summary>있으면 빼고, 없으면 첫 빈 칸에 disposition(기사 데이터의 성향)으로 넣는다. 바뀌었으면 true(가득 차 넣지 못하면 false).</summary>
-        public bool Toggle(string dataId, BattleDisposition disposition = BattleDisposition.None)
+        public bool Toggle(string dataId, BattleDisposition disposition = BattleDisposition.None, bool isRanged = false)
         {
             int index = IndexOf(dataId);
             if (index >= 0)
@@ -85,7 +97,7 @@ namespace Battles.Setup
 
             CollectTakenCells();
             int cell = FormationGrid.FirstFreeOpenCell(_takenCells);
-            return cell != FormationGrid.NoCell && Add(dataId, cell, disposition);
+            return cell != FormationGrid.NoCell && Add(dataId, cell, disposition, isRanged);
         }
 
         /// <summary>index 번 기사를 cell 로 옮긴다. 거기 다른 기사가 있으면 자리를 바꾼다. 닫힌 칸이면 false.</summary>
@@ -100,9 +112,9 @@ namespace Battles.Setup
 
             int other = IndexAtCell(cell);
             if (other >= 0)
-                _allies[other].Cell = slot.Cell;
+                _allies[other].MoveTo(slot.Cell);
 
-            slot.Cell = cell;
+            slot.MoveTo(cell);
             return true;
         }
 
@@ -110,6 +122,12 @@ namespace Battles.Setup
         {
             if (index >= 0 && index < _allies.Count)
                 _allies[index].Disposition = NextDisposition(_allies[index].Disposition);
+        }
+
+        public void CycleAllyMission(int index)
+        {
+            if (index >= 0 && index < _allies.Count)
+                _allies[index].Mission = FormationMissions.Next(_allies[index].Mission, FormationGrid.ColumnOf(_allies[index].Cell));
         }
 
         public BattleDisposition EnemyDisposition(string enemyKey)

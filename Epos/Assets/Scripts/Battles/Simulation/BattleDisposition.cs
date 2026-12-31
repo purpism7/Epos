@@ -80,8 +80,10 @@ namespace Battles.Simulation
         Hold = 11,
         /// <summary>곁 지킴(표적 없음) — 보호 우선이 지킬 아군 곁으로 간다.</summary>
         Guard = 12,
-        /// <summary>함께 치기 — 동료가 이미 겨눈 적(유연형 방침).</summary>
+        /// <summary>함께 치기 — 동료가 이미 겨눈 적(유연형 방침 · 사격조율관이 이끈 표적).</summary>
         Together = 13,
+        /// <summary>몰린 적 피하기 — 대담성이 낮아 적이 몰린 곳을 피해 고른 적.</summary>
+        Wary = 14,
     }
 
     /// <summary>표적 없이 갈 곳으로 가는 의도(판단 명세 2-7 «stay» — 서 있음이 아니라 갈 곳으로 감).</summary>

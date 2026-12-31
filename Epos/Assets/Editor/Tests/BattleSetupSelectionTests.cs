@@ -120,5 +120,72 @@ namespace Battles.Tests
             selection.Toggle("a");
             Assert.AreEqual(TeamPolicy.Defensive, selection.AllyPolicy, "기사를 바꿔도 방침은 그대로");
         }
+
+        // ── 임무(설정 3층 한 장 3절 🔵 — 선 열이 정한다) ──
+
+        [TestCase(FormationGrid.FrontColumn, BattleDisposition.HoldLine, false, BattleMission.LineGuard)]
+        [TestCase(FormationGrid.FrontColumn, BattleDisposition.Protect, false, BattleMission.Guardians)]
+        [TestCase(FormationGrid.BackColumn, BattleDisposition.Aoe, true, BattleMission.Marksman)]
+        [TestCase(FormationGrid.BackColumn, BattleDisposition.Protect, false, BattleMission.Cover)]
+        public void Mission_StartsFromColumn(int column, BattleDisposition disposition, bool isRanged, BattleMission expected)
+        {
+            var selection = new BattleSetupSelection();
+            Assert.IsTrue(selection.Add("a", FormationGrid.Cell(column, 2), disposition, isRanged));
+            Assert.AreEqual(expected, selection.Allies[0].Mission);
+        }
+
+        [Test]
+        public void Mission_CyclesOnlyThroughOwnColumn_ThenNone()
+        {
+            var selection = new BattleSetupSelection();
+            selection.Add("front", FrontMiddle);
+            selection.Add("back", FormationGrid.Cell(FormationGrid.BackColumn, 2), BattleDisposition.None, true);
+
+            AssertMissionCycle(selection, 0, BattleMission.Guardians, BattleMission.None, BattleMission.LineGuard);
+            AssertMissionCycle(selection, 1, BattleMission.Cover, BattleMission.FireCoordinator, BattleMission.None, BattleMission.Marksman);
+        }
+
+        [Test]
+        public void Mission_ChangesWhenColumnChanges_ButKeepsNoneAndSameColumnChoice()
+        {
+            var selection = new BattleSetupSelection();
+            selection.Add("a", FrontMiddle, BattleDisposition.Aoe, true);
+            selection.Add("b", FormationGrid.Cell(FormationGrid.BackColumn, 2), BattleDisposition.Protect);
+            selection.CycleAllyMission(0);
+            Assert.AreEqual(BattleMission.Guardians, selection.Allies[0].Mission);
+
+            selection.MoveTo(0, FormationGrid.Cell(FormationGrid.FrontColumn, 0));
+            Assert.AreEqual(BattleMission.Guardians, selection.Allies[0].Mission, "같은 열이면 고른 임무 그대로");
+
+            selection.MoveTo(0, selection.Allies[1].Cell);
+            Assert.AreEqual(BattleMission.Marksman, selection.Allies[0].Mission, "자리를 바꾸면 새 열의 처음 임무");
+            Assert.AreEqual(BattleMission.Guardians, selection.Allies[1].Mission, "자리를 내준 기사도 같다");
+
+            selection.CycleAllyMission(1);
+            Assert.AreEqual(BattleMission.None, selection.Allies[1].Mission);
+            selection.MoveTo(1, FormationGrid.Cell(FormationGrid.BackColumn, 0));
+            Assert.AreEqual(BattleMission.None, selection.Allies[1].Mission, "끈 임무는 옮겨도 꺼진 채");
+        }
+
+        [TestCase(BattleMission.LineGuard, BattleDisposition.HoldLine, MissionFit.Good)]
+        [TestCase(BattleMission.LineGuard, BattleDisposition.Breakthrough, MissionFit.Bad)]
+        [TestCase(BattleMission.Guardians, BattleDisposition.Protect, MissionFit.Good)]
+        [TestCase(BattleMission.Marksman, BattleDisposition.Pursuit, MissionFit.Bad)]
+        [TestCase(BattleMission.Marksman, BattleDisposition.Aoe, MissionFit.Neutral)]
+        [TestCase(BattleMission.Vanguard, BattleDisposition.Rearguard, MissionFit.Bad)]
+        [TestCase(BattleMission.None, BattleDisposition.Breakthrough, MissionFit.Neutral)]
+        public void Mission_FitWithDisposition(BattleMission mission, BattleDisposition disposition, MissionFit expected)
+        {
+            Assert.AreEqual(expected, FormationMissions.FitOf(mission, disposition));
+        }
+
+        private static void AssertMissionCycle(BattleSetupSelection selection, int index, params BattleMission[] expected)
+        {
+            foreach (var mission in expected)
+            {
+                selection.CycleAllyMission(index);
+                Assert.AreEqual(mission, selection.Allies[index].Mission);
+            }
+        }
     }
 }

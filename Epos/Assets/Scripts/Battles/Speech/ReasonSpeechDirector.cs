@@ -30,7 +30,7 @@ namespace Battles.Speech
     /// - 🔵 우리 기사만 말한다(제제 2026-11-22) — 적 · 성향이 빈 유닛은 말하지 않는다.
     /// - 🔵 바뀔 때만 띄우는 까닭 말풍선은 2~3초(제제 2026-11-28 · 값 ⚑ 2.5초).
     /// - 한 화면에 동시에 둘까지 — 셋째가 오면 세기가 낮은 쪽을 버린다(기다리게 하지 않는다 · 같은 세기면 새것을 버린다).
-    /// - 같은 기사는 4초에 한 번(물러섬은 위험한 순간이라 끼어든다 ⚑). 기사마다 말풍선은 하나 — 새것이 앞것을 갈음한다.
+    /// - 같은 기사는 4초에 한 번(물러섬 · 몰린 곳을 피함은 끼어든다 ⚑). 기사마다 말풍선은 하나 — 새것이 앞것을 갈음한다.
     /// - 같은 기사 · 같은 문구는 한 판에 두 번까지 · 세 벌을 차례로 돌려 쓴다(난수 없음) · 두 기사가 같은 문구를 동시에 띄우지 않는다.
     /// ⚑ 아직 없는 것: «판단이 1초 안에 되돌아오면 띄우지 않는다»(띄우기를 1초 미뤄야 해 반응이 늦어진다 — 시험 뒤에 정한다).
     /// 틱이 거꾸로 가면(다시 하기) 처음부터 센다.
@@ -81,8 +81,7 @@ namespace Battles.Speech
             if (team != BattleTeam.Ally || disposition == BattleDisposition.None || trigger == SpeechTrigger.None)
                 return false;
 
-            bool cutsIn = trigger == SpeechTrigger.Retreat;
-            if (!cutsIn && _lastShowTick.TryGetValue(unitId, out int last) && tick - last < _unitGapTicks)
+            if (!ReasonSpeechTable.CutsIn(trigger) && _lastShowTick.TryGetValue(unitId, out int last) && tick - last < _unitGapTicks)
                 return false;
 
             var lines = ReasonSpeechTable.Lines(disposition, trigger);

@@ -26,6 +26,8 @@ namespace Battles.Speech
         Return = 13,
         /// <summary>동료가 치는 적을 함께 침(유연형 방침).</summary>
         Together = 14,
+        /// <summary>적이 몰린 곳을 피해 다른 적을 고름(대담성이 낮은 기사).</summary>
+        Wary = 15,
     }
 
     /// <summary>말풍선 꼴(«판단이 읽히게 한 장» 4-1 — 시험 A 는 셋만).</summary>
@@ -65,6 +67,7 @@ namespace Battles.Speech
             { SpeechTrigger.Retreat, new[] { "빠진다…!", "물러선다", "잠시 뺀다" } },
             { SpeechTrigger.Return, new[] { "다시 간다", "돌아왔다", "다시 붙는다" } },
             { SpeechTrigger.Together, new[] { "같이 치자!", "함께 친다!", "저놈부터!" } },
+            { SpeechTrigger.Wary, new[] { "저긴 많아…", "저긴 싫어…", "빈 쪽으로…" } },
         };
 
         private static readonly Dictionary<(BattleDisposition, SpeechTrigger), string[]> ToneLines = new Dictionary<(BattleDisposition, SpeechTrigger), string[]>
@@ -109,7 +112,7 @@ namespace Battles.Speech
             return DefaultLines.TryGetValue(trigger, out var lines) ? lines : System.Array.Empty<string>();
         }
 
-        /// <summary>계기의 꼴: 쫓기 · 결투 · 반격 · 돕기 · 함께 치기 = 외침 · 뒤에 섬 = 속말 · 나머지 = 보통.</summary>
+        /// <summary>계기의 꼴: 쫓기 · 결투 · 반격 · 돕기 · 함께 치기 = 외침 · 뒤에 섬 · 몰린 곳을 피함 = 속말 · 나머지 = 보통.</summary>
         public static SpeechForm FormOf(SpeechTrigger trigger)
         {
             switch (trigger)
@@ -121,6 +124,7 @@ namespace Battles.Speech
                 case SpeechTrigger.Together:
                     return SpeechForm.Shout;
                 case SpeechTrigger.Rear:
+                case SpeechTrigger.Wary:
                     return SpeechForm.Whisper;
                 default:
                     return SpeechForm.Normal;
@@ -129,12 +133,14 @@ namespace Battles.Speech
 
         /// <summary>
         /// 세기(동시에 둘을 넘으면 낮은 쪽을 버린다 — «판단이 읽히게 한 장» 2-3 «우리 기사가 위험할 때의 말 > 판단 바뀜»):
-        /// 물러섬 3 · 외침 2 · 보통 1 · 속말 0.
+        /// 물러섬 3 · 외침 2 · 보통 1 · 속말 0. 몰린 곳을 피함은 속말이지만 한 판에 한 번쯤이라 외침만큼 센 것으로 친다 ⚑.
         /// </summary>
         public static int PriorityOf(SpeechTrigger trigger)
         {
             if (trigger == SpeechTrigger.Retreat)
                 return 3;
+            if (trigger == SpeechTrigger.Wary)
+                return 2;
 
             switch (FormOf(trigger))
             {
@@ -142,6 +148,12 @@ namespace Battles.Speech
                 case SpeechForm.Whisper: return 0;
                 default: return 1;
             }
+        }
+
+        /// <summary>같은 기사가 방금 말했어도 끼어드는 계기 ⚑: 물러섬(위험한 순간) · 몰린 곳을 피함(대부분 첫마디 바로 뒤라, 기다리면 보이지 않는다).</summary>
+        public static bool CutsIn(SpeechTrigger trigger)
+        {
+            return trigger == SpeechTrigger.Retreat || trigger == SpeechTrigger.Wary;
         }
 
         /// <summary>
@@ -164,6 +176,7 @@ namespace Battles.Speech
                 case IntentReason.Help: return SpeechTrigger.Help;
                 case IntentReason.Fleeing: return SpeechTrigger.Chase;
                 case IntentReason.Together: return SpeechTrigger.Together;
+                case IntentReason.Wary: return SpeechTrigger.Wary;
                 case IntentReason.Hold: return disposition == BattleDisposition.Rearguard ? SpeechTrigger.Rear : SpeechTrigger.Hold;
                 default: return SpeechTrigger.None;
             }

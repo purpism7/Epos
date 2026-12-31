@@ -92,7 +92,7 @@ namespace Characters.Data
                 return false;
             }
 
-            // 방어술 · 민첩 · 성향은 기사 개인 칸(종류에는 없다) · 패시브는 기사 → 종류 차례.
+            // 방어술 · 민첩 · 성향 · 대담성 · 승부욕은 기사 개인 칸(종류에는 없다) · 패시브는 기사 → 종류 차례.
             var ownKnight = own as KnightData;
             var passive = own.Passive ?? kind?.Passive;
 
@@ -111,7 +111,10 @@ namespace Characters.Data
                 passive.HasValue ? ToBattlePassive(passive.Value) : fallback.Passive,
                 own.HeavyCooldownSec ?? kind?.HeavyCooldownSec ?? fallback.HeavyAttackCooldownSec,
                 ownKnight?.Disposition is KnightDisposition disposition ? ToBattleDisposition(disposition) : fallback.Disposition,
-                fallback.SkillCooldownSec, fallback.SkillDamage, fallback.SkillKnockback, fallback.Ultimate);   // 액티브 스킬 · 궁극기는 아직 캐릭터 데이터에 칸이 없다 — 인스펙터 값
+                fallback.SkillCooldownSec, fallback.SkillDamage, fallback.SkillKnockback, fallback.Ultimate,   // 액티브 스킬 · 궁극기는 아직 캐릭터 데이터에 칸이 없다 — 인스펙터 값
+                ownKnight?.Boldness ?? fallback.Boldness,
+                ownKnight?.Tenacity ?? fallback.Tenacity,
+                fallback.Mission);
             return true;
         }
 

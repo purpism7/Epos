@@ -527,7 +527,8 @@ namespace Battles.Simulation
 
         private bool UsesJudgement(BattleUnit unit)
         {
-            return _judge != null && (unit.Disposition != BattleDisposition.None || unit.Policy != TeamPolicy.None);
+            return _judge != null && (unit.Disposition != BattleDisposition.None || unit.Policy != TeamPolicy.None ||
+                                      unit.Mission != BattleMission.None || unit.Boldness < MentalMath.FullBoldness);
         }
 
         // ①′ 대응: 자기를 노린 강공격이 맞기까지 ReactSec 안으로 들어오면 막기 · 대시 · 버팀 가운데 고른다(DefenseMath.Choose).

@@ -15,7 +15,7 @@ namespace Battles.Setup
     /// <summary>
     /// 전투 전 편성 · 배치 화면(프리팹 없이 코드로 만든다 · 표현 전용 — 고른 것은 BattleSetupSelection 에만 적는다).
     /// 왼쪽 = 기사 고르기(3명까지) · 가운데 = 포메이션 4열 × 5칸(열린 열 = 후열 · 전열 🔵 — 칸을 누르고 옮길 칸을 누르면 옮김 · 차 있으면 자리 바꿈) ·
-    /// 그 아래 = 시작할 때의 팀 방침(🔵 3종) · 오른쪽 = 우리 기사 · 적의 성향(⚑ 시험용 — 누를 때마다 바뀜) · «전투 시작»(금색은 이 단추 한 곳 · 원리 3절).
+    /// 그 아래 = 시작할 때의 팀 방침(🔵 3종) · 오른쪽 = 우리 기사의 임무(🔵 선 열이 정함) · 성향, 적의 성향(⚑ 시험용 — 누를 때마다 바뀜) · «전투 시작»(금색은 이 단추 한 곳 · 원리 3절).
     /// 화면을 덮는 판이라 뒤의 전장 · 초상 덧층은 가린다. 크기 · 색 · 자리는 ⚑ 임시값(1920×1080 기준).
     /// </summary>
     public sealed class BattleSetupScreen : MonoBehaviour
@@ -44,9 +44,15 @@ namespace Battles.Setup
         private const float SideX = 1340f;
         private const float SideWidth = 520f;
         private const float CardHeight = 88f;
-        private const float CardStep = 100f;
+        private const float CardStep = 96f;
+        private const float AllyCardHeight = 112f;          // 임무 한 줄 설명이 한 줄 더 든다
+        private const float AllyCardStep = 120f;
         private const float AllyHeaderTop = 120f;
-        private const float EnemyHeaderTop = 480f;
+        private const float EnemyHeaderTop = 540f;
+        private const float ChipTop = 10f;
+        private const float ChipWidth = 150f;
+        private const float ChipHeight = 64f;
+        private const float ChipGap = 8f;
         private const float StartTop = 900f;
         private const float StartHeight = 110f;
 
@@ -62,6 +68,8 @@ namespace Battles.Setup
         private static readonly Color DisabledColor = new Color(1f, 1f, 1f, 0.12f);
         private static readonly Color TextColor = Color.white;
         private static readonly Color DimTextColor = new Color(1f, 1f, 1f, 0.55f);
+        private static readonly Color GoodFitColor = new Color(0.55f, 0.9f, 0.6f, 1f);
+        private static readonly Color BadFitColor = new Color(1f, 0.6f, 0.55f, 1f);
         private static readonly Color DarkTextColor = new Color(0.1f, 0.08f, 0.02f, 1f);
 
         private BattleSetupSelection _selection = null;
@@ -97,10 +105,10 @@ namespace Battles.Setup
 
         // ── 고르기 ──
 
-        private void OnRosterClicked(string dataId)
+        private void OnRosterClicked(SetupRosterEntry entry)
         {
             _pickedIndex = -1;
-            _selection.Toggle(dataId, BattleSetupSpawner.DispositionOf(dataId, _data));
+            _selection.Toggle(entry.DataId, BattleSetupSpawner.DispositionOf(entry.DataId, _data), entry.IsRanged);
             Rebuild();
         }
 
@@ -127,6 +135,12 @@ namespace Battles.Setup
         private void OnAllyDispositionClicked(int index)
         {
             _selection.CycleAllyDisposition(index);
+            Rebuild();
+        }
+
+        private void OnAllyMissionClicked(int index)
+        {
+            _selection.CycleAllyMission(index);
             Rebuild();
         }
 
@@ -180,10 +194,9 @@ namespace Battles.Setup
                 bool chosen = _selection.IndexOf(entry.DataId) >= 0;
                 bool blocked = !chosen && _selection.IsFull;
                 var position = new Vector2(RosterX, RosterTop + i * RosterRowStep);
-                string dataId = entry.DataId;
 
                 var button = MakeButton(_content, position, new Vector2(RosterWidth, RosterRowHeight), chosen ? AllyColor : RowColor,
-                    () => OnRosterClicked(dataId), !blocked);
+                    () => OnRosterClicked(entry), !blocked);
                 string kind = string.IsNullOrEmpty(entry.KindName) ? string.Empty : $"  <size=75%><color=#FFFFFF88>{entry.KindName}</color></size>";
                 Label(button, entry.Name + kind, 24f, blocked ? DimTextColor : TextColor, new Vector2(16f, 0f), new Vector2(RosterWidth - 24f, RosterRowHeight),
                     TextAlignmentOptions.Left);
@@ -204,7 +217,7 @@ namespace Battles.Setup
             }
 
             float gridBottom = GridTop + FormationGrid.RowsPerColumn * (CellHeight + CellGap);
-            Label(_content, "칸을 누르고 옮길 칸을 누르면 옮겨요  •  오른쪽이 적 쪽", 22f, DimTextColor, new Vector2(GridX, gridBottom + 4f),
+            Label(_content, "칸을 누르고 옮길 칸을 누르면 옮겨요 • 오른쪽이 적 쪽 • 열이 임무를 정해요", 20f, DimTextColor, new Vector2(GridX, gridBottom + 4f),
                 new Vector2(4f * CellWidth + 3f * CellGap, 32f), TextAlignmentOptions.Left);
         }
 
@@ -225,13 +238,11 @@ namespace Battles.Setup
                 return;
 
             var slot = _selection.Allies[occupant];
-            // 긴 이름은 한 줄에 줄여 담는다(한글은 글자 사이에서 줄이 바뀌어 이름이 갈라진다).
-            var name = Label(button, BattleSetupSpawner.NameOf(slot.DataId, _data, slot.DataId), 24f, TextColor, new Vector2(8f, 22f),
+            var name = Label(button, BattleSetupSpawner.NameOf(slot.DataId, _data, slot.DataId), 24f, TextColor, new Vector2(8f, 8f),
                 new Vector2(CellWidth - 16f, 40f), TextAlignmentOptions.Center);
-            name.textWrappingMode = TextWrappingModes.NoWrap;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 14f;
-            name.fontSizeMax = 24f;
+            FitToLine(name, 14f);
+            Label(button, slot.Mission == BattleMission.None ? "임무 없음" : BattleMissionTexts.NameOf(slot.Mission), 20f, TextColor, new Vector2(8f, 50f), new Vector2(CellWidth - 16f, 28f),
+                TextAlignmentOptions.Center);
             Label(button, $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {DispositionLabel(slot.Disposition)}", 19f, DimTextColor,
                 new Vector2(8f, CellHeight - 34f), new Vector2(CellWidth - 16f, 28f), TextAlignmentOptions.Center);
         }
@@ -258,21 +269,14 @@ namespace Battles.Setup
         {
             Label(_content, "우리 기사", 32f, TextColor, new Vector2(SideX, AllyHeaderTop), new Vector2(SideWidth, 44f), TextAlignmentOptions.TopLeft);
             for (int i = 0; i < _selection.Allies.Count; i++)
-            {
-                var slot = _selection.Allies[i];
-                int index = i;
-                BuildCard(new Vector2(SideX, AllyHeaderTop + 50f + i * CardStep), AllyColor,
-                    BattleSetupSpawner.NameOf(slot.DataId, _data, slot.DataId),
-                    $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {FormationGrid.ColumnName(FormationGrid.ColumnOf(slot.Cell))}",
-                    slot.Disposition, () => OnAllyDispositionClicked(index));
-            }
+                BuildAllyCard(new Vector2(SideX, AllyHeaderTop + 50f + i * AllyCardStep), i);
 
             Label(_content, "적", 32f, TextColor, new Vector2(SideX, EnemyHeaderTop), new Vector2(SideWidth, 44f), TextAlignmentOptions.TopLeft);
             for (int i = 0; i < _enemies.Count && i < 3; i++)
             {
                 var enemy = _enemies[i];
                 string key = enemy.Key;
-                BuildCard(new Vector2(SideX, EnemyHeaderTop + 50f + i * CardStep), EnemyColor, enemy.Name, enemy.KindName,
+                BuildEnemyCard(new Vector2(SideX, EnemyHeaderTop + 50f + i * CardStep), enemy.Name, enemy.KindName,
                     _selection.EnemyDisposition(key), () => OnEnemyDispositionClicked(key));
             }
 
@@ -282,15 +286,56 @@ namespace Battles.Setup
             Label(start, "전투 시작", 44f, canStart ? DarkTextColor : DimTextColor, Vector2.zero, new Vector2(SideWidth, StartHeight), TextAlignmentOptions.Center);
         }
 
-        private void BuildCard(Vector2 position, Color color, string name, string detail, BattleDisposition disposition, UnityEngine.Events.UnityAction onDisposition)
+        private void BuildAllyCard(Vector2 position, int index)
         {
-            var card = Box(_content, position, new Vector2(SideWidth, CardHeight), color);
-            Label(card, name, 28f, TextColor, new Vector2(18f, 8f), new Vector2(SideWidth - 230f, 40f), TextAlignmentOptions.TopLeft);
-            Label(card, detail, 20f, DimTextColor, new Vector2(18f, 50f), new Vector2(SideWidth - 230f, 30f), TextAlignmentOptions.TopLeft);
+            var slot = _selection.Allies[index];
+            var card = Box(_content, position, new Vector2(SideWidth, AllyCardHeight), AllyColor);
+            float dispositionX = SideWidth - ChipWidth - ChipGap;
+            float missionX = dispositionX - ChipWidth - ChipGap;
+            CardName(card, BattleSetupSpawner.NameOf(slot.DataId, _data, slot.DataId),
+                $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {FormationGrid.ColumnName(FormationGrid.ColumnOf(slot.Cell))}", missionX - 26f);
 
-            var chip = MakeButton(card, new Vector2(SideWidth - 210f, 16f), new Vector2(194f, 56f), ChipColor, onDisposition, true);
-            Label(chip, $"<size=70%><color=#FFFFFF88>성향</color></size>  {DispositionLabel(disposition)}", 26f, TextColor, Vector2.zero,
-                new Vector2(194f, 56f), TextAlignmentOptions.Center);
+            Chip(card, missionX, "임무", BattleMissionTexts.NameOf(slot.Mission), () => OnAllyMissionClicked(index));
+            Chip(card, dispositionX, "성향", DispositionLabel(slot.Disposition), () => OnAllyDispositionClicked(index));
+
+            Label(card, BattleMissionTexts.EffectOf(slot.Mission), 20f, TextColor, new Vector2(18f, 79f), new Vector2(360f, 28f), TextAlignmentOptions.Left);
+            var fit = FormationMissions.FitOf(slot.Mission, slot.Disposition);
+            if (fit != MissionFit.Neutral)
+            {
+                Label(card, fit == MissionFit.Good ? "+ 성향과 맞음" : "− 성향과 어긋남", 20f, fit == MissionFit.Good ? GoodFitColor : BadFitColor,
+                    new Vector2(SideWidth - 170f, 79f), new Vector2(158f, 28f), TextAlignmentOptions.Right);
+            }
+        }
+
+        private void BuildEnemyCard(Vector2 position, string name, string detail, BattleDisposition disposition, UnityEngine.Events.UnityAction onDisposition)
+        {
+            var card = Box(_content, position, new Vector2(SideWidth, CardHeight), EnemyColor);
+            float dispositionX = SideWidth - ChipWidth - ChipGap;
+            CardName(card, name, detail, dispositionX - 26f);
+            Chip(card, dispositionX, "성향", DispositionLabel(disposition), onDisposition);
+        }
+
+        private void CardName(Transform card, string name, string detail, float width)
+        {
+            FitToLine(Label(card, name, 28f, TextColor, new Vector2(18f, 8f), new Vector2(width, 40f), TextAlignmentOptions.TopLeft), 16f);
+            Label(card, detail, 20f, DimTextColor, new Vector2(18f, 48f), new Vector2(width, 28f), TextAlignmentOptions.TopLeft);
+        }
+
+        // 두 줄 단추: 위 = 무엇인지(흐리게) · 아래 = 지금 값.
+        private void Chip(Transform card, float x, string title, string value, UnityEngine.Events.UnityAction onClick)
+        {
+            var chip = MakeButton(card, new Vector2(x, ChipTop), new Vector2(ChipWidth, ChipHeight), ChipColor, onClick, true);
+            Label(chip, title, 18f, DimTextColor, new Vector2(0f, 4f), new Vector2(ChipWidth, 24f), TextAlignmentOptions.Center);
+            Label(chip, value, 25f, TextColor, new Vector2(4f, 26f), new Vector2(ChipWidth - 8f, 34f), TextAlignmentOptions.Center);
+        }
+
+        // 긴 이름은 한 줄에 줄여 담는다(한글은 글자 사이에서 줄이 바뀌어 이름이 갈라진다).
+        private static void FitToLine(TextMeshProUGUI label, float minSize)
+        {
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = minSize;
+            label.fontSizeMax = label.fontSize;
         }
 
         private static string DispositionLabel(BattleDisposition disposition)

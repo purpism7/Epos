@@ -6,7 +6,7 @@ namespace Characters.Data
 {
     /// <summary>
     /// 기사 한 명의 개인 값. knights.json 의 한 줄. 1층 칸(CharacterStatBlock)은 비우면 종류(Kind)의 값을 쓴다.
-    /// 2층 이하는 전달 한 장 2-2 · 2-3 절의 칸 그대로(31칸) — 지금 전투 시뮬이 읽는 칸은 없다(식은 통에서 판정 뒤).
+    /// 2층 이하는 전달 한 장 2-2 · 2-3 절의 칸 그대로(31칸) — 지금 전투 시뮬이 읽는 칸은 UsedInBattle 로 표시한 것뿐이다(나머지 식은 통에서 판정 뒤).
     /// 입력 아닌 칸(fatigueTemp — 전투 중에만 쌓임)은 여기에 두지 않는다.
     /// </summary>
     public sealed class KnightData : CharacterStatBlock
@@ -81,14 +81,15 @@ namespace Characters.Data
         [CharacterStat(CharacterStatGroup.Mind, "침착성", "압박 속 평정", Min = 1, Max = 20, Default = 10, Note = "뜻을 정리하는 중")]
         [JsonProperty("composure")] public int? Composure;
 
-        [CharacterStat(CharacterStatGroup.Mind, "대담성", "위험한 교전을 받아들이는 판단", Min = 1, Max = 20, Default = 20, FormulaReady = true)]
+        [CharacterStat(CharacterStatGroup.Mind, "대담성", "위험한 교전을 받아들이는 판단", Min = 1, Max = 20, Default = 20, FormulaReady = true, UsedInBattle = true,
+            Note = "낮을수록 적이 몰린 곳을 피한다 · «없을 때» 20 = 피하지 않음")]
         [JsonProperty("boldness")] public int? Boldness;
 
         [CharacterStat(CharacterStatGroup.Mind, "활동력", "자리를 다시 고르는 간격", Min = 1, Max = 20, Default = 20, FormulaReady = true,
             Note = "«없을 때» 20 = 규칙 끔(옛 판)")]
         [JsonProperty("activity")] public int? Activity;
 
-        [CharacterStat(CharacterStatGroup.Mind, "승부욕", "꺾이지 않음 · 무리한 시도", Min = 1, Max = 20, Default = 10, FormulaReady = true,
+        [CharacterStat(CharacterStatGroup.Mind, "승부욕", "꺾이지 않음 · 무리한 시도", Min = 1, Max = 20, Default = 10, FormulaReady = true, UsedInBattle = true,
             Note = "식은 물러섬 문턱만 · 서두름은 칸만")]
         [JsonProperty("tenacity")] public int? Tenacity;
 

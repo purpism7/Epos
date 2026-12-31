@@ -1160,6 +1160,217 @@ namespace Battles.Tests
             Assert.IsFalse(oldRules.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Offensive));
         }
 
+        // ── 정신 능력치(정신 능력치 걸 자리 명세 1절 대담성 · 3′절 승부욕) ──
+
+        // 나 (0, 0) · 외톨이 A (0, 8) = 60 ÷ 1.5 = 40.0 · 뭉친 둘 B (6, 0) · C (6, 1) = B 70 ÷ 1.5 = 46.7. 깎는 몫 = 30 × 1 × (20 − 대담성) ÷ 20.
+        [TestCase(20, false, IntentReason.Nearest)]
+        [TestCase(16, false, IntentReason.Nearest)]   // 46.7 − 6.0 = 40.7
+        [TestCase(15, true, IntentReason.Wary)]       // 46.7 − 7.5 = 39.2
+        [TestCase(1, true, IntentReason.Wary)]
+        public void Boldness_Low_AvoidsCrowd(int boldness, bool picksLone, IntentReason reason)
+        {
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Mind(BattleDisposition.None, boldness: boldness)));
+            int loneId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 8f), Dummy(100));
+            int crowdId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(6f, 0f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(6f, 1f), Dummy(100));
+
+            var judge = new DispositionJudge(Judgement);
+            Assert.AreEqual(46.7f - 1.5f * (20 - boldness), judge.Score(self, Unit(simulation, crowdId), simulation.Units, 1), Tolerance);
+            Assert.AreEqual(40f, judge.Score(self, Unit(simulation, loneId), simulation.Units, 1), Tolerance, "외톨이는 깎지 않는다");
+
+            var decision = judge.Decide(self, simulation.Units, 1);
+            Assert.AreEqual(picksLone ? loneId : crowdId, decision.TargetId);
+            Assert.AreEqual(reason, decision.Reason);
+        }
+
+        // 보호 우선: 약한 아군에 더 가까운 적(먼 쪽)이 뭉쳐 있어 대담성이 낮으면 가장 가까운 적으로 바꾼다 — 가까워서가 아니라 피해서 고른 것이라 이유는 Wary.
+        [TestCase(20, false, IntentReason.Protect)]
+        [TestCase(1, true, IntentReason.Wary)]
+        public void Boldness_Low_SaysWary_EvenWhenNearestIsPicked(int boldness, bool picksNearest, IntentReason reason)
+        {
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Mind(BattleDisposition.Protect, boldness: boldness)));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(10f, -9f), Dummy(100));
+            int nearestId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 5f), Dummy(100));
+            int crowdId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 1f), Dummy(100));
+
+            var decision = new DispositionJudge(Judgement).Decide(self, simulation.Units, 1);
+            Assert.AreEqual(picksNearest ? nearestId : crowdId, decision.TargetId);
+            Assert.AreEqual(reason, decision.Reason);
+        }
+
+        [Test]
+        public void Boldness_DoesNotLeaveEngagedEnemy()
+        {
+            // 뭉친 둘 가운데 하나와 이미 맞붙었으면(거리 2) 대담성 1 이라도 깎지 않는다 — 붙은 상대를 두고 돌아서지 않는다.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Mind(BattleDisposition.None, boldness: 1)));
+            int engagedId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(3f, 1f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(-4f, 0f), Dummy(100));
+
+            Assert.AreEqual(engagedId, new DispositionJudge(Judgement).Decide(self, simulation.Units, 1).TargetId);
+        }
+
+        [TestCase(BattleDisposition.Duel, 10, 14, true)]      // 문턱 0.15 그대로
+        [TestCase(BattleDisposition.Duel, 20, 1, false)]      // 0.15 − 0.15 = 0 → 버틴다
+        [TestCase(BattleDisposition.Duel, 1, 28, true)]       // 0.15 + 0.135 = 0.285
+        [TestCase(BattleDisposition.Duel, 1, 29, false)]
+        [TestCase(BattleDisposition.Evasive, 20, 19, true)]   // 성향이 더한 몫은 남는다: 0.35 − 0.15 = 0.20
+        [TestCase(BattleDisposition.Evasive, 20, 20, false)]
+        [TestCase(BattleDisposition.NoRetreat, 1, 1, false)]  // 후퇴 거부는 승부욕이 낮아도 버틴다
+        [TestCase(BattleDisposition.None, 1, 1, false)]       // 성향이 빈 유닛은 물러서지 않는다
+        public void Tenacity_MovesRetreatThreshold(BattleDisposition disposition, int tenacity, int hp, bool expected)
+        {
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Mind(disposition, tenacity: tenacity)));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(100));
+            self.Hp = hp;
+
+            Assert.AreEqual(expected, new DispositionJudge(Judgement).ShouldRetreat(self, simulation.Units, 1));
+        }
+
+        [Test]
+        public void MindStats_AndMission_SurviveStatCopies()
+        {
+            var stats = Mind(BattleDisposition.Duel, 3, 17).WithMission(BattleMission.Cover).WithDisposition(BattleDisposition.Protect);
+            Assert.AreEqual(3, stats.Boldness);
+            Assert.AreEqual(17, stats.Tenacity);
+            Assert.AreEqual(BattleMission.Cover, stats.Mission);
+            Assert.AreEqual(BattleDisposition.Protect, stats.Disposition);
+        }
+
+        // ── 임무(판단 명세 2-9 · 설정 3층 한 장 3절) — 반경 ⚑ 라인 가드 5.3 · 사수 3.5 · 엄호대 · 사격조율관 7.1(원거리는 사거리를 더함) ──
+
+        [TestCase(BattleMission.None, 2f, true)]
+        [TestCase(BattleMission.Guardians, 2f, true)]     // 구역 없음
+        [TestCase(BattleMission.LineGuard, 1f, true)]     // 칸 = −5 + 0.9(아직 안 맞붙음) = −4.1 · 거리 5.1 ≤ 5.3
+        [TestCase(BattleMission.LineGuard, 2f, false)]    // 6.1 > 5.3 → 쫓지 않고 칸으로
+        [TestCase(BattleMission.Cover, 2f, true)]         // 6.1 ≤ 7.1
+        public void Mission_LimitsTargetsToLeash(BattleMission mission, float enemyX, bool engages)
+        {
+            // 멀리 가는 성향(추격 집착)도 임무 구역은 넘지 못한다 🔵.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(-5f, 0f), Knight(BattleDisposition.Pursuit).WithMission(mission)));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(enemyX, 0f), Dummy(100));
+
+            var decision = new DispositionJudge(Judgement).Decide(self, simulation.Units, 1);
+            Assert.AreEqual(engages ? JudgementAction.Engage : JudgementAction.Stay, decision.Action);
+            Assert.AreEqual(engages ? enemyId : BattleUnit.NoId, decision.TargetId);
+            if (!engages)
+                Assert.AreEqual(StayMode.Hold, decision.Stay);
+        }
+
+        [TestCase(8.3f, true)]
+        [TestCase(8.5f, false)]
+        public void Mission_RangedLeash_AddsAttackRange(float enemyX, bool engages)
+        {
+            // 칸 −4.1 · 사수 3.5 + 사거리 9 = 12.5.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(-5f, 0f), Ranged(BattleDisposition.Aoe).WithMission(BattleMission.Marksman)));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(enemyX, 0f), Dummy(100));
+
+            Assert.AreEqual(engages ? JudgementAction.Engage : JudgementAction.Stay, new DispositionJudge(Judgement).Decide(self, simulation.Units, 1).Action);
+        }
+
+        [Test]
+        public void Mission_EngagedEnemyOutsideLeash_IsCounter_AndEmptyLeashHelpsNeighbour()
+        {
+            // 나(라인 가드 · 처음 자리 (0, 0))는 (0, 6)까지 끌려 나왔고 동료는 (6, −1.5)에 그대로 → 칸 = (0, 3).
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Duel).WithMission(BattleMission.LineGuard)));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(6f, -1.5f), Dummy(100));
+            var enemy = Unit(simulation, simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 8.4f), Dummy(100)));
+            self.Position = new Vector2(0f, 6f);
+            var judge = new DispositionJudge(Judgement);
+
+            // 칸에서 5.4 > 5.3 이지만 나와 맞붙었다(2.4) → 반격.
+            var decision = judge.Decide(self, simulation.Units, 1);
+            Assert.AreEqual(enemy.Id, decision.TargetId);
+            Assert.AreEqual(IntentReason.Counter, decision.Reason);
+
+            // 동료와 맞붙은 적(칸에서 6.9 — 구역 밖 · 돕기 7.1 안) → 이웃 돕기.
+            enemy.Position = new Vector2(5.5f, -1.2f);
+            decision = judge.Decide(self, simulation.Units, 1);
+            Assert.AreEqual(enemy.Id, decision.TargetId);
+            Assert.AreEqual(IntentReason.Help, decision.Reason);
+        }
+
+        [Test]
+        public void Mission_StayPointsStayInsideLeash()
+        {
+            // 보호 우선의 «곁»이 칸에서 멀어도(아군 (0, 12)) 라인 가드는 칸 둘레 5.3 까지만 간다.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Protect).WithMission(BattleMission.LineGuard)));
+            int wardId = simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 12f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 14f), Dummy(100));
+            var judge = new DispositionJudge(Judgement);
+
+            AssertPoint(new Vector2(0f, 5.3f), judge.StayPoint(self, StayMode.Guard, wardId, simulation.Units, 1));
+        }
+
+        [Test]
+        public void Mission_Guardians_PickEnemyNearWeakAlly()
+        {
+            // 나 (0, 0) · 다친 아군 (8, 0) · 가까운 적 (−4, 0): 0.8 + 0.6 × 0.4 = 1.04 · 아군 곁의 적 (8, 1): 0.597 + 0.6 × 0.95 = 1.167.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None)));
+            Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(8f, 0f), Dummy(100))).Hp = 50;
+            int nearId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(-4f, 0f), Dummy(100));
+            int threatId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 1f), Dummy(100));
+            var guardian = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None).WithMission(BattleMission.Guardians)));
+            var judge = new DispositionJudge(Judgement);
+
+            Assert.AreEqual(nearId, judge.Decide(self, simulation.Units, 1).TargetId);
+            var decision = judge.Decide(guardian, simulation.Units, 1);
+            Assert.AreEqual(threatId, decision.TargetId);
+            Assert.AreEqual(IntentReason.Protect, decision.Reason);
+        }
+
+        [TestCase(-8.9f, true)]
+        [TestCase(-9.1f, false)]   // 이끄는 범위 9 밖
+        public void Mission_FireCoordinator_GathersNearbyAllies(float coordinatorY, bool follows)
+        {
+            // 나 (0, 0) · 가까운 적 (4, 0): 0.8 · 조율관이 겨눈 적 (7, 0): 0.65 + 0.6.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None)));
+            var coordinator = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, coordinatorY),
+                Ranged(BattleDisposition.None).WithMission(BattleMission.FireCoordinator)));
+            int nearId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(4f, 0f), Dummy(100));
+            int focusId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(7f, 0f), Dummy(100));
+            var judge = new DispositionJudge(Judgement);
+            Assert.AreEqual(nearId, judge.Decide(self, simulation.Units, 1).TargetId, "조율관이 아직 아무도 안 겨눴으면 그대로");
+
+            coordinator.TargetIdAtTickStart = focusId;
+            var decision = judge.Decide(self, simulation.Units, 1);
+            Assert.AreEqual(follows ? focusId : nearId, decision.TargetId);
+            Assert.AreEqual(follows ? IntentReason.Together : IntentReason.Nearest, decision.Reason);
+        }
+
+        [Test]
+        public void Formation_DoesNotDrift_WithRearguardFollower()
+        {
+            // 라인 고수 (−6, 0) · 후방 유지 (−6, −4.5): 후방 유지는 늘 앞 아군의 뒤 · 같은 줄로 가므로 이동량에 넣으면 칸이 서로를 밀어 위로 끝없이 흐른다.
+            // 멀리 선 적(움직이지 않음)에게 곧장 걸어가 싸움이 붙어야 한다.
+            var simulation = NewSimulation(Judgement);
+            var holder = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 0f), Knight(BattleDisposition.HoldLine)));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, -4.5f), Knight(BattleDisposition.Rearguard));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(12f, 0f), Dummy(100000));
+
+            for (int i = 0; i < 10 * TicksPerSecond; i++)
+                simulation.Tick();
+
+            Assert.AreEqual(enemyId, holder.TargetId);
+            Assert.Less(Mathf.Abs(holder.Position.y), 1f, "줄을 벗어나 흘러가지 않는다");
+        }
+
+        private static BattleUnitStats Mind(BattleDisposition disposition, int boldness = MentalMath.FullBoldness, int tenacity = MentalMath.MiddleTenacity)
+        {
+            return new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, disposition: disposition, boldness: boldness, tenacity: tenacity);
+        }
+
         private static JudgementDecision DecideHoldLine(TeamPolicy policy, float enemyX)
         {
             var simulation = NewSimulation(Judgement);

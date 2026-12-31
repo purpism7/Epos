@@ -91,6 +91,7 @@ namespace Battles.Tests
         [TestCase(IntentReason.Help, BattleDisposition.HoldLine, SpeechTrigger.Help)]
         [TestCase(IntentReason.Counter, BattleDisposition.Protect, SpeechTrigger.Counter)]
         [TestCase(IntentReason.Together, BattleDisposition.Duel, SpeechTrigger.Together)]
+        [TestCase(IntentReason.Wary, BattleDisposition.Aoe, SpeechTrigger.Wary)]
         public void TriggerOf_MapsReason(IntentReason reason, BattleDisposition disposition, SpeechTrigger expected)
         {
             Assert.AreEqual(expected, ReasonSpeechTable.TriggerOf(reason, disposition));
@@ -185,6 +186,22 @@ namespace Battles.Tests
             Assert.IsTrue(director.TryStart(260, 1, BattleTeam.Ally, BattleDisposition.HoldLine, SpeechTrigger.Retreat, out var retreat), "물러섬은 끼어든다");
             Assert.AreEqual(BattleUnit.NoId, retreat.EvictedUnitId);
             Assert.AreEqual(1, director.VisibleCount, "기사마다 말풍선은 하나 — 새것이 앞것을 갈음한다");
+        }
+
+        // 몰린 곳을 피함은 대부분 첫마디 0.4초 뒤에 온다 — 제 첫마디를 갈음하고, 다른 둘이 말하는 중이면 보통 말을 밀어낸다.
+        [Test]
+        public void Director_Wary_CutsIn_RightAfterFirstWords()
+        {
+            var director = new ReasonSpeechDirector(TicksPerSecond);
+            Assert.IsTrue(director.TryStart(0, 0, BattleTeam.Ally, BattleDisposition.HoldLine, SpeechTrigger.Hold, out _));
+            Assert.IsTrue(director.TryStart(0, 1, BattleTeam.Ally, BattleDisposition.Protect, SpeechTrigger.Protect, out _));
+            Assert.IsTrue(director.TryStart(24, 1, BattleTeam.Ally, BattleDisposition.Protect, SpeechTrigger.Wary, out var own));
+            Assert.AreEqual(SpeechForm.Whisper, own.Form);
+            Assert.AreEqual(BattleUnit.NoId, own.EvictedUnitId);
+
+            Assert.IsTrue(director.TryStart(30, 2, BattleTeam.Ally, BattleDisposition.Aoe, SpeechTrigger.Wary, out var third));
+            Assert.AreEqual(0, third.EvictedUnitId);
+            Assert.AreEqual(2, director.VisibleCount);
         }
 
         [Test]
@@ -294,7 +311,7 @@ namespace Battles.Tests
                     shown++;
                     Assert.AreEqual(BattleTeam.Ally, unit.Team);
                     Assert.LessOrEqual(director.VisibleCount, ReasonSpeechDirector.MaxVisible);
-                    if (trigger != SpeechTrigger.Retreat && lastShown.TryGetValue(command.UnitId, out int last))
+                    if (!ReasonSpeechTable.CutsIn(trigger) && lastShown.TryGetValue(command.UnitId, out int last))
                         Assert.GreaterOrEqual(e.Tick - last, 4 * TicksPerSecond, $"#{command.UnitId} «{command.Text}»");
                     lastShown[command.UnitId] = e.Tick;
                 }
