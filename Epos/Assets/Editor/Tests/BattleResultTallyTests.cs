@@ -19,8 +19,8 @@ namespace Battles.Tests
         {
             new ResultUnit(0, BattleTeam.Ally, "라디아", "결투"),
             new ResultUnit(1, BattleTeam.Ally, "포치", "보호"),
-            new ResultUnit(2, BattleTeam.Enemy, "적기사", "돌파"),
-            new ResultUnit(3, BattleTeam.Enemy, "적창병", string.Empty),
+            new ResultUnit(2, BattleTeam.Enemy, "기사", "돌파"),
+            new ResultUnit(3, BattleTeam.Enemy, "창병", string.Empty),
         };
 
         private static BattleEvent Event(BattleEventKind kind, int tick, int source, int target, int value)
@@ -35,7 +35,7 @@ namespace Battles.Tests
             tally.Record(Event(BattleEventKind.UltBroken, 480, 0, 2, 45));
             tally.Record(Event(BattleEventKind.UltBroken, 540, 3, 1, 45));   // 진 쪽이 끊은 것은 이긴 까닭이 아니다
             tally.Record(Event(BattleEventKind.Down, 900, 0, 2, 0));
-            Assert.AreEqual("결정적 장면 — 0:08 라디아(결투)가 적기사(돌파)의 궁극기를 끊음", tally.Summarize(BattleOutcome.Victory, Units).Lines[2]);
+            Assert.AreEqual("결정적 장면 — 0:08 라디아(결투)가 적 기사(돌파)의 궁극기를 끊음", tally.Summarize(BattleOutcome.Victory, Units).Lines[2]);
 
             tally.Record(Event(BattleEventKind.UltFire, 960, 1, BattleUnit.NoId, 2));
             tally.Record(Event(BattleEventKind.UltHit, 960, 1, 2, 50));
@@ -70,7 +70,7 @@ namespace Battles.Tests
             Assert.AreEqual("MVP", summary.MvpBadge);
             Assert.AreEqual("이긴 이유", summary.ReasonTitle);
             Assert.AreEqual(3, summary.Lines.Count);
-            Assert.AreEqual("첫 격파 — 0:15 라디아(결투)가 적기사(돌파)를 쓰러뜨림", summary.Lines[0]);
+            Assert.AreEqual("첫 격파 — 0:15 라디아(결투)가 적 기사(돌파)를 쓰러뜨림", summary.Lines[0]);
             Assert.AreEqual("가장 많이 준 기사 — 라디아(결투) • 준 피해 500", summary.Lines[1]);
             Assert.AreEqual("결정적 장면 — 0:10 라디아 & 포치 연계 — 따라 찍기", summary.Lines[2], "연계 장면이 궁극기 다중 명중보다 먼저");
             Assert.AreEqual(BattleTeam.Ally, summary.LineTeams[2]);
@@ -115,10 +115,30 @@ namespace Battles.Tests
             Assert.AreEqual("진 이유", summary.ReasonTitle);
             Assert.AreEqual("우리 쪽 으뜸", summary.MvpBadge);
             Assert.AreEqual(BattleTeam.Ally, summary.MvpTeam);
-            Assert.AreEqual("우리 쪽 첫 쓰러짐 — 0:10 포치(보호)가 적기사(돌파)에게 쓰러짐", summary.Lines[0]);
+            Assert.AreEqual("우리 쪽 첫 쓰러짐 — 0:10 포치(보호)가 적 기사(돌파)에게 쓰러짐", summary.Lines[0]);
             Assert.AreEqual("가장 많이 맞은 기사 — 포치(보호) • 받은 피해 300", summary.Lines[1]);
             // 상대에게 장면이 없으면: 판을 끝낸 마지막 쓰러짐(①과 다른 것)
-            Assert.AreEqual("판을 끝낸 한 방 — 0:30 적창병이 라디아(결투)를 쓰러뜨림", summary.Lines[2]);
+            Assert.AreEqual("판을 끝낸 한 방 — 0:30 적 창병이 라디아(결투)를 쓰러뜨림", summary.Lines[2]);
+        }
+
+        [Test]
+        public void SameKnightOnBothSides_EnemyIsMarked()
+        {
+            var units = new List<ResultUnit>
+            {
+                new ResultUnit(0, BattleTeam.Ally, "엘라이", "광역"),
+                new ResultUnit(1, BattleTeam.Ally, "포치", "보호"),
+                new ResultUnit(2, BattleTeam.Enemy, "엘라이", "광역"),
+                new ResultUnit(3, BattleTeam.Enemy, "포치", "보호"),
+            };
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.Combo, 120, 3, 2, (int)ComboAction.Follow));
+            tally.Record(Event(BattleEventKind.Hit, 300, 2, 1, 90));
+            tally.Record(Event(BattleEventKind.Down, 300, 0, 3, 0));
+
+            Assert.AreEqual("첫 격파 — 0:05 엘라이(광역)가 적 포치(보호)를 쓰러뜨림", tally.Summarize(BattleOutcome.Victory, units).Lines[0]);
+            Assert.AreEqual("결정적 장면 — 0:02 적 엘라이 & 적 포치 연계 — 따라 찍기", tally.Summarize(BattleOutcome.Defeat, units).Lines[2]);
+            Assert.AreEqual("적 엘라이", tally.Summarize(BattleOutcome.Draw, units).MvpName, "비긴 판의 으뜸은 상대일 수 있다");
         }
 
         [Test]

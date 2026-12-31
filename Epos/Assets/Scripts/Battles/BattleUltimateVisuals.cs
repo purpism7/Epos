@@ -44,6 +44,8 @@ namespace Battles
         private const float SavingSize = 0.5f;
         private const float SavingGap = 0.08f;              // 체력 막대 왼쪽 끝에서 띄우는 틈
         private const float SavingPulseHz = 1.6f;
+        private const float SavingAppearSec = 0.2f;         // 이보다 짧게 스친 아낌은 띄우지 않는다
+        private const float SavingHoldSec = 0.8f;           // 기본 공격에 잠깐 끊긴 아낌은 이만큼까지 이어 보인다
         private static readonly Color EnemyColor = new Color(1f, 0.38f, 0.18f, 1f);
         private static readonly Color BrokenColor = new Color(0.82f, 0.85f, 0.9f, 1f);
         private const float BrokenBodyRadius = 2f;
@@ -90,6 +92,7 @@ namespace Battles
         private readonly Effect[] _landingRings = new Effect[MaxUnits];   // [궁극기를 쓴 유닛] 마지막 착지의 고리
         private readonly int[] _landingTicks = new int[MaxUnits];
         private readonly SpriteRenderer[] _savingMarks = new SpriteRenderer[MaxUnits];
+        private readonly SavingMarkState[] _savingStates = new SavingMarkState[MaxUnits];
         private readonly Transform[] _hpBars = new Transform[MaxUnits];
         private readonly float[] _hpBarLeft = new float[MaxUnits];   // 체력 막대 왼쪽 끝 - 막대 자리(x)
 
@@ -323,11 +326,14 @@ namespace Battles
         private void PresentSaving()
         {
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * SavingPulseHz * Mathf.PI * 2f);
+            int now = _battleManager.CurrentTick;
+            int appearTicks = Mathf.RoundToInt(SavingAppearSec * _ticksPerSecond);
+            int holdTicks = Mathf.RoundToInt(SavingHoldSec * _ticksPerSecond);
             for (int unitId = 0; unitId < MaxUnits; unitId++)
             {
                 var mark = _savingMarks[unitId];
                 bool known = _battleManager.TryGetUnit(unitId, out var unit) && unit != null;
-                bool show = known && unit.Team == BattleTeam.Ally && unit.IsSavingSkill && !unit.IsDown;
+                bool show = known && unit.Team == BattleTeam.Ally && _savingStates[unitId].Advance(unit, now, appearTicks, holdTicks);
                 if (!show)
                 {
                     if (mark != null && mark.transform.parent.gameObject.activeSelf)

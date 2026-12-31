@@ -48,7 +48,7 @@ namespace Epos.Portrait
 
         private static PortraitBattleHud current;
         // 얹어 둔 평소 얼굴(장면을 다시 읽어도 남는다): 편성 화면이 떠 있는 동안 얹은 것을 전투가 이어 쓴다. 한 장 약 0.4MB.
-        private static readonly ConcurrentDictionary<(int Index, BattleTeam Team), byte[]> normalFaces = new ConcurrentDictionary<(int Index, BattleTeam Team), byte[]>();
+        private static readonly ConcurrentDictionary<(int Look, BattleTeam Team), byte[]> normalFaces = new ConcurrentDictionary<(int Look, BattleTeam Team), byte[]>();
         private readonly List<Slot> slots = new List<Slot>();
         private readonly ConcurrentQueue<Done> done = new ConcurrentQueue<Done>();
         private CancellationTokenSource cancel;
@@ -86,15 +86,15 @@ namespace Epos.Portrait
             return false;
         }
 
-        /// <summary>유닛 차례마다의 생김새(⚑ 본보기 — 인물 데이터와 이으면 이 함수만 바꾼다).</summary>
-        public static PortraitSpec SpecFor(int index, BattleTeam team)
+        /// <summary>본보기 번호(기사마다 하나 — PortraitLooks)의 생김새(⚑ 본보기 — 인물 데이터와 이으면 이 함수만 바꾼다).</summary>
+        public static PortraitSpec SpecFor(int look, BattleTeam team)
         {
             PortraitSpec s;
-            switch (index % 6)
+            switch (look % PortraitLooks.Count)
             {
                 case 4: s = PortraitPresets.Make("가"); s.Front = "둥근"; s.Back = "물결단발"; s.HairColor = new[] { 150, 64, 60 }; s.Iris = "붉은"; break;
                 case 5: s = PortraitPresets.Make("나"); s.Front = "눈가림"; s.Back = "풀린긴머리"; s.HairColor = new[] { 92, 112, 150 }; s.Iris = "회색"; break;
-                default: s = PortraitPresets.Make(PortraitPresets.Names[index % 6]); break;
+                default: s = PortraitPresets.Make(PortraitPresets.Names[look % PortraitLooks.Count]); break;
             }
             s.Mouth = null; s.Clothes = true;
             s.TeamColor = team == BattleTeam.Ally ? AllyTeam : EnemyTeam; s.Background = team == BattleTeam.Ally ? AllyBack : EnemyBack;
@@ -120,14 +120,18 @@ namespace Epos.Portrait
             var scaler = canvasObject.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = 1f;
 
+            int[] looks = PortraitLooks.Assign(found.ConvertAll(c => string.IsNullOrEmpty(c.DataId) ? c.name : c.DataId));
             int allies = 0, enemies = 0; var specs = new List<PortraitSpec>();
             for (int i = 0; i < found.Count; i++)
             {
                 var slot = new Slot { Character = found[i], Team = found[i].BattleTeam };
                 bool ally = slot.Team == BattleTeam.Ally; int row = ally ? allies++ : enemies++;
                 Build(slot, canvasObject.transform, ally, row);
-                slots.Add(slot); specs.Add(SpecFor(i, slot.Team));
+                slots.Add(slot); specs.Add(SpecFor(looks[i], slot.Team));
             }
+            var spareLooks = new List<int>();
+            for (int look = 0; look < PortraitLooks.Count; look++)
+                if (Array.IndexOf(looks, look, 0, allies) < 0) spareLooks.Add(look);          // 우리 편이 앞에 온다(위의 차례)
 
             // 파츠 묶음은 여기(주 실)에서 읽어 두고, 얹기는 뒤에서 한다.
             string manifest = Resources.Load<TextAsset>("Portrait/manifest").text;
@@ -135,12 +139,12 @@ namespace Epos.Portrait
             cancel = new CancellationTokenSource(); CancellationToken token = cancel.Token;
             List<BattleTeam> teams = slots.ConvertAll(s => s.Team);
             int workers = Mathf.Clamp(SystemInfo.processorCount - 1, 1, MaxWorkers);
-            for (int w = 0; w < workers; w++) { int first = w; Task.Run(() => ComposeSome(manifest, blobs, specs, teams, first, workers, token), token); }
+            for (int w = 0; w < workers; w++) { int first = w; Task.Run(() => ComposeSome(manifest, blobs, specs, looks, teams, spareLooks, first, workers, token), token); }
         }
 
-        // 뒤에서: 일꾼마다 제 몫의 유닛의 평소 얼굴을 먼저 다 얹는다(빈 칸이 오래 남지 않게). 나머지 표정은 그 뒤에 유닛 하나씩 이어서
+        // 뒤에서: 일꾼마다 제 몫의 유닛의 평소 얼굴을 먼저 다 얹고(빈 칸이 오래 남지 않게), 편성 화면에서 새로 고를 수 있는 우리 편의 다른 얼굴도 미리 얹어 둔다. 나머지 표정은 그 뒤에 유닛 하나씩 이어서
         // — 같은 인물은 바뀌지 않는 층을 다시 쓰므로 빠르다. 마지막에 얹은 유닛부터 거꾸로 가면 그 층도 버리지 않는다.
-        private void ComposeSome(string manifest, Dictionary<string, byte[]> blobs, List<PortraitSpec> specs, List<BattleTeam> teams, int first, int step, CancellationToken token)
+        private void ComposeSome(string manifest, Dictionary<string, byte[]> blobs, List<PortraitSpec> specs, int[] looks, List<BattleTeam> teams, List<int> spareLooks, int first, int step, CancellationToken token)
         {
             try
             {
@@ -150,8 +154,14 @@ namespace Epos.Portrait
                 {
                     if (token.IsCancellationRequested) return;
                     byte[] pixels;
-                    if (!normalFaces.TryGetValue((i, teams[i]), out pixels)) normalFaces[(i, teams[i])] = pixels = ComposeOne(composer, specs[i], Face.Normal);
+                    if (!normalFaces.TryGetValue((looks[i], teams[i]), out pixels)) normalFaces[(looks[i], teams[i])] = pixels = ComposeOne(composer, specs[i], Face.Normal);
                     done.Enqueue(new Done { Slot = i, Face = Face.Normal, Pixels = pixels }); last = i;
+                }
+                for (int i = first; i < spareLooks.Count; i += step)
+                {
+                    if (token.IsCancellationRequested) return;
+                    var key = (spareLooks[i], BattleTeam.Ally);
+                    if (!normalFaces.ContainsKey(key)) normalFaces[key] = ComposeOne(composer, SpecFor(spareLooks[i], BattleTeam.Ally), Face.Normal);
                 }
                 for (int i = last; i >= first; i -= step)
                     for (int f = (int)Face.Normal + 1; f < FaceExpression.Length; f++)

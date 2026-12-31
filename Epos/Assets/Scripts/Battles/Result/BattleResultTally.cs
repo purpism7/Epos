@@ -362,7 +362,7 @@ namespace Battles.Result
             summary.MvpId = bestId;
             summary.MvpTeam = best.Team;
             summary.MvpBadge = isLoss ? "우리 쪽 으뜸" : "MVP";
-            summary.MvpName = best.Name;
+            summary.MvpName = DisplayName(best);
             float aliveSec = (bestRow.DiedAt == NoTick ? endTick : bestRow.DiedAt) / (float)_ticksPerSecond;
             summary.MvpLine = $"처치 {bestRow.Kills} • 준 피해 {bestRow.Dealt} • 생존 {aliveSec:0.0}초";
         }
@@ -530,7 +530,10 @@ namespace Battles.Result
             return $"{seconds / 60}:{seconds % 60:00}";
         }
 
-        private static string NameOf(Dictionary<int, ResultUnit> byId, int id) => byId.TryGetValue(id, out var unit) ? unit.Name : "?";
+        private static string NameOf(Dictionary<int, ResultUnit> byId, int id) => byId.TryGetValue(id, out var unit) ? DisplayName(unit) : "?";
+
+        // 양 편에 같은 기사가 설 수 있다 — 상대는 이름 앞에 «적»을 붙여 우리끼리 싸운 것처럼 읽히지 않게 한다.
+        private static string DisplayName(in ResultUnit unit) => unit.Team == BattleTeam.Enemy ? $"적 {unit.Name}" : unit.Name;
 
         private static BattleTeam TeamOf(Dictionary<int, ResultUnit> byId, int id) => byId.TryGetValue(id, out var unit) ? unit.Team : BattleTeam.Ally;
 
@@ -540,7 +543,7 @@ namespace Battles.Result
             if (!byId.TryGetValue(id, out var unit))
                 return "?";
 
-            return string.IsNullOrEmpty(unit.DispositionTag) ? unit.Name : $"{unit.Name}({unit.DispositionTag})";
+            return string.IsNullOrEmpty(unit.DispositionTag) ? DisplayName(unit) : $"{DisplayName(unit)}({unit.DispositionTag})";
         }
 
         /// <summary>성향의 짧은 꼬리표(통의 꼬리표 그대로) — 없으면 빈 글.</summary>

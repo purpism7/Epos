@@ -1064,6 +1064,41 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void SavingMark_BridgesSwings_AndEndsWithTheUltimate()
+        {
+            // 위 아낌 시험 ①과 같은 자리: 4초에 액티브가 준비되고 5초의 궁극기를 위해 아낀다 — 그 사이 기본 공격을 휘두른다.
+            var stats = new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,
+                ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
+            var simulation = NewSimulation(new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
+                JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default,
+                ultimate: new UltimateRules(true, 5f, 1f, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f), combo: ComboRules.Off));
+            simulation.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(-8f, 0f), Dummy(10000));
+
+            const int appearTicks = 12;
+            const int holdTicks = 48;
+            var state = new SavingMarkState();
+            int rawSwitches = 0, shownSwitches = 0;
+            bool wasSaving = false, wasShown = false;
+            for (int tick = 0; tick < 400 && !HasEvent(simulation, BattleEventKind.UltStart, 0); tick++)
+            {
+                simulation.Tick();
+                bool isSaving = Unit(simulation, 0).IsSavingSkill;
+                bool isShown = state.Advance(Unit(simulation, 0), simulation.CurrentTick, appearTicks, holdTicks);
+                rawSwitches += isSaving != wasSaving ? 1 : 0;
+                shownSwitches += isShown != wasShown ? 1 : 0;
+                wasSaving = isSaving;
+                wasShown = isShown;
+            }
+
+            Assert.IsTrue(HasEvent(simulation, BattleEventKind.UltStart, 0), "궁극기를 쓴다");
+            Assert.Greater(rawSwitches, 2, "시뮬의 값은 휘두를 때마다 꺼졌다 켜진다");
+            Assert.AreEqual(2, shownSwitches, "표식은 한 번 켜졌다가 궁극기를 시작할 때 한 번 꺼진다");
+            Assert.IsFalse(wasShown);
+        }
+
+        [Test]
         public void SkillSlotState_ChargesThenReadyThenCastingThenEmptyAgain()
         {
             var stats = new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,

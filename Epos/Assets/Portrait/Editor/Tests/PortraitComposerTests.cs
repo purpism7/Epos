@@ -118,6 +118,35 @@ namespace Epos.Portrait.Tests
         }
 
         [Test]
+        public void 기사의_얼굴은_자리와_편이_바뀌어도_같다()
+        {
+            // 우리 셋 · 적 셋이 같은 기사(지금 3대3 장면) — 앞 셋의 자리를 바꾼다.
+            int[] before = PortraitLooks.Assign(new[] { "라디아애버하트", "포치", "엘라이", "라디아애버하트", "포치", "엘라이" });
+            int[] after = PortraitLooks.Assign(new[] { "엘라이", "포치", "라디아애버하트", "라디아애버하트", "포치", "엘라이" });
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 0, 1, 2 }, before);
+            CollectionAssert.AreEqual(new[] { 2, 1, 0, 0, 1, 2 }, after);
+            CollectionAssert.AreEqual(new[] { 0, 1 }, PortraitLooks.Assign(new[] { "라디아애버하트", "포치" }), "수가 줄어도 그대로");
+        }
+
+        [Test]
+        public void 한_판의_서로_다른_기사는_얼굴이_겹치지_않는다()
+        {
+            string[] others = { "나비아즈베", "노아", "레나", "레나스", "레라", "리앙", "릴리안", "마이준", "세르피스", "아이리나", "에드윈", "엘리나", "오스카", "자구아라", "티카" };
+            foreach (string a in others)
+                foreach (string b in others)
+                    foreach (string c in others)
+                    {
+                        if (a == b || b == c || a == c) continue;
+                        int[] looks = PortraitLooks.Assign(new[] { a, b, c, "라디아애버하트", "포치", "엘라이" });
+                        CollectionAssert.AllItemsAreUnique(looks, a + " " + b + " " + c);
+                        CollectionAssert.AreEqual(new[] { looks[2], looks[0], looks[1], 2, 0, 1 }, PortraitLooks.Assign(new[] { c, a, b, "엘라이", "라디아애버하트", "포치" }), "자리를 바꿔도 같다");
+                    }
+
+            // 본보기보다 기사가 많으면 겹치더라도 번호는 늘 있는 것 안에서.
+            foreach (int look in PortraitLooks.Assign(others)) Assert.That(look, Is.InRange(0, PortraitLooks.Count - 1));
+        }
+
+        [Test]
         public void 반으로_줄이면_줄이_뒤집히고_평균이_된다()
         {
             var img = new Img(4, 4);
