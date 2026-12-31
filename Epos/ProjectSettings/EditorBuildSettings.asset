@@ -8,6 +8,9 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/1_Scenes/WorldMap.unity
     guid: 2269d7f02c8adba4bbfdd79e500e3c2a
+  - enabled: 1
+    path: Assets/1_Scenes/Battle3v3Scene.unity
+    guid: de3b256c6c3ae468a963933125676977
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 0c74636cb9a03468daa6555aa86864ff, type: 2}
   m_UseUCBPForAssetBundles: 0

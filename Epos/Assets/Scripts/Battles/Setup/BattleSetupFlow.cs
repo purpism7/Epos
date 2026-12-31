@@ -113,7 +113,7 @@ namespace Battles.Setup
             }
 
 #if UNITY_EDITOR
-            // 빌드 목록에 없는 장면(지금 3대3 장면)은 에디터에서만 경로로 다시 읽는다. 빌드에서 쓰려면 빌드 목록에 넣어야 한다 ⚑.
+            // 빌드 목록에 없는 장면은 에디터에서만 경로로 다시 읽는다. 빌드에서 쓰려면 빌드 목록에 넣어야 한다(3대3 장면은 들어 있다).
             UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(scene.path, new LoadSceneParameters(LoadSceneMode.Single));
 #else
             SceneManager.LoadScene(scene.name);
