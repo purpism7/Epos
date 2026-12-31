@@ -91,6 +91,26 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void Dispositions_StartFromGivenValue_AndReturnToItWhenPickedAgain()
+        {
+            var selection = new BattleSetupSelection();
+            selection.Toggle("a", BattleDisposition.HoldLine);
+            Assert.AreEqual(BattleDisposition.HoldLine, selection.Allies[0].Disposition);
+
+            selection.CycleAllyDisposition(0);
+            Assert.AreEqual(BattleDisposition.None, selection.Allies[0].Disposition, "라인 고수 다음은 없음");
+
+            selection.Toggle("a", BattleDisposition.HoldLine);
+            selection.Toggle("a", BattleDisposition.HoldLine);
+            Assert.AreEqual(BattleDisposition.HoldLine, selection.Allies[0].Disposition, "뺐다 다시 넣으면 처음 값");
+
+            selection.SetEnemyDisposition("Enemy_Lancer", BattleDisposition.Protect);
+            Assert.AreEqual(BattleDisposition.Protect, selection.EnemyDisposition("Enemy_Lancer"));
+            selection.CycleEnemyDisposition("Enemy_Lancer");
+            Assert.AreEqual(BattleDisposition.Rearguard, selection.EnemyDisposition("Enemy_Lancer"));
+        }
+
+        [Test]
         public void AllyPolicy_StartsFlexible_AndKeepsChoice()
         {
             var selection = new BattleSetupSelection();

@@ -61,7 +61,13 @@ namespace Battles.Setup
             return kindId != null && data.TryGetKind(kindId, out var kind) && !string.IsNullOrEmpty(kind.Name) ? kind.Name : string.Empty;
         }
 
-        /// <summary>장면에 처음 서 있는 우리 편을 편성으로 옮겨 적는다(가장 가까운 열린 칸 · 위에서 아래 차례).</summary>
+        /// <summary>기사 데이터의 성향. 기사가 아니거나(종류로만 서 있음) 칸이 비었으면 없음.</summary>
+        public static BattleDisposition DispositionOf(string dataId, CharacterDataTable data)
+        {
+            return data.TryResolveBattleStats(dataId, default, out var stats) ? stats.Disposition : BattleDisposition.None;
+        }
+
+        /// <summary>장면에 처음 서 있는 우리 편을 편성으로 옮겨 적는다(가장 가까운 열린 칸 · 위에서 아래 차례). 성향은 우리 편 · 적 모두 데이터 값에서 시작한다.</summary>
         public static BattleSetupSelection ReadDefault(UnityEngine.SceneManagement.Scene scene, CharacterDataTable data)
         {
             var selection = new BattleSetupSelection();
@@ -79,9 +85,12 @@ namespace Battles.Setup
                     continue;
 
                 int cell = FormationGrid.NearestOpenCell(ally.transform.position, taken);
-                if (selection.Add(dataId, cell))
+                if (selection.Add(dataId, cell, DispositionOf(dataId, data)))
                     taken.Add(cell);
             }
+
+            foreach (var enemy in CollectCharacters(scene, BattleTeam.Enemy))
+                selection.SetEnemyDisposition(enemy.name, DispositionOf(enemy.DataId, data));
 
             return selection;
         }
@@ -167,11 +176,9 @@ namespace Battles.Setup
                 SetDisposition(enemy.gameObject, selection.EnemyDisposition(enemy.name));
         }
 
+        // «없음»도 붙인다 — 붙이지 않으면 화면에는 «없음»인데 전투는 데이터의 성향을 쓴다.
         private static void SetDisposition(GameObject target, BattleDisposition disposition)
         {
-            if (disposition == BattleDisposition.None)
-                return;
-
             var mark = target.GetComponent<BattleDispositionOverride>() ?? target.AddComponent<BattleDispositionOverride>();
             mark.Disposition = disposition;
         }

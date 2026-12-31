@@ -100,7 +100,7 @@ namespace Battles.Setup
         private void OnRosterClicked(string dataId)
         {
             _pickedIndex = -1;
-            _selection.Toggle(dataId);
+            _selection.Toggle(dataId, BattleSetupSpawner.DispositionOf(dataId, _data));
             Rebuild();
         }
 

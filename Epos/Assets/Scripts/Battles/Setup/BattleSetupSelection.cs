@@ -4,7 +4,7 @@ using Battles.Simulation;
 
 namespace Battles.Setup
 {
-    /// <summary>편성에 든 우리 기사 하나: 데이터 id · 칸 · 성향(⚑ 시험용 — 기사 데이터에 성향이 아직 비어 있다).</summary>
+    /// <summary>편성에 든 우리 기사 하나: 데이터 id · 칸 · 성향(처음 값 = 기사 데이터의 성향 · 화면에서 바꿔 볼 수 있다 ⚑ 시험용).</summary>
     public sealed class BattleSetupSlot
     {
         public string DataId;
@@ -70,8 +70,8 @@ namespace Battles.Setup
             return true;
         }
 
-        /// <summary>있으면 빼고, 없으면 첫 빈 칸에 넣는다. 바뀌었으면 true(가득 차 넣지 못하면 false).</summary>
-        public bool Toggle(string dataId)
+        /// <summary>있으면 빼고, 없으면 첫 빈 칸에 disposition(기사 데이터의 성향)으로 넣는다. 바뀌었으면 true(가득 차 넣지 못하면 false).</summary>
+        public bool Toggle(string dataId, BattleDisposition disposition = BattleDisposition.None)
         {
             int index = IndexOf(dataId);
             if (index >= 0)
@@ -85,7 +85,7 @@ namespace Battles.Setup
 
             CollectTakenCells();
             int cell = FormationGrid.FirstFreeOpenCell(_takenCells);
-            return cell != FormationGrid.NoCell && Add(dataId, cell);
+            return cell != FormationGrid.NoCell && Add(dataId, cell, disposition);
         }
 
         /// <summary>index 번 기사를 cell 로 옮긴다. 거기 다른 기사가 있으면 자리를 바꾼다. 닫힌 칸이면 false.</summary>
@@ -117,16 +117,15 @@ namespace Battles.Setup
             return enemyKey != null && _enemyDispositions.TryGetValue(enemyKey, out var disposition) ? disposition : BattleDisposition.None;
         }
 
+        public void SetEnemyDisposition(string enemyKey, BattleDisposition disposition)
+        {
+            if (!string.IsNullOrEmpty(enemyKey))
+                _enemyDispositions[enemyKey] = disposition;
+        }
+
         public void CycleEnemyDisposition(string enemyKey)
         {
-            if (string.IsNullOrEmpty(enemyKey))
-                return;
-
-            var next = NextDisposition(EnemyDisposition(enemyKey));
-            if (next == BattleDisposition.None)
-                _enemyDispositions.Remove(enemyKey);
-            else
-                _enemyDispositions[enemyKey] = next;
+            SetEnemyDisposition(enemyKey, NextDisposition(EnemyDisposition(enemyKey)));
         }
 
         /// <summary>없음 → 결투 → … → 라인 고수 → 없음.</summary>
