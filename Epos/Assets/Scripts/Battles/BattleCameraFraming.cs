@@ -38,6 +38,7 @@ namespace Battles
         private float _maxSize = 0f;
         private float _unitHeight = 0f;
         private bool _hasFramed = false;
+        private bool _wasBattleOver = false;
         private Vector2 _moveVelocity = Vector2.zero;
         private float _sizeVelocity = 0f;
         private float _maxUnitScreenShare = DefaultMaxUnitScreenShare;
@@ -73,6 +74,17 @@ namespace Battles
                     return;
 
                 _maxSize = _camera.orthographicSize;
+            }
+
+            // 다시 하기: 앞 판의 끝자리에서 미끄러져 오지 않고 새 판의 자리에서 바로 시작한다.
+            // 다시 한 프레임에는 캐릭터가 아직 앞 판의 자리에 있어(다음 프레임에 옮겨진다) 한 프레임 기다린다.
+            bool isBattleOver = _battleManager.Outcome != BattleOutcome.Ongoing;
+            bool isRestarted = _wasBattleOver && !isBattleOver;
+            _wasBattleOver = isBattleOver;
+            if (isRestarted)
+            {
+                _hasFramed = false;
+                return;
             }
 
             if (!TryGetFightBox(out Vector2 min, out Vector2 max, out float tallest))
