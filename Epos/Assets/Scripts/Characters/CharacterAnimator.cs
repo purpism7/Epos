@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 using Spine;
@@ -19,6 +20,9 @@ namespace Characters
         private const float DownTintBrightness = 0.4f;
         private const float DownTintAlpha = 0.75f;
 
+        // 그림 안의 공격 글자(«THRUST» · «SLASH» …)를 묶는 뼈 이름의 앞부분. 몸을 뒤집으면 글자까지 거울처럼 뒤집히므로 이 뼈만 되돌린다.
+        private const string LetteringBonePrefix = "Text";
+
         private readonly SkeletonAnimation _skeletonAnimation = null;
         private readonly HorizontalFacing _artFacing = HorizontalFacing.Right;
         private readonly bool[] _warnedKeys = new bool[AnimationNameTable.KeyCount];
@@ -26,6 +30,10 @@ namespace Characters
         // 첫 재생 때 스켈레톤 데이터로 한 번 만든다(Character.Initialize 에서 스파인을 미리 깨우지 않으려고).
         private AnimationNameTable _nameTable = null;
         private Facing _facing = default;
+
+        // 글자를 묶는 뼈들과 그 뼈가 속한 스켈레톤(스켈레톤이 새로 만들어지면 다시 찾는다).
+        private Skeleton _letteringOwner = null;
+        private readonly List<Bone> _letteringBones = new List<Bone>();
 
         // 마지막 재생 요청. 앞뒤가 바뀌면 이것을 새 방향 이름으로 다시 튼다.
         private bool _hasRequest = false;
@@ -52,6 +60,9 @@ namespace Characters
 
             // 처음엔 그림이 그려진 쪽을 본다. ScaleX = +1(스파인 기본값)과 같으므로 여기서 스켈레톤을 건드리지 않는다.
             _facing = new Facing(VerticalFacing.Front, artFacing);
+
+            if (_skeletonAnimation != null)
+                _skeletonAnimation.UpdateLocal += KeepLetteringReadable;
         }
 
         /// <summary>
@@ -237,6 +248,32 @@ namespace Characters
 
             // 원본 그림 방향과 같으면 그대로(+1), 다르면 뒤집는다(-1). 기존 Flip 처럼 크기는 ±1.
             skeleton.ScaleX = _facing.Horizontal == _artFacing ? 1f : -1f;
+        }
+
+        // 애니메이션을 입힌 뒤 · 그리기 전마다: 몸이 뒤집혀 있으면 글자 묶음을 한 번 더 뒤집어 글자가 바로 읽히게 한다.
+        private void KeepLetteringReadable(ISkeletonRenderer renderer)
+        {
+            var skeleton = renderer.Skeleton;
+            if (skeleton == null)
+                return;
+
+            if (!ReferenceEquals(_letteringOwner, skeleton))
+            {
+                _letteringOwner = skeleton;
+                _letteringBones.Clear();
+                foreach (var bone in skeleton.Bones)
+                {
+                    if (bone.Data.Name.StartsWith(LetteringBonePrefix, System.StringComparison.Ordinal))
+                        _letteringBones.Add(bone);
+                }
+            }
+
+            float sign = skeleton.ScaleX < 0f ? -1f : 1f;
+            for (int i = 0; i < _letteringBones.Count; i++)
+            {
+                var pose = _letteringBones[i].Pose;
+                pose.ScaleX = sign * Mathf.Abs(pose.ScaleX);
+            }
         }
 
         // 정확한 이름(그 방향 이름·방향 없는 이름)이 없어 대신한 이름을 쓸 때 키마다 한 번만 알린다.
