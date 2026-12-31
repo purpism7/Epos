@@ -1099,6 +1099,60 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void DangerPair_LinksWeakestAllyToNearestThreat_OrNothing()
+        {
+            var simulation = DangerField();
+            var pair = new DangerPair();
+            for (int enemyId = 2; enemyId < 5; enemyId++)
+                Unit(simulation, enemyId).TargetId = 1;
+            pair.Advance(simulation.Units, 0, 30);
+            Assert.IsFalse(pair.Exists, "아무도 다치지 않았다");
+
+            // 체력은 몫으로 견준다: #0 50/100 · #1 90/200 → #1. 노리는 적 셋 가운데 가장 가까운 #2.
+            Unit(simulation, 0).Hp = 50;
+            Unit(simulation, 1).Hp = 90;
+            AssertPair(1, 2, pair, simulation, 1);
+
+            Unit(simulation, 2).IsRetreating = true;
+            AssertPair(1, 3, pair, simulation, 2);
+
+            // 가장 약한 기사를 아무도 노리지 않으면 없다 — 다른 기사가 쫓기고 있어도.
+            for (int enemyId = 2; enemyId < 5; enemyId++)
+                Unit(simulation, enemyId).TargetId = 0;
+            AssertPair(BattleUnit.NoId, BattleUnit.NoId, pair, simulation, 3);
+        }
+
+        [Test]
+        public void DangerPair_DoesNotFlicker_ButDropsWhatIsNoLongerTrue()
+        {
+            var simulation = DangerField();
+            var pair = new DangerPair();
+            Unit(simulation, 1).Hp = 90;
+            Unit(simulation, 2).TargetId = 0;
+            Unit(simulation, 3).TargetId = 1;
+            Unit(simulation, 4).TargetId = 1;
+            AssertPair(1, 3, pair, simulation, 100);
+
+            Unit(simulation, 4).Position = Unit(simulation, 1).Position;
+            AssertPair(1, 3, pair, simulation, 200, "다른 적이 더 가까이 와도 노리던 적 그대로");
+            Unit(simulation, 3).TargetId = 0;
+            AssertPair(1, 4, pair, simulation, 201, "노리기를 그치면 바로 다음 적");
+
+            Unit(simulation, 0).Hp = 10;
+            AssertPair(1, 4, pair, simulation, 230, "막 띄운 쌍은 잠깐 지킨다");
+            AssertPair(0, 2, pair, simulation, 231, "그 뒤에는 더 약한 기사로");
+
+            Unit(simulation, 0).IsDown = true;
+            AssertPair(1, 4, pair, simulation, 232, "쓰러지면 기다리지 않는다");
+
+            // 다시 하기: 틱이 처음으로 돌아가고 모두 가득 찬 체력이다.
+            Unit(simulation, 0).IsDown = false;
+            Unit(simulation, 0).Hp = 100;
+            Unit(simulation, 1).Hp = 200;
+            AssertPair(BattleUnit.NoId, BattleUnit.NoId, pair, simulation, 1);
+        }
+
+        [Test]
         public void SkillSlotState_ChargesThenReadyThenCastingThenEmptyAgain()
         {
             var stats = new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,
@@ -1670,6 +1724,24 @@ namespace Battles.Tests
 
             Assert.Fail($"#{sourceId} 의 {kind} 이벤트가 없다.");
             return default;
+        }
+
+        // 우리 둘: #0 (0, 0) 체력 100 · #1 (0, 4) 체력 200 / 적 셋: #2 (3, 0) · #3 (5, 0) · #4 (8, 0).
+        private static BattleSimulation DangerField()
+        {
+            var simulation = NewSimulation(Judgement);
+            simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Dummy(100));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 4f), Dummy(200));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(3f, 0f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(5f, 0f), Dummy(100));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(100));
+            return simulation;
+        }
+
+        private static void AssertPair(int allyId, int enemyId, DangerPair pair, BattleSimulation simulation, int now, string message = null)
+        {
+            pair.Advance(simulation.Units, now, 30);
+            Assert.AreEqual((allyId, enemyId), (pair.AllyId, pair.EnemyId), message);
         }
 
         private static void AssertSlot(SkillSlotKind kind, float charge, SkillSlotState actual)

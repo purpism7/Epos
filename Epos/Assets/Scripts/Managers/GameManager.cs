@@ -34,6 +34,7 @@ namespace Managers
         private readonly BattleClockHud _clockHud = new BattleClockHud();
         private readonly BattleTeamHealthHud _teamHealthHud = new BattleTeamHealthHud();
         private readonly BattleSkillHud _skillHud = new BattleSkillHud();
+        private readonly BattleDangerLine _dangerLine = new BattleDangerLine();
         private readonly BattleHitFeel _hitFeel = new BattleHitFeel();
         private readonly HitFeelPanel _hitFeelPanel = new HitFeelPanel();
 
@@ -115,6 +116,7 @@ namespace Managers
             _clockHud?.Initialize(_battleManager, _clock, battleResultFont);
             _teamHealthHud?.Initialize(_battleManager);
             _skillHud?.Initialize(_battleManager);
+            _dangerLine?.Initialize(_battleManager, rulesSettings.ToBattleRules().TicksPerSecond);
             _hitFeelPanel?.Initialize(_battleManager, hitFeel, battleResultFont);
             _hitFeel?.Initialize(_battleManager, _damageNumbers, _ultimateVisuals, _clock,
                 Resources.Load<HitFeelSoundBank>(HitFeelSoundBank.ResourcePath), rulesSettings.ToBattleRules().TicksPerSecond);
@@ -143,6 +145,7 @@ namespace Managers
             _clockHud?.Activate();
             _teamHealthHud?.Activate();
             _skillHud?.Activate();
+            _dangerLine?.Activate();
             _hitFeel?.Activate();
             _hitFeelPanel?.Activate();
             if (showOcclusionOutlines)
@@ -169,6 +172,7 @@ namespace Managers
             _clockHud?.Deactivate();
             _teamHealthHud?.Deactivate();
             _skillHud?.Deactivate();
+            _dangerLine?.Deactivate();
             _hitFeel?.Deactivate();
             _hitFeelPanel?.Deactivate();
             _clock?.Deactivate();
@@ -189,6 +193,7 @@ namespace Managers
                 // 맞는 순간에는 말풍선 · 다른 궁극기와 강공격의 예고가 물러난다(누가 맞았는지 보이게).
                 _speechBubbles.Hush = _hitFeel.Hush;
                 _ultimateVisuals.Hush = _hitFeel.Hush;
+                _dangerLine.Hush = _hitFeel.Hush;
                 _battleManager.Hush = _hitFeel.Hush;
             }
             _hitFeelPanel?.ChainUpdate();
@@ -201,6 +206,7 @@ namespace Managers
             _battleManager?.ChainUpdate();
             _teamHealthHud?.ChainUpdate();
             _skillHud?.ChainUpdate();
+            _dangerLine?.ChainUpdate();
             // 판 흐름(끝났으면 결과 · R 다시 하기). 다시 하면 다음 프레임부터 새 판의 틱이 돈다.
             _survivalMode?.ChainUpdate();
             // 피해 숫자(표현): 떠 있는 숫자를 올리고 흐리게 한다.
