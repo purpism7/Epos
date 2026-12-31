@@ -203,6 +203,10 @@ namespace Characters
             // 재생이 스켈레톤을 막 초기화했을 수도 있으니 좌우를 한 번 더 맞춘다.
             ApplyHorizontalFacing();
 
+            // PlayAnimation 은 스켈레톤을 기본 자세로 되돌리기만 한다. 스파인의 이번 프레임 갱신이 이미 끝났으면 그 기본 자세가 한 프레임 그려져
+            // 기사가 다른 자리에 하나 더 있는 것처럼 보이므로, 새 애니메이션의 첫 자세를 바로 입힌다(시간은 흐르지 않는다).
+            _skeletonAnimation.Update(0f);
+
             return true;
         }
 
