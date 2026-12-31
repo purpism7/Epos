@@ -30,6 +30,9 @@ namespace Managers
         private readonly BattleUltimateCutIn _ultimateCutIn = new BattleUltimateCutIn();
         private readonly BattleDispositionPostures _dispositionPostures = new BattleDispositionPostures();
         private readonly BattlePolicyHud _policyHud = new BattlePolicyHud();
+        private readonly BattleClock _clock = new BattleClock();
+        private readonly BattleClockHud _clockHud = new BattleClockHud();
+        private readonly BattleTeamHealthHud _teamHealthHud = new BattleTeamHealthHud();
         private readonly BattleHitFeel _hitFeel = new BattleHitFeel();
         private readonly HitFeelPanel _hitFeelPanel = new HitFeelPanel();
 
@@ -107,8 +110,11 @@ namespace Managers
             _battleCamera?.Initialize(_battleManager, frameKnightBattle);
             _dispositionPostures?.Initialize(_battleManager);
             _policyHud?.Initialize(_battleManager, battleResultFont);
+            _clock?.Initialize(_battleManager);
+            _clockHud?.Initialize(_battleManager, _clock, battleResultFont);
+            _teamHealthHud?.Initialize(_battleManager);
             _hitFeelPanel?.Initialize(_battleManager, hitFeel, battleResultFont);
-            _hitFeel?.Initialize(_battleManager, _damageNumbers, _ultimateVisuals,
+            _hitFeel?.Initialize(_battleManager, _damageNumbers, _ultimateVisuals, _clock,
                 Resources.Load<HitFeelSoundBank>(HitFeelSoundBank.ResourcePath), rulesSettings.ToBattleRules().TicksPerSecond);
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Initialize(_battleManager);
@@ -131,6 +137,9 @@ namespace Managers
             _battleCamera?.Activate();
             _dispositionPostures?.Activate();
             _policyHud?.Activate();
+            _clock?.Activate();
+            _clockHud?.Activate();
+            _teamHealthHud?.Activate();
             _hitFeel?.Activate();
             _hitFeelPanel?.Activate();
             if (showOcclusionOutlines)
@@ -154,8 +163,11 @@ namespace Managers
             _battleCamera?.Deactivate();
             _dispositionPostures?.Deactivate();
             _policyHud?.Deactivate();
+            _clockHud?.Deactivate();
+            _teamHealthHud?.Deactivate();
             _hitFeel?.Deactivate();
             _hitFeelPanel?.Deactivate();
+            _clock?.Deactivate();
             _occlusionOutlines?.Deactivate();
 
             base.Deactivate();
@@ -180,8 +192,10 @@ namespace Managers
             _inputManager?.ChainUpdate();
             // 방침 단추(입력): 누르면 이 프레임의 틱부터 새 방침이다.
             _policyHud?.ChainUpdate();
+            _clockHud?.ChainUpdate();
             // 입력(이동 의도)을 읽은 뒤 고정 틱을 돌리고 결과를 캐릭터 그림에 옮긴다.
             _battleManager?.ChainUpdate();
+            _teamHealthHud?.ChainUpdate();
             // 판 흐름(끝났으면 결과 · R 다시 하기). 다시 하면 다음 프레임부터 새 판의 틱이 돈다.
             _survivalMode?.ChainUpdate();
             // 피해 숫자(표현): 떠 있는 숫자를 올리고 흐리게 한다.
@@ -206,6 +220,8 @@ namespace Managers
                 _occlusionOutlines.OutlineWidthShare = occlusionOutlineWidth;
                 _occlusionOutlines.ChainUpdate();
             }
+            // 시간 빠르기(배속 · 일시정지 · 결정타의 느린 장면)는 이 프레임의 일이 다 끝난 뒤에 한 번 정한다.
+            _clock?.ChainUpdate();
         }
 
         private void LateUpdate()
@@ -223,10 +239,11 @@ namespace Managers
             _hitFeel?.ChainLateUpdate();
         }
 
-        // 장면이 바뀔 때 느린 장면(결정타)이 남지 않게.
+        // 장면이 바뀔 때 배속 · 느린 장면이 남지 않게.
         private void OnDestroy()
         {
             _hitFeel?.Deactivate();
+            _clock?.Deactivate();
         }
 
         public void SetGameState(GameState gameState)

@@ -171,7 +171,7 @@ namespace Managers
             {
                 PushMoveInputs();
 
-                int tickCount = _tickAccumulator.Advance(Time.deltaTime);
+                int tickCount = _tickAccumulator.Advance(Time.deltaTime, Time.timeScale);
                 for (int i = 0; i < tickCount; i++)
                 {
                     _simulation.Tick();

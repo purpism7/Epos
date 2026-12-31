@@ -104,6 +104,7 @@ namespace Battles.HitFeel
         private IBattleManager _battleManager = null;
         private BattleDamageNumbers _damageNumbers = null;
         private BattleUltimateVisuals _ultimateVisuals = null;
+        private BattleClock _clock = null;
         private HitFeelSoundPlayer _sounds = null;
         private Wave _wave = null;   // 한 번에 하나만 퍼진다
         private BigMomentBudget _bigMoments = null;
@@ -118,8 +119,6 @@ namespace Battles.HitFeel
         // 결정타
         private Vector2 _lastDownAt = Vector2.zero;
         private bool _hasFinisher = false;
-        private float _slowLeft = 0f;
-        private float _timeScaleBeforeSlow = 1f;
 
         // 화면 흔들림
         private float _shakeAge = -1f;
@@ -150,11 +149,12 @@ namespace Battles.HitFeel
             }
         }
 
-        public void Initialize(IBattleManager battleManager, BattleDamageNumbers damageNumbers, BattleUltimateVisuals ultimateVisuals, HitFeelSoundBank soundBank, int ticksPerSecond)
+        public void Initialize(IBattleManager battleManager, BattleDamageNumbers damageNumbers, BattleUltimateVisuals ultimateVisuals, BattleClock clock, HitFeelSoundBank soundBank, int ticksPerSecond)
         {
             _battleManager = battleManager;
             _damageNumbers = damageNumbers;
             _ultimateVisuals = ultimateVisuals;
+            _clock = clock;
             _bigMoments = new BigMomentBudget(ticksPerSecond);
             _flashBlock = new MaterialPropertyBlock();
             _flashShader = Shader.Find(FlashShaderName);
@@ -187,7 +187,7 @@ namespace Battles.HitFeel
             }
 
             BeginFrame();
-            EndSlow();
+            _clock?.EndSlow();
             _recorder.Clear();
             _hasFinisher = false;
             _shakeAge = -1f;
@@ -235,7 +235,6 @@ namespace Battles.HitFeel
             if (!_built)
                 BuildReactions();
 
-            StepSlow();
             PresentStrikes();
             PresentFinisher();
 
@@ -377,42 +376,8 @@ namespace Battles.HitFeel
             SpawnWave(_lastDownAt, HitFeelTier.Finisher);
             SpawnShards(_lastDownAt, HitFeelTuning.DebrisCount(_settings.debris, HitFeelTier.Finisher), UltimateShardColor);
             StartShake(HitFeelTier.Finisher, 1f);
-            StartSlow(HitFeelTuning.SlowScale(_settings.shockwave), HitFeelTuning.SlowSec(_settings.shockwave));
-        }
-
-        // ── 느린 장면(결정타) — 판이 끝난 뒤라 승패와 상관없다. 시간은 실제 시간으로 잰다 ──
-
-        private void StartSlow(float scale, float sec)
-        {
-            if (sec <= 0f)
-                return;
-
-            if (_slowLeft <= 0f)
-                _timeScaleBeforeSlow = Time.timeScale;
-            _slowLeft = sec;
-            Time.timeScale = _timeScaleBeforeSlow * scale;
-        }
-
-        private void StepSlow()
-        {
-            if (_slowLeft <= 0f)
-                return;
-
-            _slowLeft -= Time.unscaledDeltaTime;
-            if (_slowLeft <= 0f)
-            {
-                _slowLeft = 0f;
-                Time.timeScale = _timeScaleBeforeSlow;
-            }
-        }
-
-        private void EndSlow()
-        {
-            if (_slowLeft <= 0f)
-                return;
-
-            _slowLeft = 0f;
-            Time.timeScale = _timeScaleBeforeSlow;
+            // 느린 장면 — 판이 끝난 뒤라 승패와 상관없다.
+            _clock?.StartSlow(HitFeelTuning.SlowScale(_settings.shockwave), HitFeelTuning.SlowSec(_settings.shockwave));
         }
 
         // ── 흔들림 ──

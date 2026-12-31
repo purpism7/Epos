@@ -102,11 +102,15 @@ namespace Battles
                 return;
             }
 
+            // 일시정지: SmoothDamp 는 흐른 시간이 0 이면 빠르기를 0 ÷ 0 으로 셈해 자리가 숫자가 아니게 된다.
+            float deltaTime = Time.deltaTime;
+            if (deltaTime <= 0f)
+                return;
+
             float size = _camera.orthographicSize;
             if (Mathf.Abs(targetSize - size) < size * SizeDeadZone)
                 targetSize = size;
 
-            float deltaTime = Time.deltaTime;
             _camera.orthographicSize = Mathf.SmoothDamp(size, targetSize, ref _sizeVelocity, targetSize > size ? ZoomOutSec : ZoomInSec,
                 Mathf.Infinity, deltaTime);
 

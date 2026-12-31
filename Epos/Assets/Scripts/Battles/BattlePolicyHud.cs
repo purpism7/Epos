@@ -25,9 +25,9 @@ namespace Battles
         private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
         private const int MinAllies = 2;
         private const float ButtonWidth = 210f;
-        private const float ButtonHeight = 60f;
-        private const float ButtonGap = 12f;
-        private const float BottomMargin = 24f;
+        private const float ButtonHeight = BattleHudParts.ButtonHeight;
+        private const float ButtonGap = BattleHudParts.ButtonGap;
+        private const float BottomMargin = BattleHudParts.ButtonBottomMargin;
         private const float CaptionHeight = 38f;
         private const float CaptionWidth = 900f;
         private const float CooldownBarHeight = 6f;
@@ -58,6 +58,9 @@ namespace Battles
         // 이미 그려 둔 상태(바뀔 때만 글 · 색을 다시 쓴다).
         private TeamPolicy _shownPolicy = TeamPolicy.Flexible;
         private int _shownWaitSec = -1;
+
+        /// <summary>단추 셋이 차지하는 너비(화면 가운데에 놓인다).</summary>
+        internal static float TotalWidth => TeamPolicyTexts.DisplayOrder.Count * (ButtonWidth + ButtonGap) - ButtonGap;
 
         public void Initialize(IBattleManager battleManager, TMP_FontAsset font)
         {
@@ -96,7 +99,7 @@ namespace Battles
             if (!isFighting)
                 return;
 
-            _noteLeftSec = Mathf.Max(0f, _noteLeftSec - Time.deltaTime);
+            _noteLeftSec = Mathf.Max(0f, _noteLeftSec - BattleClock.ReadingDeltaTime);
             ReadKeys();
             Refresh(false);
         }
@@ -185,7 +188,7 @@ namespace Battles
             scaler.matchWidthOrHeight = 0.5f;
 
             var order = TeamPolicyTexts.DisplayOrder;
-            float totalWidth = order.Count * ButtonWidth + (order.Count - 1) * ButtonGap;
+            float totalWidth = TotalWidth;
             for (int i = 0; i < order.Count; i++)
             {
                 float x = -totalWidth * 0.5f + ButtonWidth * 0.5f + i * (ButtonWidth + ButtonGap);
@@ -217,7 +220,7 @@ namespace Battles
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => Choose(policy));
 
-            var label = CreateText("Label", buttonObject.transform, font, 28f, TextColor);
+            var label = CreateText("Label", buttonObject.transform, font, 32f, TextColor);
             label.text = $"<size=70%><alpha=#99>{keyNumber}<alpha=#FF></size>  {TeamPolicyTexts.NameOf(policy)}";
             var labelRect = label.rectTransform;
             labelRect.anchorMin = Vector2.zero;

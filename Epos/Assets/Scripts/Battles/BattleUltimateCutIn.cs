@@ -33,7 +33,7 @@ namespace Battles
         private const float CardWidth = 520f;
         private const float CardHeight = 132f;
         private const float CardMarginX = 300f;               // 화면 옆 끝에서(왼쪽 초상화 띠를 피해)
-        private const float CardMarginY = 36f;
+        private const float CardMarginY = 48f;                // 위 가운데의 팀 체력 줄 아래
         private const float SlideDistance = 120f;
         private const float RowHeight = 44f;
         private const int MaxRows = 3;
@@ -126,13 +126,13 @@ namespace Battles
             if (!IsActive || _root == null)
                 return;
 
-            float deltaTime = Time.deltaTime;
-            AdvanceCard(_allyCard, deltaTime);
-            AdvanceCard(_enemyCard, deltaTime);
+            float readingDeltaTime = BattleClock.ReadingDeltaTime;
+            AdvanceCard(_allyCard, readingDeltaTime);
+            AdvanceCard(_enemyCard, readingDeltaTime);
 
             if (_flashAge >= 0f)
             {
-                _flashAge += deltaTime;
+                _flashAge += Time.deltaTime;
                 float t = _flashAge / FlashSec;
                 if (t >= 1f)
                 {
