@@ -375,7 +375,7 @@ namespace Battles
             }
         }
 
-        // 글이 가려지지 않는 화면 네모(양옆 초상화 띠를 뺀 카메라 네모). 카메라가 없으면 끝없는 네모.
+        // 글이 가려지지 않는 화면 네모(양옆 초상화 · 스킬 칸 띠를 뺀 카메라 네모). 카메라가 없으면 끝없는 네모.
         private static Rect ReadableView()
         {
             var camera = Camera.main;
@@ -383,7 +383,8 @@ namespace Battles
                 return new Rect(-10000f, -10000f, 20000f, 20000f);
 
             float halfHeight = camera.orthographicSize;
-            float halfWidth = halfHeight * camera.aspect * (1f - BattleCameraFraming.SideUiShare * 2f);
+            float sideWidth = halfHeight * 2f * Mathf.Max(camera.aspect * BattleCameraFraming.SideUiShare, BattleSkillHud.SideStripPerHeight);
+            float halfWidth = halfHeight * camera.aspect - sideWidth;
             Vector2 center = camera.transform.position;
             return new Rect(center.x - halfWidth, center.y - halfHeight, halfWidth * 2f, halfHeight * 2f);
         }

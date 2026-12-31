@@ -59,10 +59,12 @@ MonoBehaviour:
     mass: 4
     heavyAttackCooldownSec: 5
     skillName: 찌르기
+    skillIcon: {fileID: 21300000, guid: 1869e34ffa00b27448e020b854e016f1, type: 3}
     skillCooldownSec: 6
     skillDamage: 22
     skillKnockback: 0.6
     ultimateName: 관통 돌진
+    ultimateIcon: {fileID: 21300000, guid: 5d801bff87f2f2f4aa818563ab5f3668, type: 3}
     ultimateKind: 2
     ultimateDamage: 26
     ultimateRadius: 1.5

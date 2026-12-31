@@ -474,7 +474,7 @@ namespace Battles
         }
 
         // thicknessRatio 0 = 꽉 찬 원 · 0 보다 크면 바깥 테두리만(반지름에 대한 굵기).
-        private static Sprite CreateCircleSprite(string name, float thicknessRatio)
+        internal static Sprite CreateCircleSprite(string name, float thicknessRatio)
         {
             int size = CircleTextureSize;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)

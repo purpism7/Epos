@@ -238,12 +238,19 @@ namespace Battles.Simulation
                         slot++;
                 }
 
-                unit.NextSkillTick = CurrentTick + _skillFirstUseTicks + slot * _skillStaggerTicks;
+                int firstUseTicks = _skillFirstUseTicks + slot * _skillStaggerTicks;
+                unit.NextSkillTick = CurrentTick + firstUseTicks;
+                if (_activeSkill.Enabled)
+                    unit.SkillWaitTicks = firstUseTicks;
             }
 
             // 궁극기의 첫 사용: 판 시작 뒤 대기(한 편에 한 명씩만 예고하므로 순번 늦춤은 두지 않는다).
             if (unit.HasUltimate)
+            {
                 unit.NextUltTick = CurrentTick + _ultFirstUseTicks;
+                if (_ultimate.Enabled)
+                    unit.UltWaitTicks = _ultFirstUseTicks;
+            }
 
             unit.Policy = GetPolicy(team);
             _units.Add(unit);
@@ -1008,6 +1015,7 @@ namespace Battles.Simulation
                 return;
 
             unit.NextSkillTick = now + unit.SkillCooldownTicks;
+            unit.SkillWaitTicks = unit.SkillCooldownTicks;
             unit.SkillSerial++;
             unit.LookToward(toTarget);
 
@@ -1242,6 +1250,7 @@ namespace Battles.Simulation
             unit.UltGoTick = BattleUnit.NoTick;
             unit.UltLeapTick = BattleUnit.NoTick;
             unit.NextUltTick = now + _ultCooldownTicks;
+            unit.UltWaitTicks = _ultCooldownTicks;
         }
 
         // 끊기(시전 차단 — 통 그대로): 예고 중에 강공격 · 궁극기 · 따라 찍기를 실제로 맞으면 예고를 거두고 잠깐 굳는다. 기본 공격 · 액티브로는 끊지 못한다.

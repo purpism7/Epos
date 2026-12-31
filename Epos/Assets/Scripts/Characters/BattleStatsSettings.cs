@@ -45,6 +45,9 @@ namespace Characters
         [Tooltip("액티브 스킬 이름 — 쓸 때 머리 위에 뜨는 글자(표현만 · 시뮬은 모른다). ⚑")]
         [SerializeField] private string skillName = "";
 
+        [Tooltip("액티브 스킬 그림 — 초상화 옆의 스킬 칸에 넣는 둥근 그림(표현만). 비우면 어두운 원만 보인다. ⚑ 지금은 프로젝트에 있던 그림")]
+        [SerializeField] private Sprite skillIcon = null;
+
         [Tooltip("액티브 스킬 간격(초). 판 시작 뒤 첫 사용 대기는 GameManager 의 전투 규칙. 쿨이 끝나면 휘두르는 중이 아닐 때 지금 표적이 공격 사거리 안이면 한 번 바로 친다. 0 이면 스킬 없음. ⚑ 0")]
         [Min(0f)] [SerializeField] private float skillCooldownSec = 0f;
 
@@ -56,6 +59,9 @@ namespace Characters
 
         [Tooltip("궁극기 이름 — 컷인 · 머리 위에 뜨는 글자(표현만 · 시뮬은 모른다). ⚑")]
         [SerializeField] private string ultimateName = "";
+
+        [Tooltip("궁극기 그림 — 초상화 옆의 궁극기 칸에 넣는 둥근 그림(표현만). 비우면 어두운 원만 보인다. ⚑ 지금은 프로젝트에 있던 그림")]
+        [SerializeField] private Sprite ultimateIcon = null;
 
         [Tooltip("궁극기 꼴: 없음 · 내려찍기(조준점으로 뛰어들어 둘레를 친다) · 관통 돌진(조준점까지 달리며 길 위를 친다) · 광역 마법(제자리에서 조준점 둘레를 친다). 예고 · 쿨은 GameManager 의 전투 규칙.")]
         [SerializeField] private UltimateKind ultimateKind = UltimateKind.None;
@@ -79,6 +85,10 @@ namespace Characters
 
         /// <summary>액티브 스킬 이름(표현용 — 비어 있으면 띄우지 않는다).</summary>
         public string SkillName => skillName;
+
+        /// <summary>액티브 스킬 · 궁극기 그림(표현용 — 없을 수 있다).</summary>
+        public Sprite SkillIcon => skillIcon;
+        public Sprite UltimateIcon => ultimateIcon;
 
         // 방어술 · 민첩 · 패시브는 인스펙터에 두지 않는다 — 캐릭터 데이터(Data Id)의 기사 칸에서 온다(없으면 10 · 10 · 없음).
         public BattleUnitStats ToBattleUnitStats()

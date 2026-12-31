@@ -33,6 +33,7 @@ namespace Managers
         private readonly BattleClock _clock = new BattleClock();
         private readonly BattleClockHud _clockHud = new BattleClockHud();
         private readonly BattleTeamHealthHud _teamHealthHud = new BattleTeamHealthHud();
+        private readonly BattleSkillHud _skillHud = new BattleSkillHud();
         private readonly BattleHitFeel _hitFeel = new BattleHitFeel();
         private readonly HitFeelPanel _hitFeelPanel = new HitFeelPanel();
 
@@ -113,6 +114,7 @@ namespace Managers
             _clock?.Initialize(_battleManager);
             _clockHud?.Initialize(_battleManager, _clock, battleResultFont);
             _teamHealthHud?.Initialize(_battleManager);
+            _skillHud?.Initialize(_battleManager);
             _hitFeelPanel?.Initialize(_battleManager, hitFeel, battleResultFont);
             _hitFeel?.Initialize(_battleManager, _damageNumbers, _ultimateVisuals, _clock,
                 Resources.Load<HitFeelSoundBank>(HitFeelSoundBank.ResourcePath), rulesSettings.ToBattleRules().TicksPerSecond);
@@ -140,6 +142,7 @@ namespace Managers
             _clock?.Activate();
             _clockHud?.Activate();
             _teamHealthHud?.Activate();
+            _skillHud?.Activate();
             _hitFeel?.Activate();
             _hitFeelPanel?.Activate();
             if (showOcclusionOutlines)
@@ -165,6 +168,7 @@ namespace Managers
             _policyHud?.Deactivate();
             _clockHud?.Deactivate();
             _teamHealthHud?.Deactivate();
+            _skillHud?.Deactivate();
             _hitFeel?.Deactivate();
             _hitFeelPanel?.Deactivate();
             _clock?.Deactivate();
@@ -196,6 +200,7 @@ namespace Managers
             // 입력(이동 의도)을 읽은 뒤 고정 틱을 돌리고 결과를 캐릭터 그림에 옮긴다.
             _battleManager?.ChainUpdate();
             _teamHealthHud?.ChainUpdate();
+            _skillHud?.ChainUpdate();
             // 판 흐름(끝났으면 결과 · R 다시 하기). 다시 하면 다음 프레임부터 새 판의 틱이 돈다.
             _survivalMode?.ChainUpdate();
             // 피해 숫자(표현): 떠 있는 숫자를 올리고 흐리게 한다.

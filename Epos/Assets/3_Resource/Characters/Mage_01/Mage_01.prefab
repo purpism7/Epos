@@ -274,10 +274,12 @@ MonoBehaviour:
     mass: 4
     heavyAttackCooldownSec: 7
     skillName: 얼음 화살
+    skillIcon: {fileID: 21300000, guid: 820c2ccab4b2fe047944a4c42a1438c6, type: 3}
     skillCooldownSec: 7
     skillDamage: 17
     skillKnockback: 0
     ultimateName: 얼음 폭풍
+    ultimateIcon: {fileID: 21300000, guid: 1c953b2113d2422469745dc3281e4ec3, type: 3}
     ultimateKind: 3
     ultimateDamage: 24
     ultimateRadius: 4.5

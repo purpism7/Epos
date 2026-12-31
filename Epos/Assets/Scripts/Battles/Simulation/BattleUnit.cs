@@ -148,6 +148,13 @@ namespace Battles.Simulation
         /// <summary>궁극기 예고 중인가.</summary>
         public bool IsUltTelegraphing => UltGoTick != NoTick;
 
+        /// <summary>액티브 스킬 · 궁극기를 쓸 수 있게 되는 틱(판에 넣을 때 첫 사용 대기 · 쓴 뒤에는 쿨을 건다).</summary>
+        public int NextSkillTick { get; internal set; }
+        public int NextUltTick { get; internal set; }
+        /// <summary>그 틱까지 기다리는 전체 길이(틱 — 첫 사용 대기 또는 쿨 · 표현이 쿨 고리를 그린다). 이 판에서 쓰지 않으면 NoTick.</summary>
+        public int SkillWaitTicks { get; internal set; } = NoTick;
+        public int UltWaitTicks { get; internal set; } = NoTick;
+
         /// <summary>휘두르기를 시작할 때마다 1 늘어난다. 표현이 연달아 시작된 휘두르기를 놓치지 않고 처음부터 다시 튼다.</summary>
         public int AttackSerial { get; internal set; }
         /// <summary>액티브 스킬을 쓸 때마다 1 오른다(표현이 «새 스킬»을 알아보는 번호).</summary>
@@ -242,8 +249,7 @@ namespace Battles.Simulation
         internal Vector2 KnockStepPerTick { get; set; } = Vector2.zero;
         internal bool IsKnocked(int now) => now < KnockEndTick;
 
-        // 궁극기: 이 틱부터 쓸 수 있다 · 내려찍기는 UltLeapTick 부터 조준점으로 뛰어든다 · 돌진은 ChargeEndTick 전까지 달리고 RecoverEndTick 전까지 숨 고르기.
-        internal int NextUltTick { get; set; }
+        // 궁극기: 내려찍기는 UltLeapTick 부터 조준점으로 뛰어든다 · 돌진은 ChargeEndTick 전까지 달리고 RecoverEndTick 전까지 숨 고르기.
         internal int UltLeapTick { get; set; } = NoTick;
         internal Vector2 UltLeapStepPerTick { get; set; } = Vector2.zero;
         internal int ChargeEndTick { get; set; }
@@ -253,9 +259,6 @@ namespace Battles.Simulation
         internal bool IsCharging(int now) => now < ChargeEndTick;
         /// <summary>궁극기 때문에 다른 일을 못 하는 때(예고 · 돌진 · 숨 고르기).</summary>
         internal bool IsUltBusy(int now) => UltGoTick != NoTick || now < ChargeEndTick || now < RecoverEndTick;
-        // 액티브 스킬: 이 틱부터 쓸 수 있다(판에 넣을 때 첫 사용 대기를 건다).
-        internal int NextSkillTick { get; set; }
-
         /// <summary>
         /// 틱 now 가 시작될 때(= 지난 틱이 끝났을 때) 물러서는 중이었나. 다른 유닛의 물러섬은 이것으로만 본다 —
         /// 같은 틱에 앞 번호가 시작한 물러섬을 뒷 번호가 보면 결과가 등록 순서에 기댄다.

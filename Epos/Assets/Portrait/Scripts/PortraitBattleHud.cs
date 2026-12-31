@@ -41,7 +41,7 @@ namespace Epos.Portrait
             public Transform Bar, Fill; public float FullScale; public bool Seen, Down;
             public float Ratio = 1f, HurtUntil;
             public readonly Texture2D[] Textures = new Texture2D[5];
-            public RawImage Image; public RectTransform BarFill; public Face Shown = (Face)(-1);
+            public RectTransform Root; public RawImage Image; public RectTransform BarFill; public Face Shown = (Face)(-1);
         }
 
         private struct Done { public int Slot; public Face Face; public byte[] Pixels; public string Error; }
@@ -73,6 +73,16 @@ namespace Epos.Portrait
             if (current == null || character == null) return false;
             foreach (Slot s in current.slots)
                 if (s.Character == character) { texture = s.Textures[(int)Face.Normal]; return texture != null; }
+            return false;
+        }
+
+        /// <summary>그 캐릭터의 초상화 칸(다른 표현이 곁에 표시를 붙인다 — 너비 = 그림 한 변 · 그 아래가 체력 띠). 덧층이 없거나 아직 만들지 않았으면 false.</summary>
+        public static bool TryGetSlot(Character character, out RectTransform root)
+        {
+            root = null;
+            if (current == null || character == null) return false;
+            foreach (Slot s in current.slots)
+                if (s.Character == character) { root = s.Root; return root != null; }
             return false;
         }
 
@@ -176,7 +186,7 @@ namespace Epos.Portrait
         private static void Build(Slot slot, Transform canvas, bool ally, int row)
         {
             var root = Rect("Portrait", canvas, ally ? new Vector2(0, 1) : new Vector2(1, 1));
-            root.sizeDelta = new Vector2(SlotSize, SlotSize + BarHeight + 2);
+            root.sizeDelta = new Vector2(SlotSize, SlotSize + BarHeight + 2); slot.Root = root;
             root.anchoredPosition = new Vector2(ally ? Margin : -Margin, -Margin - row * (SlotSize + BarHeight + 2 + SlotGap));
             var frame = Rect("Frame", root, new Vector2(0, 1)); frame.sizeDelta = new Vector2(SlotSize, SlotSize);
             frame.gameObject.AddComponent<Image>().color = ally ? AllyColor : EnemyColor;

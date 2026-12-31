@@ -33,6 +33,9 @@ namespace Managers
         /// <summary>유닛 번호의 시뮬 유닛(표현이 성향 · 편 같은 상태를 읽을 때 — 읽기만 한다). 판이 없거나 번호가 없으면 false.</summary>
         bool TryGetUnit(int unitId, out BattleUnit unit);
 
+        /// <summary>지금 판에서 돈 틱 수(표현이 유닛의 «몇 틱부터» 값과 견준다). 판이 없으면 0.</summary>
+        int CurrentTick { get; }
+
         /// <summary>유닛의 보이는 이름(캐릭터 데이터의 이름 — 없으면 캐릭터 오브젝트 이름). 컷인 · 호응 표시가 읽는다.</summary>
         bool TryGetUnitName(int unitId, out string name);
 
@@ -203,6 +206,8 @@ namespace Managers
             unit = null;
             return _simulation != null && _simulation.TryGetUnit(unitId, out unit);
         }
+
+        public int CurrentTick => _simulation?.CurrentTick ?? 0;
 
         public bool TryGetUnitName(int unitId, out string name)
         {

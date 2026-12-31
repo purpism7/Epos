@@ -1063,6 +1063,61 @@ namespace Battles.Tests
             }
         }
 
+        [Test]
+        public void SkillSlotState_ChargesThenReadyThenCastingThenEmptyAgain()
+        {
+            var stats = new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,
+                ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
+            var simulation = NewSimulation(Judgement);
+            simulation.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(10000));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(-8f, 0f), Dummy(10000));
+
+            // 첫 사용 대기(액티브 4초 · 궁극기 5초)도 쿨처럼 빈 고리에서 차오른다.
+            AssertSlot(SkillSlotKind.Cooling, 0f, SkillSlotState.OfSkill(Unit(simulation, 0), simulation.CurrentTick));
+            AssertSlot(SkillSlotKind.Cooling, 0f, SkillSlotState.OfUltimate(Unit(simulation, 0), simulation.CurrentTick));
+            for (int tick = 0; tick < 2 * TicksPerSecond; tick++)
+                simulation.Tick();
+            AssertSlot(SkillSlotKind.Cooling, 0.5f, SkillSlotState.OfSkill(Unit(simulation, 0), simulation.CurrentTick));
+            AssertSlot(SkillSlotKind.Cooling, 0.4f, SkillSlotState.OfUltimate(Unit(simulation, 0), simulation.CurrentTick));
+
+            TickUntil(simulation, BattleEventKind.UltStart, 0);
+            AssertSlot(SkillSlotKind.Ready, 1f, SkillSlotState.OfSkill(Unit(simulation, 0), simulation.CurrentTick));
+            AssertSlot(SkillSlotKind.Casting, 1f, SkillSlotState.OfUltimate(Unit(simulation, 0), simulation.CurrentTick));
+
+            TickUntil(simulation, BattleEventKind.UltFire, 0);
+            AssertSlot(SkillSlotKind.Cooling, 0f, SkillSlotState.OfUltimate(Unit(simulation, 0), simulation.CurrentTick));
+
+            TickUntil(simulation, BattleEventKind.Skill, 0);
+            AssertSlot(SkillSlotKind.Cooling, 0f, SkillSlotState.OfSkill(Unit(simulation, 0), simulation.CurrentTick));
+        }
+
+        [Test]
+        public void SkillSlotState_NoneWhenNotUsed_DownWhenFallen()
+        {
+            var stats = new BattleUnitStats(5, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 6f, skillDamage: 8,
+                ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
+
+            // 스킬이 없는 유닛 · 스킬을 쓰지 않는 판(판단 규칙 없음)은 칸을 그리지 않는다.
+            var oldRules = NewSimulation(null);
+            oldRules.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            oldRules.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(1000));
+            for (int unitId = 0; unitId < 2; unitId++)
+            {
+                AssertSlot(SkillSlotKind.None, 0f, SkillSlotState.OfSkill(Unit(oldRules, unitId), oldRules.CurrentTick));
+                AssertSlot(SkillSlotKind.None, 0f, SkillSlotState.OfUltimate(Unit(oldRules, unitId), oldRules.CurrentTick));
+            }
+
+            var simulation = NewSimulation(Judgement);
+            simulation.AddUnit(BattleTeam.Ally, Vector2.zero, stats);
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Knight(BattleDisposition.None));
+            for (int tick = 0; tick < 2 * TicksPerSecond; tick++)
+                simulation.Tick();
+            Assert.IsTrue(Unit(simulation, 0).IsDown);
+            AssertSlot(SkillSlotKind.Down, 0f, SkillSlotState.OfSkill(Unit(simulation, 0), simulation.CurrentTick));
+            AssertSlot(SkillSlotKind.Down, 0f, SkillSlotState.OfUltimate(Unit(simulation, 0), simulation.CurrentTick));
+        }
+
         // ── 팀 방침(TeamPolicyRules.Default: 쿨 6초 · 유연형 함께 치기 +0.4 · 공격형 깊이 +0.8 · 반경 +1.3 · 물러섬 −0.05 / 방어형 아군 위협 +0.4 · 반경 −1.8 · 물러섬 +0.1) ──
 
         [Test]
@@ -1580,6 +1635,25 @@ namespace Battles.Tests
 
             Assert.Fail($"#{sourceId} 의 {kind} 이벤트가 없다.");
             return default;
+        }
+
+        private static void AssertSlot(SkillSlotKind kind, float charge, SkillSlotState actual)
+        {
+            Assert.AreEqual(kind, actual.Kind);
+            Assert.AreEqual(charge, actual.Charge, 0.0001f);
+        }
+
+        // 그 이벤트가 나온 틱에서 멈춘다(20초 안에 없으면 실패).
+        private static void TickUntil(BattleSimulation simulation, BattleEventKind kind, int sourceId)
+        {
+            for (int tick = 0; tick < 20 * TicksPerSecond; tick++)
+            {
+                simulation.Tick();
+                if (HasEvent(simulation, kind, sourceId))
+                    return;
+            }
+
+            Assert.Fail($"#{sourceId} 의 {kind} 이벤트가 없다.");
         }
 
         private static BattleUnitStats SkillKnight()
