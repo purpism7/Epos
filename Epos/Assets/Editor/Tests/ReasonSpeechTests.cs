@@ -96,6 +96,70 @@ namespace Battles.Tests
             Assert.AreEqual(expected, ReasonSpeechTable.TriggerOf(reason, disposition));
         }
 
+        [Test]
+        public void TriggerOf_JoiningTeammateOnNearestEnemy_IsTogether()
+        {
+            Assert.AreEqual(SpeechTrigger.Together, ReasonSpeechTable.TriggerOf(IntentReason.Nearest, BattleDisposition.HoldLine, joinsTeammate: true));
+
+            // 다른 까닭이 있으면 그 까닭을 말한다.
+            Assert.AreEqual(SpeechTrigger.Weakest, ReasonSpeechTable.TriggerOf(IntentReason.Weakest, BattleDisposition.HoldLine, joinsTeammate: true));
+        }
+
+        // ── 자리 고르기(말한 기사는 (0, 0) · 아군) ──
+
+        private static readonly Vector2 BubbleSize = new Vector2(5f, 1.2f);
+        private static readonly Rect WideView = new Rect(-50f, -50f, 100f, 100f);
+
+        private static SpeechSpot ChooseSpot(SpeechSpot? current, bool aboveOnly, Rect view, params Vector2[] otherFeet)
+        {
+            return SpeechBubblePlacement.Choose(current, Vector2.zero, SpeechBubblePlacement.BodyHeight, BubbleSize, -1f, 0.6f, aboveOnly, otherFeet, new List<Rect>(), view);
+        }
+
+        [Test]
+        public void Placement_Alone_StaysAboveOwnSide()
+        {
+            Assert.AreEqual(SpeechSpot.Above, ChooseSpot(null, false, WideView));
+        }
+
+        [Test]
+        public void Placement_NeighbourBehind_MovesBesideTheFace()
+        {
+            // 바로 위 · 진영 쪽에 동료가 서 있다 → 머리 위 자리는 동료를 가린다.
+            Assert.AreEqual(SpeechSpot.Beside, ChooseSpot(null, false, WideView, new Vector2(-2f, 3f)));
+            // 속말은 얼굴 옆에 서지 않는다.
+            Assert.IsFalse(SpeechBubblePlacement.IsBeside(ChooseSpot(null, true, WideView, new Vector2(-2f, 3f))));
+        }
+
+        [Test]
+        public void Placement_NeverSitsOnAnotherKnightsHead_WhenAvoidable()
+        {
+            // 진영 쪽 옆에 다른 기사가 나란히 섰다: 머리 위 자리는 몸을 가리지 않아도 그 기사의 말로 읽힌다.
+            Assert.AreEqual(SpeechSpot.AboveOther, ChooseSpot(null, false, WideView, new Vector2(-3f, 0f)));
+        }
+
+        [Test]
+        public void Placement_SmallGain_KeepsCurrentSpot()
+        {
+            Assert.AreEqual(SpeechSpot.Beside, ChooseSpot(SpeechSpot.Beside, false, WideView));
+        }
+
+        [Test]
+        public void Placement_WhileShown_NeverCrossesToTheOtherSide()
+        {
+            // 진영 쪽이 동료들로 꽉 찼다: 새로 띄우면 맞은쪽, 이미 떠 있으면 제 쪽 안에서만.
+            var crowd = new[] { new Vector2(-2f, 3f), new Vector2(-4f, 3f), new Vector2(-2f, 0f), new Vector2(-4f, 0f), new Vector2(-2f, 6f), new Vector2(-4f, 6f) };
+            Assert.AreEqual(SpeechSpot.AboveOther, ChooseSpot(null, false, WideView, crowd));
+            Assert.AreEqual(-1f, SpeechBubblePlacement.SideOf(ChooseSpot(SpeechSpot.Above, false, WideView, crowd), -1f));
+        }
+
+        [Test]
+        public void Placement_AvoidsLeavingTheView()
+        {
+            // 왼쪽 끝에 선 기사: 제 쪽(왼쪽)은 화면 밖이다.
+            var view = new Rect(-1.5f, -10f, 40f, 20f);
+            Assert.AreEqual(SpeechSpot.AboveOther, ChooseSpot(null, false, view));
+        }
+
         // ── 차례 · 상한 ──
 
         [Test]

@@ -22,7 +22,7 @@ namespace Battles
         public const float DefaultMaxUnitScreenShare = 0.15f;   // 기사 키 ÷ 화면 세로의 상한(통의 선례: 싸움을 따라가는 카메라로 10~11% → 14~16%) — 20%는 너무 가깝다(12-19 플레이 판정)
         private const float MinUnitScreenShare = 0.05f;
         private const float MaxUnitScreenShareLimit = 0.5f;
-        private const float SideUiShare = 0.11f;         // 양옆 초상화 띠가 덮는 화면 가로의 몫(한쪽)
+        public const float SideUiShare = 0.11f;          // 양옆 초상화 띠가 덮는 화면 가로의 몫(한쪽)
         private const float MarginX = 0.8f;              // 그림 상자 둘레 여유(유니티 단위)
         private const float MarginY = 0.6f;
         private const float HeadRoom = 1.2f;             // 머리 위 여유(HP 바 · 말풍선)

@@ -31,11 +31,11 @@ namespace Battles.Speech
     /// <summary>말풍선 꼴(«판단이 읽히게 한 장» 4-1 — 시험 A 는 셋만).</summary>
     public enum SpeechForm
     {
-        /// <summary>둥근 풍선 + 꼬리 · 보통 글씨.</summary>
+        /// <summary>둥근 풍선 · 보통 글씨.</summary>
         Normal = 0,
         /// <summary>가시 돋친 풍선 · 굵은 글씨 · 튀어나올 때 커졌다 줄어듦.</summary>
         Shout = 1,
-        /// <summary>점선 풍선 · 꼬리 대신 작은 동그라미 셋 · 작고 흐린 글씨.</summary>
+        /// <summary>구름 풍선 · 작은 동그라미 셋 · 작고 흐린 글씨.</summary>
         Whisper = 2,
     }
 
@@ -145,13 +145,15 @@ namespace Battles.Speech
         }
 
         /// <summary>
-        /// Intent 이벤트의 이유 → 계기. 가장 가까운 표적(까닭이 없음) · 물러섬(RetreatStart 가 따로 옴) · 원거리(유니티에 없음)는 말하지 않는다.
+        /// Intent 이벤트의 이유 → 계기. 가장 가까운 표적(까닭이 없음 — 유연형 방침으로 동료가 치는 적에 붙은 것이면 «함께») · 물러섬(RetreatStart 가 따로 옴) · 원거리(유니티에 없음)는 말하지 않는다.
         /// 자리 지킴은 후방 유지면 «뒤에 섬»으로 읽는다(라인 고수의 칸 · 후방 유지의 뒤 모두 같은 이유 Hold 로 온다).
         /// </summary>
-        public static SpeechTrigger TriggerOf(IntentReason reason, BattleDisposition disposition)
+        /// <param name="joinsTeammate">유연형 방침의 기사가 동료가 이미 노리는 적으로 갔다.</param>
+        public static SpeechTrigger TriggerOf(IntentReason reason, BattleDisposition disposition, bool joinsTeammate = false)
         {
             switch (reason)
             {
+                case IntentReason.Nearest: return joinsTeammate ? SpeechTrigger.Together : SpeechTrigger.None;
                 case IntentReason.Weakest: return SpeechTrigger.Weakest;
                 case IntentReason.Backline: return SpeechTrigger.Backline;
                 case IntentReason.Duel: return SpeechTrigger.Duel;
