@@ -10,8 +10,9 @@ namespace Battles
 {
     /// <summary>
     /// 궁극기 · 호응의 바닥 그림(표현 전용 — 시뮬을 읽기만 한다 · 시뮬 불변).
-    /// - 예고: 내려찍기 = 조준점 둘레 원(차오르는 안쪽 원) · 관통 돌진 = 쓴 유닛에서 조준점까지의 띠(차오르는 띠). 우리 편 금색 · 적 붉은 주황(⚑).
-    /// - 발동: 내려찍기 착지 = 퍼지는 고리 + 짧은 섬광.
+    /// - 예고: 내려찍기 · 광역 마법 = 조준점 둘레 원(차오르는 안쪽 원) · 관통 돌진 = 쓴 유닛에서 조준점까지의 띠(차오르는 띠). 우리 편 금색 · 적 붉은 주황(⚑).
+    /// - 발동: 내려찍기 착지 · 광역 마법 = 퍼지는 고리 + 짧은 섬광.
+    /// - 끊김: 예고가 사라진 자리(돌진은 쓴 유닛)에서 잿빛 고리가 오그라든다(타격감 7가지는 쓰지 않는다 — 궁극기 · 연계기 적중에만 🔵).
     /// - 호응: 두 기사 사이 금색 끈(스킬 · 연계 한 장 3절 «두 기사 사이 금색 끈») · 따라 찍기는 조준점에 작은 고리.
     /// - 아끼는 중(🔵 «둔다» · 자리 · 모양 ⚑): 액티브가 준비됐는데 궁극기 때문에 아끼는 우리 기사의 체력 막대 왼쪽 끝에 «준비됨» 구슬 하나가 숨쉰다.
     /// - 한 번 내려찍을 때 퍼지는 고리는 하나만: 넓히기 호응이면 같은 고리를 넓히고, 내려찍기에 따라 찍으면 작은 고리를 더 내지 않는다(⚑ 겹치면 누가 맞았는지 안 보인다).
@@ -44,6 +45,9 @@ namespace Battles
         private const float SavingGap = 0.08f;              // 체력 막대 왼쪽 끝에서 띄우는 틈
         private const float SavingPulseHz = 1.6f;
         private static readonly Color EnemyColor = new Color(1f, 0.38f, 0.18f, 1f);
+        private static readonly Color BrokenColor = new Color(0.82f, 0.85f, 0.9f, 1f);
+        private const float BrokenBodyRadius = 2f;
+        private const float BrokenEndShare = 0.3f;           // 고리가 이 몫까지 오그라든다
         private static readonly Color WidenColor = new Color(0.55f, 0.95f, 1f, 1f);
         private const float TelegraphRingAlpha = 0.7f;
         private const float TelegraphFillAlpha = 0.18f;
@@ -185,7 +189,7 @@ namespace Battles
                     return;
 
                 case BattleEventKind.UltFire:
-                    if (_battleManager.TryGetUnit(battleEvent.SourceId, out var caster) && caster.Ultimate.Kind == UltimateKind.Smash)
+                    if (_battleManager.TryGetUnit(battleEvent.SourceId, out var caster) && caster.Ultimate.StrikesAroundAim)
                     {
                         Color color = TeamColor(caster.Team);
                         float radius = caster.Ultimate.Radius;
@@ -194,10 +198,19 @@ namespace Battles
                     }
                     return;
 
+                case BattleEventKind.UltBroken:
+                    if (_battleManager.TryGetUnit(battleEvent.TargetId, out var broken))
+                    {
+                        bool isAround = broken.Ultimate.StrikesAroundAim;
+                        float fromRadius = isAround ? broken.Ultimate.Radius : BrokenBodyRadius;
+                        SpawnBurst(isAround ? broken.UltAim : battleEvent.Position, fromRadius, fromRadius * BrokenEndShare, BrokenColor);
+                    }
+                    return;
+
                 case BattleEventKind.Combo:
                     SpawnLine(battleEvent.SourceId, battleEvent.TargetId);
                     if (battleEvent.Value == (int)ComboAction.Widen &&
-                        _battleManager.TryGetUnit(battleEvent.TargetId, out var widened) && widened.Ultimate.Kind == UltimateKind.Smash)
+                        _battleManager.TryGetUnit(battleEvent.TargetId, out var widened) && widened.Ultimate.StrikesAroundAim)
                     {
                         float radius = widened.Ultimate.Radius;
                         HideLandingRing(battleEvent);

@@ -10,6 +10,8 @@ namespace Battles.Simulation
         Smash = 1,
         /// <summary>관통 돌진: 조준점까지 달리며 길 위의 적을 한 번씩 치고, 끝에서 둘레를 친다.</summary>
         Charge = 2,
+        /// <summary>광역 마법: 제자리에서 준비해 조준점 둘레를 친다(뛰어들지 않는다 — 클래스 · 무기 한 장 5절 메이지 «(광역)»).</summary>
+        Blast = 3,
     }
 
     /// <summary>
@@ -19,13 +21,13 @@ namespace Battles.Simulation
     public readonly struct UltimateSpec
     {
         public UltimateKind Kind { get; }
-        /// <summary>내려찍기: 조준점 둘레 피해 · 돌진: 길 위 피해.</summary>
+        /// <summary>내려찍기 · 광역 마법: 조준점 둘레 피해 · 돌진: 길 위 피해.</summary>
         public int Damage { get; }
-        /// <summary>내려찍기: 조준점 둘레 반지름 · 돌진: 길의 반폭.</summary>
+        /// <summary>내려찍기 · 광역 마법: 조준점 둘레 반지름 · 돌진: 길의 반폭.</summary>
         public float Radius { get; }
         /// <summary>맞은 적을 미는 거리.</summary>
         public float Knockback { get; }
-        /// <summary>돌진 끝의 둘레 피해 · 반지름 · 미는 거리(내려찍기는 0).</summary>
+        /// <summary>돌진 끝의 둘레 피해 · 반지름 · 미는 거리(내려찍기 · 광역 마법은 0).</summary>
         public int EndDamage { get; }
         public float EndRadius { get; }
         public float EndKnockback { get; }
@@ -46,6 +48,9 @@ namespace Battles.Simulation
 
         /// <summary>쓸 수 있는 궁극기인가.</summary>
         public bool IsValid => Kind != UltimateKind.None && Damage > 0 && Radius > 0f;
+
+        /// <summary>발동하는 순간 조준점 둘레를 한 번 치는 꼴인가(내려찍기 · 광역 마법).</summary>
+        public bool StrikesAroundAim => Kind == UltimateKind.Smash || Kind == UltimateKind.Blast;
 
         private static float FiniteNonNegative(float value)
         {

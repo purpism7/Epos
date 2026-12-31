@@ -17,6 +17,7 @@ namespace Battles
     /// - 카드는 한 번에 하나(원리 3절 «배너는 한 번에 하나» · 겹치면 나중 것이 앞 것을 지운다 — 같은 프레임이면 우리 편이 남는다 ⚑).
     /// - 금색은 섬광 한 곳뿐(카드 테두리는 편 색 — 호응의 금색 끈과 겹치지 않게).
     /// - 호응(Combo)은 시전 기사의 카드 밑에 «누가 · 어떤 호응»을 참여 순서대로 한 줄씩 쌓는다(한 사건으로 묶음). 특화 짝이면 따로 배너를 띄우지 않고 카드의 말풍선이 전용 이름으로 바뀐다.
+    /// - 끊김(UltBroken · 예고하다 쓰러짐): 떠 있는 그 기사의 카드가 잿빛이 되고 말풍선이 «끊겼다!»로 바뀐 뒤 곧 사라진다(카드가 이미 없으면 새로 띄우지 않는다).
     /// - 초상 = 전투 화면 초상화 덧층의 평소 얼굴(덧층이 없거나 아직 못 얹었으면 이름 첫 글자).
     /// 크기 · 시간 · 색은 ⚑ 임시값.
     /// </summary>
@@ -37,12 +38,15 @@ namespace Battles
         private const float SlideDistance = 120f;
         private const float RowHeight = 44f;
         private const int MaxRows = 3;
+        private const float BrokenHoldSec = 0.8f;             // 끊긴 카드가 남아 있는 시간
         private const float PopSec = 0.18f;                   // 특화 이름으로 바뀔 때 말풍선이 튀는 시간
 
         private static readonly Color FlashColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color CardColor = new Color(0.08f, 0.07f, 0.05f, 0.82f);
         private static readonly Color AllyEdgeColor = new Color(0.25f, 0.55f, 1f, 1f);     // 초상화 덧층의 편 색과 같게
         private static readonly Color EnemyEdgeColor = new Color(0.95f, 0.25f, 0.25f, 1f);
+        private static readonly Color BrokenEdgeColor = new Color(0.45f, 0.47f, 0.5f, 1f);
+        private static readonly Color BrokenBubbleColor = new Color(0.72f, 0.74f, 0.78f, 0.95f);
         private static readonly Color PortraitColor = new Color(0.25f, 0.22f, 0.18f, 1f);
         private static readonly Color NameColor = new Color(0.92f, 0.9f, 0.85f, 1f);
         private static readonly Color BubbleColor = new Color(1f, 1f, 1f, 0.95f);
@@ -54,7 +58,9 @@ namespace Battles
         {
             public RectTransform Root;
             public CanvasGroup Group;
+            public int UnitId = BattleUnit.NoId;
             public Image Edge;
+            public Image BubbleBody;
             public TextMeshProUGUI Initial;
             public RawImage Face;
             public RectTransform BubbleRect;
@@ -159,6 +165,16 @@ namespace Battles
                     ShowCard(battleEvent.SourceId, flash: true);
                     return;
 
+                case BattleEventKind.UltBroken:
+                    ShowBroken(battleEvent.TargetId);
+                    return;
+
+                // 예고하다 쓰러지면 궁극기도 나가지 않는다 — 기술 이름이 그대로 남지 않게 한다.
+                case BattleEventKind.Down:
+                    if (_battleManager.TryGetUnit(battleEvent.TargetId, out var fallen) && fallen != null && fallen.IsUltTelegraphing)
+                        ShowBroken(battleEvent.TargetId);
+                    return;
+
                 case BattleEventKind.Combo:
                     AddComboRow(battleEvent.SourceId, battleEvent.TargetId, (ComboAction)battleEvent.Value);
                     return;
@@ -184,7 +200,9 @@ namespace Battles
             bool hasCharacter = _battleManager.TryGetCharacter(unitId, out var character) && character != null;
             string ultimateName = hasCharacter ? character.BattleStats?.UltimateName : null;
 
+            card.UnitId = unitId;
             card.Edge.color = unit.Team == BattleTeam.Ally ? AllyEdgeColor : EnemyEdgeColor;
+            card.BubbleBody.color = BubbleColor;
             bool hasFace = hasCharacter && PortraitBattleHud.TryGetFace(character, out var face) && (card.Face.texture = face) != null;
             card.Face.gameObject.SetActive(hasFace);
             card.Initial.gameObject.SetActive(!hasFace);
@@ -207,6 +225,21 @@ namespace Battles
             _flash.color = new Color(FlashColor.r, FlashColor.g, FlashColor.b, FlashAlpha);
             _flash.gameObject.SetActive(true);
             return true;
+        }
+
+        // 끊긴 기사의 카드가 떠 있으면 잿빛으로 바꾸고 «끊겼다!»를 읽을 만큼만 남긴다.
+        private void ShowBroken(int unitId)
+        {
+            var card = _allyCard.Age >= 0f && _allyCard.UnitId == unitId ? _allyCard
+                : _enemyCard.Age >= 0f && _enemyCard.UnitId == unitId ? _enemyCard : null;
+            if (card == null)
+                return;
+
+            card.Edge.color = BrokenEdgeColor;
+            card.BubbleBody.color = BrokenBubbleColor;
+            card.Bubble.text = "끊겼다!";
+            card.PopAge = 0f;
+            card.Age = Mathf.Max(SlideSec, ShowSec - BrokenHoldSec);
         }
 
         private static void HideCard(Card card)
@@ -334,6 +367,7 @@ namespace Battles
 
             var bubble = CreateImage("Bubble", card.Root, BubbleColor);
             PlaceRow(bubble.rectTransform, textLeft, textRight, -60f, 56f);
+            card.BubbleBody = bubble;
             card.BubbleRect = bubble.rectTransform;
             card.Bubble = CreateText("BubbleText", bubble.rectTransform, 40f, BubbleTextColor, TextAlignmentOptions.Center);
             card.Bubble.fontStyle = FontStyles.Bold;

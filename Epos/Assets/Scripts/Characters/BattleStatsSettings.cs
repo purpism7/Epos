@@ -57,19 +57,19 @@ namespace Characters
         [Tooltip("궁극기 이름 — 컷인 · 머리 위에 뜨는 글자(표현만 · 시뮬은 모른다). ⚑")]
         [SerializeField] private string ultimateName = "";
 
-        [Tooltip("궁극기 꼴: 없음 · 내려찍기(조준점으로 뛰어들어 둘레를 친다) · 관통 돌진(조준점까지 달리며 길 위를 친다). 예고 · 쿨은 GameManager 의 전투 규칙.")]
+        [Tooltip("궁극기 꼴: 없음 · 내려찍기(조준점으로 뛰어들어 둘레를 친다) · 관통 돌진(조준점까지 달리며 길 위를 친다) · 광역 마법(제자리에서 조준점 둘레를 친다). 예고 · 쿨은 GameManager 의 전투 규칙.")]
         [SerializeField] private UltimateKind ultimateKind = UltimateKind.None;
 
-        [Tooltip("궁극기 피해(내려찍기 = 둘레 · 돌진 = 길 위). ⚑ 내려찍기 30 · 돌진 26(통)")]
+        [Tooltip("궁극기 피해(내려찍기 · 광역 마법 = 둘레 · 돌진 = 길 위). ⚑ 내려찍기 30 · 돌진 26(통) · 광역 마법 24")]
         [Min(0)] [SerializeField] private int ultimateDamage = 0;
 
-        [Tooltip("내려찍기 = 둘레 반지름 · 돌진 = 길의 반폭. ⚑ 4 · 1.5(통 1.6 · 0.6 × 2.5)")]
+        [Tooltip("내려찍기 · 광역 마법 = 둘레 반지름 · 돌진 = 길의 반폭. ⚑ 4 · 4.5 · 1.5(통 1.6 · 0.6 × 2.5)")]
         [Min(0f)] [SerializeField] private float ultimateRadius = 0f;
 
         [Tooltip("궁극기에 맞은 적을 미는 거리. ⚑ 내려찍기 3.4 · 돌진 2.2(통의 밀침 값)")]
         [Min(0f)] [SerializeField] private float ultimateKnockback = 0f;
 
-        [Tooltip("돌진 끝 둘레의 피해 · 반지름 · 미는 거리(내려찍기는 0). ⚑ 12 · 3.5 · 1.2(통)")]
+        [Tooltip("돌진 끝 둘레의 피해 · 반지름 · 미는 거리(내려찍기 · 광역 마법은 0). ⚑ 12 · 3.5 · 1.2(통)")]
         [Min(0)] [SerializeField] private int ultimateEndDamage = 0;
         [Min(0f)] [SerializeField] private float ultimateEndRadius = 0f;
         [Min(0f)] [SerializeField] private float ultimateEndKnockback = 0f;

@@ -29,6 +29,25 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void UltBreak_IsDecisiveScene_BelowTwoHitUltimate()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.UltBroken, 480, 0, 2, 45));
+            tally.Record(Event(BattleEventKind.UltBroken, 540, 3, 1, 45));   // 진 쪽이 끊은 것은 이긴 까닭이 아니다
+            tally.Record(Event(BattleEventKind.Down, 900, 0, 2, 0));
+            Assert.AreEqual("결정적 장면 — 0:08 라디아(결투)가 적기사(돌파)의 궁극기를 끊음", tally.Summarize(BattleOutcome.Victory, Units).Lines[2]);
+
+            tally.Record(Event(BattleEventKind.UltFire, 960, 1, BattleUnit.NoId, 2));
+            tally.Record(Event(BattleEventKind.UltHit, 960, 1, 2, 50));
+            tally.Record(Event(BattleEventKind.UltHit, 960, 1, 3, 50));
+            StringAssert.Contains("궁극기가 2명을 맞힘", tally.Summarize(BattleOutcome.Victory, Units).Lines[2], "거의 판마다 나오는 끊기가 여럿을 맞힌 궁극기를 가리지 않는다");
+
+            tally.Reset();
+            tally.Record(Event(BattleEventKind.Down, 900, 0, 2, 0));
+            StringAssert.DoesNotContain("끊음", tally.Summarize(BattleOutcome.Victory, Units).Lines[2], "다시 하기는 앞 판의 끊음을 잊는다");
+        }
+
+        [Test]
         public void Victory_ComboSceneComesFirst_AndMvpIsFromWinners()
         {
             var tally = new BattleResultTally(TicksPerSecond);

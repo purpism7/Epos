@@ -189,6 +189,12 @@ namespace Battles
         [Min(0f)] [SerializeField] private float ultimateKnockbackSec = 0.2f;
         [Tooltip("«아낌»: 궁극기가 준비됐거나 이 초 안에 준비되면 액티브를 쓰지 않는다. ⚑ 1.5(통 3)")]
         [Min(0f)] [SerializeField] private float ultimateSaveSec = 1.5f;
+        [Tooltip("끊기: 예고 중에 강공격 · 궁극기 · 따라 찍기를 맞으면 궁극기가 끊기고 이 초 동안 굳는다(쿨은 다시 찬다). 0 이면 끊을 수 없다. ⚑ 0.75(통 1.5)")]
+        [Min(0f)] [SerializeField] private float ultimateBreakStaggerSec = 0.75f;
+        [Tooltip("광역 스킬 선호: 궁극기 범위에 드는 적이 이만큼은 되어야 쓴다. 1 이하면 기다리지 않는다. ⚑ 2(판단 명세 4-5)")]
+        [Min(0)] [SerializeField] private int ultimateClusterMinTargets = 2;
+        [Tooltip("광역 스킬 선호: 준비된 지 이 초가 지나면 모이지 않았어도 쓴다. ⚑ 4(통 8)")]
+        [Min(0f)] [SerializeField] private float ultimateClusterWaitSec = 4f;
 
         [Header("호응 ⚑ — 스킬 · 연계 한 장 3절. 짝은 Resources/Datas/Characters/bonds.json(우리 편만)")]
         [Tooltip("끄면 아무도 호응하지 않는다.")]
@@ -290,7 +296,8 @@ namespace Battles
                 kiteRearStartShare, kiteRearStopShare);
             var activeSkill = new ActiveSkillRules(activeSkillEnabled, activeSkillFirstUseSec, activeSkillStaggerSec, activeSkillKnockbackSec);
             var ultimate = new UltimateRules(ultimateEnabled, ultimateFirstUseSec, ultimateTelegraphSec, ultimateLeapShare, ultimateCooldownSec,
-                ultimateMinDistance, ultimateMaxDistance, ultimateChargeSpeed, ultimateRecoverSec, ultimateKnockbackSec, ultimateSaveSec);
+                ultimateMinDistance, ultimateMaxDistance, ultimateChargeSpeed, ultimateRecoverSec, ultimateKnockbackSec, ultimateSaveSec,
+                ultimateBreakStaggerSec, ultimateClusterMinTargets, ultimateClusterWaitSec);
             var combo = new ComboRules(comboEnabled, comboNear, comboFollowShare, comboWidenShare, comboMaxResponders);
             return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones,
                 kite, activeSkill, ultimate, combo, ToPolicyRules(), new BoldnessRules(boldnessPenalty, boldnessCrowdMax), ToMissionRules());

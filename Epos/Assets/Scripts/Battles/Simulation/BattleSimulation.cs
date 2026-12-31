@@ -90,6 +90,8 @@ namespace Battles.Simulation
         private readonly int _ultRecoverTicks;
         private readonly int _ultKnockTicks = 1;
         private readonly int _ultSaveTicks;
+        private readonly int _ultBreakStaggerTicks;
+        private readonly int _ultClusterWaitTicks;
         private bool _hasUltimate = false;
 
         // 호응 짝(AddBond — 켜진 짝만) · 호응 판정에 돌려 쓰는 목록.
@@ -188,6 +190,8 @@ namespace Battles.Simulation
                 _ultRecoverTicks = BattleUnit.SecondsToTicks(_ultimate.RecoverSec, TicksPerSecond);
                 _ultKnockTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_ultimate.KnockbackSec, TicksPerSecond));
                 _ultSaveTicks = BattleUnit.SecondsToTicks(_ultimate.SaveSec, TicksPerSecond);
+                _ultBreakStaggerTicks = BattleUnit.SecondsToTicks(_ultimate.BreakStaggerSec, TicksPerSecond);
+                _ultClusterWaitTicks = BattleUnit.SecondsToTicks(_ultimate.ClusterWaitSec, TicksPerSecond);
 
                 PolicyCooldownTicks = BattleUnit.SecondsToTicks(judgementRules.Policy.CooldownSec, TicksPerSecond);
             }
@@ -1060,14 +1064,14 @@ namespace Battles.Simulation
         {
             int count = _units.Count;
 
-            // 발동 틱이 된 예고: 내려찍기 먼저 → 돌진, 같은 꼴은 번호 순(통 그대로 — 같은 틱의 발동은 «동시»라 먼저 친 쪽이 뒤 발동을 지우지 못한다).
+            // 발동 틱이 된 예고: 둘레를 치는 것(내려찍기 · 광역 마법) 먼저 → 돌진, 같은 꼴은 번호 순(통 그대로 — 같은 틱의 발동은 «동시»라 먼저 친 쪽이 뒤 발동을 지우지 못한다).
             for (int pass = 0; pass < 2; pass++)
             {
-                var kind = pass == 0 ? UltimateKind.Smash : UltimateKind.Charge;
+                bool strikesAroundAim = pass == 0;
                 for (int i = 0; i < count; i++)
                 {
                     var unit = _units[i];
-                    if (!unit.IsUltTelegraphing || unit.Ultimate.Kind != kind || now < unit.UltGoTick)
+                    if (!unit.IsUltTelegraphing || unit.Ultimate.StrikesAroundAim != strikesAroundAim || now < unit.UltGoTick)
                         continue;
 
                     if (unit.IsDown)
@@ -1076,8 +1080,8 @@ namespace Battles.Simulation
                         continue;
                     }
 
-                    if (kind == UltimateKind.Smash)
-                        FireSmash(unit, now);
+                    if (strikesAroundAim)
+                        FireAroundAim(unit, now);
                     else if (unit.Hp > 0)
                         StartCharge(unit, now);
                     else
@@ -1122,7 +1126,7 @@ namespace Battles.Simulation
                     unit.IsBlocking || unit.IsEvading || unit.IsRetreating)
                     continue;
 
-                if (!TryFindUltimateTarget(unit, now, out var target))
+                if (!TryFindUltimateTarget(unit, now, out var target) || IsWaitingForCluster(unit, target.Position, now))
                     continue;
 
                 BeginUltimate(unit, target, now);
@@ -1152,6 +1156,42 @@ namespace Battles.Simulation
             }
 
             return target != null;
+        }
+
+        // 광역 스킬 선호(판단 명세 4-5 «뭉침 대기»): 범위에 드는 적이 모자라면 기다린다. 준비된 지 오래면 그냥 쓴다.
+        private bool IsWaitingForCluster(BattleUnit unit, Vector2 aim, int now)
+        {
+            return unit.Disposition == BattleDisposition.Aoe && _ultimate.ClusterMinTargets > 1 &&
+                   now - unit.NextUltTick < _ultClusterWaitTicks && CountInUltimateArea(unit, aim) < _ultimate.ClusterMinTargets;
+        }
+
+        // aim 을 겨눴을 때 범위에 드는 적 수(둘레 · 돌진은 길 + 끝 둘레).
+        private int CountInUltimateArea(BattleUnit unit, Vector2 aim)
+        {
+            var spec = unit.Ultimate;
+            Vector2 path = aim - unit.Position;
+            float pathSqr = path.sqrMagnitude;
+            int count = 0;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var other = _units[i];
+                if (!unit.CanTarget(other))
+                    continue;
+
+                float aroundRadius = spec.StrikesAroundAim ? spec.Radius : spec.EndRadius;
+                bool isInside = (other.Position - aim).sqrMagnitude <= aroundRadius * aroundRadius;
+                if (!isInside && !spec.StrikesAroundAim)
+                {
+                    float along = pathSqr > 0f ? Mathf.Clamp01(Vector2.Dot(other.Position - unit.Position, path) / pathSqr) : 0f;
+                    float reach = spec.Radius + other.BodyRadius;
+                    isInside = (other.Position - (unit.Position + path * along)).sqrMagnitude <= reach * reach;
+                }
+
+                if (isInside)
+                    count++;
+            }
+
+            return count;
         }
 
         private bool HasUltimateTargetInRange(BattleUnit unit)
@@ -1204,8 +1244,20 @@ namespace Battles.Simulation
             unit.NextUltTick = now + _ultCooldownTicks;
         }
 
-        // 내려찍기 발동: 호응을 먼저 정하고(친 뒤의 상태를 읽지 않게) · 넓히기가 있으면 범위를 넓혀 친 뒤 · 따라 찍기는 같은 조준점을 줄여 친다.
-        private void FireSmash(BattleUnit unit, int now)
+        // 끊기(시전 차단 — 통 그대로): 예고 중에 강공격 · 궁극기 · 따라 찍기를 실제로 맞으면 예고를 거두고 잠깐 굳는다. 기본 공격 · 액티브로는 끊지 못한다.
+        // 이 틱에 발동하는 예고는 이미 터지는 중이라 끊지 못하고, 그 타격에 쓰러질 유닛은 끊긴 것이 아니라 쓰러진 것이다.
+        private void TryBreakUltimate(BattleUnit striker, BattleUnit target, int now)
+        {
+            if (_ultBreakStaggerTicks <= 0 || !target.IsUltTelegraphing || now >= target.UltGoTick || target.Hp <= 0)
+                return;
+
+            EndUltimate(target, now);
+            target.StaggerEndTick = Mathf.Max(target.StaggerEndTick, now + 1 + _ultBreakStaggerTicks);
+            _events.Add(new BattleEvent(BattleEventKind.UltBroken, now, striker.Id, target.Id, _ultBreakStaggerTicks, target.Position));
+        }
+
+        // 둘레를 치는 궁극기(내려찍기 · 광역 마법) 발동: 호응을 먼저 정하고(친 뒤의 상태를 읽지 않게) · 넓히기가 있으면 범위를 넓혀 친 뒤 · 따라 찍기는 같은 조준점을 줄여 친다.
+        private void FireAroundAim(BattleUnit unit, int now)
         {
             var spec = unit.Ultimate;
             Vector2 aim = unit.UltAim;
@@ -1301,6 +1353,7 @@ namespace Battles.Simulation
                 target.LastAttackerId = striker.Id;
 
             _events.Add(new BattleEvent(BattleEventKind.UltHit, now, striker.Id, target.Id, removedHp, target.Position));
+            TryBreakUltimate(striker, target, now);
             Knock(target, pushFrom, knockback, _ultKnockTicks, now);
         }
 
@@ -1439,6 +1492,10 @@ namespace Battles.Simulation
             else if (isBlocked)
             {
                 _events.Add(new BattleEvent(BattleEventKind.Guarded, now, target.Id, attacker.Id, removedHp, target.Position));
+            }
+            else
+            {
+                TryBreakUltimate(attacker, target, now);
             }
         }
 

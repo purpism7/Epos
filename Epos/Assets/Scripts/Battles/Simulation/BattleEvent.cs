@@ -41,7 +41,7 @@ namespace Battles.Simulation
         Skill = 11,
         /// <summary>궁극기 예고 시작. Source = 쓴 유닛, Target = 노린 유닛, Value = 예고 틱 수, Position = 조준점(시작 때 고정).</summary>
         UltStart = 12,
-        /// <summary>궁극기 발동(내려찍기 착지 · 돌진 출발). Source = 쓴 유닛, Value = 내려찍기는 맞힌 수(돌진은 0), Position = 조준점.</summary>
+        /// <summary>궁극기 발동(내려찍기 착지 · 광역 마법 · 돌진 출발). Source = 쓴 유닛, Value = 맞힌 수(돌진은 0), Position = 조준점.</summary>
         UltFire = 13,
         /// <summary>궁극기 · 호응의 타격. Source = 친 유닛(호응이면 호응 기사), Target = 맞은 유닛, Value = 실제로 깎인 HP, Position = 맞은 유닛 자리.</summary>
         UltHit = 14,
@@ -49,6 +49,8 @@ namespace Battles.Simulation
         Combo = 15,
         /// <summary>팀 방침이 바뀜(그 편의 서 있는 유닛마다 하나씩). Source = 그 유닛, Target = NoId, Value = 새 방침(TeamPolicy), Position = 그 유닛 자리. 같은 틱에 모두 다시 판단한다.</summary>
         PolicyChanged = 16,
+        /// <summary>궁극기 끊김(예고 중에 강공격 · 궁극기 · 따라 찍기를 맞음). Source = 끊은 유닛, Target = 끊긴 유닛, Value = 굳는 틱 수, Position = 끊긴 유닛 자리. 그 타격(Hit · UltHit) 바로 뒤에 온다.</summary>
+        UltBroken = 17,
     }
 
     /// <summary>시뮬이 한 틱 동안 모았다가 틱이 끝난 뒤 내주는 가벼운 이벤트 {키, 틱, 주체, 대상, 값, 좌표}. 값 형식이라 만들어도 힙을 쓰지 않는다.</summary>

@@ -42,10 +42,10 @@ namespace Battles.Result
     /// 한 판의 이벤트를 세어 결과 창의 «MVP · 이긴 이유 3줄 · 결정적 장면 · 연계 n회»를 만든다(순수 — 유니티 화면 없음 · 시험 가능 · 시뮬을 읽지 않는다).
     /// 규칙은 시험판(통)의 결과 창을 옮긴 것(⚑ 값 · 문구 그대로):
     /// ① 이기거나 비기면 첫 격파 · 지면 우리 쪽 첫 쓰러짐 ② 이긴 쪽에서 가장 많이 준 기사(비기면 모두) · 지면 우리 쪽에서 가장 많이 맞은 기사
-    /// ③ 결정적 장면 — 이긴 쪽(비기면 모두)의 연계 장면이 맨 위(스킬 · 연계 한 장 3절), 없으면 점수가 가장 큰 장면(궁극기 다중 명중 · 물러섰다가 살아남음).
+    /// ③ 결정적 장면 — 이긴 쪽(비기면 모두)의 연계 장면이 맨 위(스킬 · 연계 한 장 3절), 없으면 점수가 가장 큰 장면(궁극기 다중 명중 · 상대 궁극기 끊음 · 물러섰다가 살아남음).
     ///    ①과 같은 순간(같은 기사가 1초 안에 한 일)은 다시 쓰지 않는다. 장면이 없으면 판을 끝낸 마지막 쓰러짐 → 끝까지 버틴 기사 → 짧은 한 줄.
     /// MVP = 준 피해 + 처치 × 60 + 도움 × 25 + 생존 몫 × 50 이 가장 큰 기사(이긴 쪽 · 비기면 모두 · 같으면 번호가 작은 쪽) — 지면 우리 쪽 으뜸.
-    /// 아직 없는 장면(궁극기 끊기 · 지켜 냄)은 시뮬에 그 사건이 생기면 더한다.
+    /// 아직 없는 장면(지켜 냄)은 시뮬에 그 사건이 생기면 더한다.
     /// </summary>
     public sealed class BattleResultTally
     {
@@ -58,6 +58,7 @@ namespace Battles.Result
         private const int SweepMin = 2;
         private const float UltMultiPerHit = 12f;
         private const float RetreatSurviveScore = 16f;
+        private const float UltBreakScore = 20f;   // 둘을 맞힌 궁극기(24)보다 아래 · 물러섬보다 위 — 끊기는 거의 판마다 나와, 더 높이면 진 판의 열에 여덟이 이 한 줄이 된다
         private const int NoTick = -1;
 
         private sealed class Row
@@ -124,6 +125,7 @@ namespace Battles.Result
         private readonly List<Death> _deaths = new List<Death>();
         private readonly List<ComboScene> _combos = new List<ComboScene>();
         private readonly List<UltSession> _ultSessions = new List<UltSession>();
+        private readonly List<(int tick, int breakerId, int brokenId)> _ultBreaks = new List<(int, int, int)>();
         private readonly Dictionary<int, UltSession> _openUlt = new Dictionary<int, UltSession>();
 
         public BattleResultTally(int ticksPerSecond)
@@ -143,6 +145,7 @@ namespace Battles.Result
             _deaths.Clear();
             _combos.Clear();
             _ultSessions.Clear();
+            _ultBreaks.Clear();
             _openUlt.Clear();
             LastTick = 0;
         }
@@ -181,6 +184,10 @@ namespace Battles.Result
                     _openUlt[battleEvent.SourceId] = session;
                     return;
                 }
+
+                case BattleEventKind.UltBroken:
+                    _ultBreaks.Add((battleEvent.Tick, battleEvent.SourceId, battleEvent.TargetId));
+                    return;
 
                 case BattleEventKind.Combo:
                     // 호응 기사의 따라 찍기 타격(UltHit · Source = 호응 기사)이 그의 예전 궁극기 묶음에 들지 않게 닫는다.
@@ -416,6 +423,18 @@ namespace Battles.Result
                     Team = TeamOf(byId, session.CasterId),
                     Score = session.Targets.Count * UltMultiPerHit,
                     Text = $"{Who(byId, session.CasterId)}의 궁극기가 {session.Targets.Count}명을 맞힘",
+                });
+            }
+
+            foreach (var (tick, breakerId, brokenId) in _ultBreaks)
+            {
+                Consider(new Scene
+                {
+                    Tick = tick,
+                    By = breakerId,
+                    Team = TeamOf(byId, breakerId),
+                    Score = UltBreakScore,
+                    Text = $"{Who(byId, breakerId)}{Josa(NameOf(byId, breakerId), "이", "가")} {Who(byId, brokenId)}의 궁극기를 끊음",
                 });
             }
 

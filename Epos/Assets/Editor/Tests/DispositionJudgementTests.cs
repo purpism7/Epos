@@ -792,6 +792,149 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void Ultimate_Blast_StaysAndHitsAroundAim()
+        {
+            var simulation = NewSimulation(UltJudgement());
+            int caster = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Blaster());
+            int aimed = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(1000));
+            int inside = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 4f), Dummy(1000));
+            int outside = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 6f), Dummy(1000));
+
+            var hits = new List<int>();
+            int fireTick = -1;
+            Vector2 standAt = Vector2.zero;
+            for (int tick = 0; tick < 61; tick++)
+            {
+                simulation.Tick();
+                if (tick == 0)
+                    standAt = Unit(simulation, caster).Position;
+                for (int i = 0; i < simulation.EventCount; i++)
+                {
+                    var battleEvent = simulation.GetEvent(i);
+                    if (battleEvent.Kind == BattleEventKind.UltFire)
+                    {
+                        fireTick = battleEvent.Tick;
+                        Assert.AreEqual(2, battleEvent.Value);
+                    }
+                    else if (battleEvent.Kind == BattleEventKind.UltHit)
+                        hits.Add(battleEvent.TargetId);
+                }
+            }
+
+            Assert.AreEqual(61, fireTick);
+            CollectionAssert.AreEqual(new[] { aimed, inside }, hits, "둘레 안만 · 번호 순");
+            Assert.AreEqual(1000, Unit(simulation, outside).Hp);
+            AssertPoint(standAt, Unit(simulation, caster).Position);   // 뛰어들지 않는다
+        }
+
+        [Test]
+        public void Ultimate_BrokenByHeavyAttack_StaggersAndRechargesCooldown()
+        {
+            // 예고 2초(120틱) · 끊긴 뒤 굳음 0.5초(30틱) · 쿨 5초. 적의 강공격이 예고 중에 맞는다.
+            BattleSimulation Run(float breakStaggerSec, out int brokenTick, out int fireCount)
+            {
+                var simulation = NewSimulation(BreakJudgement(breakStaggerSec));
+                simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Blaster());
+                simulation.AddUnit(BattleTeam.Enemy, new Vector2(3f, 0f),
+                    new BattleUnitStats(1000, 5, 3.5f, 0f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, heavyAttackCooldownSec: 0.1f));
+                brokenTick = -1;
+                fireCount = 0;
+                for (int tick = 0; tick < 200; tick++)
+                {
+                    simulation.Tick();
+                    if (HasEvent(simulation, BattleEventKind.UltFire, 0))
+                        fireCount++;
+                    if (!HasEvent(simulation, BattleEventKind.UltBroken, 1))
+                        continue;
+
+                    Assert.AreEqual(-1, brokenTick, "한 번만 끊긴다");
+                    brokenTick = simulation.CurrentTick;
+                    var broken = FindEvent(simulation, BattleEventKind.UltBroken, 1);
+                    Assert.AreEqual(0, broken.TargetId);
+                    Assert.AreEqual(30, broken.Value, "굳음 30틱");
+                    Assert.IsTrue(HasEvent(simulation, BattleEventKind.Hit, 1), "강공격이 맞은 틱");
+                    Assert.IsFalse(Unit(simulation, 0).IsUltTelegraphing);
+                    Assert.IsTrue(Unit(simulation, 0).IsStaggered(brokenTick + 30));
+                    Assert.IsFalse(Unit(simulation, 0).IsStaggered(brokenTick + 31));
+                    Assert.AreEqual(brokenTick + 300, Unit(simulation, 0).NextUltTick, "쿨은 쓴 것과 같게 다시 찬다");
+                }
+
+                return simulation;
+            }
+
+            Run(0.5f, out int tickBroken, out int fired);
+            Assert.Greater(tickBroken, 0, "끊겼다");
+            Assert.AreEqual(0, fired, "끊긴 궁극기는 터지지 않는다");
+
+            // 굳음 0 = 끊을 수 없다(옛 규칙 그대로).
+            Run(0f, out int neverBroken, out int firedWithoutBreak);
+            Assert.AreEqual(-1, neverBroken);
+            Assert.AreEqual(1, firedWithoutBreak);
+        }
+
+        [Test]
+        public void Ultimate_BrokenByUltimate_ButNotByBasicSkillOrSameTickFire()
+        {
+            // 늦게 예고를 시작한 적이 먼저 터진 궁극기에 맞아 끊긴다.
+            var late = NewSimulation(BreakJudgement(0.5f));
+            late.AddUnit(BattleTeam.Ally, Vector2.zero, Blaster());
+            late.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Blaster());
+            Unit(late, 1).NextUltTick = 60;
+            bool wasBroken = false;
+            for (int tick = 0; tick < 200; tick++)
+            {
+                late.Tick();
+                Assert.IsFalse(HasEvent(late, BattleEventKind.UltFire, 1), "끊겨서 터지지 않는다");
+                wasBroken |= HasEvent(late, BattleEventKind.UltBroken, 0);
+            }
+
+            Assert.IsTrue(wasBroken);
+
+            // 같은 틱에 터지는 둘은 서로 끊지 못한다. 그때까지 오간 기본 공격 · 액티브 스킬도 끊지 못한다.
+            var both = NewSimulation(BreakJudgement(0.5f));
+            both.AddUnit(BattleTeam.Ally, Vector2.zero, Blaster());
+            both.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Blaster());
+            both.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f),
+                new BattleUnitStats(1000, 1, 2.5f, 0f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, skillCooldownSec: 0.5f, skillDamage: 1));
+            int fires = 0;
+            for (int tick = 0; tick < 121; tick++)
+            {
+                both.Tick();
+                Assert.IsFalse(HasEvent(both, BattleEventKind.UltBroken, 0) || HasEvent(both, BattleEventKind.UltBroken, 1) ||
+                               HasEvent(both, BattleEventKind.UltBroken, 2));
+                fires += (HasEvent(both, BattleEventKind.UltFire, 0) ? 1 : 0) + (HasEvent(both, BattleEventKind.UltFire, 1) ? 1 : 0);
+            }
+
+            Assert.AreEqual(2, fires);
+            Assert.Less(Unit(both, 0).Hp, 1000 - 24, "기본 공격 · 액티브도 맞았다");
+        }
+
+        [Test]
+        public void Ultimate_AoeDisposition_WaitsForClusterThenGivesUpWaiting()
+        {
+            // 둘 이상 모일 때까지 기다리고(최대 2초), 다른 성향은 바로 쓴다.
+            int StartTick(BattleDisposition disposition, Vector2 second)
+            {
+                var simulation = NewSimulation(BreakJudgement(0f, clusterMinTargets: 2, clusterWaitSec: 2f));
+                simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Blaster().WithDisposition(disposition));
+                simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(100000));
+                simulation.AddUnit(BattleTeam.Enemy, second, Dummy(100000));
+                for (int tick = 0; tick < 300; tick++)
+                {
+                    simulation.Tick();
+                    if (HasEvent(simulation, BattleEventKind.UltStart, 0))
+                        return simulation.CurrentTick;
+                }
+
+                return -1;
+            }
+
+            Assert.AreEqual(1, StartTick(BattleDisposition.Aoe, new Vector2(8f, 3f)), "이미 모여 있으면 바로");
+            Assert.AreEqual(120, StartTick(BattleDisposition.Aoe, new Vector2(8f, 9f)), "흩어져 있으면 2초 기다렸다가 쓴다");
+            Assert.AreEqual(1, StartTick(BattleDisposition.Duel, new Vector2(8f, 9f)), "다른 성향은 기다리지 않는다");
+        }
+
+        [Test]
         public void Combo_SpecialWidenFirst_ThenFollow_OnlyNearBondedAllies()
         {
             var simulation = NewSimulation(UltJudgement(ComboRules.Default));
@@ -1403,6 +1546,21 @@ namespace Battles.Tests
         private static BattleUnitStats Smasher()
         {
             return new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, ultimate: new UltimateSpec(UltimateKind.Smash, 30, 4f, 3f));
+        }
+
+        // 끊기 · 뭉침 대기 시험 규칙: 첫 사용 0 · 예고 2초 · 쿨 5초 · 거리 2.5~15.
+        private static JudgementRules BreakJudgement(float breakStaggerSec, int clusterMinTargets = 0, float clusterWaitSec = 0f)
+        {
+            return new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
+                JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default,
+                ultimate: new UltimateRules(true, 0f, 2f, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f, breakStaggerSec, clusterMinTargets, clusterWaitSec),
+                combo: ComboRules.Off);
+        }
+
+        private static BattleUnitStats Blaster()
+        {
+            // 사거리 1 · 이동 0 — 궁극기 말고는 아무것도 하지 않는다.
+            return new BattleUnitStats(1000, 10, 1f, 0f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, ultimate: new UltimateSpec(UltimateKind.Blast, 24, 4.5f, 0f));
         }
 
         private static BattleUnitStats Charger()

@@ -440,6 +440,10 @@ namespace Managers
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 궁극기 타격 → {GetCharacterName(battleEvent.TargetId)} 피해 {battleEvent.Value}");
                     break;
 
+                case BattleEventKind.UltBroken:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 가 {GetCharacterName(battleEvent.TargetId)} 의 궁극기를 끊음 ({battleEvent.Value}틱 굳음)");
+                    break;
+
                 case BattleEventKind.Combo:
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 호응({(ComboAction)battleEvent.Value}) ← {GetCharacterName(battleEvent.TargetId)}");
                     break;

@@ -276,4 +276,13 @@ MonoBehaviour:
     skillName: 얼음 화살
     skillCooldownSec: 7
     skillDamage: 17
+    skillKnockback: 0
+    ultimateName: 얼음 폭풍
+    ultimateKind: 3
+    ultimateDamage: 24
+    ultimateRadius: 4.5
+    ultimateKnockback: 1.2
+    ultimateEndDamage: 0
+    ultimateEndRadius: 0
+    ultimateEndKnockback: 0
   battleSide: 0

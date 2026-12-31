@@ -43,6 +43,7 @@ namespace Battles
         private static readonly Color GuardedColor = new Color(0.45f, 0.85f, 1f, 1f);
         private static readonly Color ParriedColor = new Color(1f, 0.85f, 0.3f, 1f);
         private static readonly Color EvadedColor = new Color(0.85f, 1f, 0.85f, 1f);
+        private static readonly Color UltBrokenColor = new Color(0.75f, 0.95f, 1f, 1f);  // 궁극기 끊김(금색은 쓰지 않는다)
         private static readonly Color SkillNameColor = new Color(0.95f, 0.97f, 1f, 1f);  // 액티브 스킬 이름(⚑ 흰색 — 금색은 화면에 한 곳: 궁극기 컷인의 섬광 · 호응 끈)
 
         private const float WordAboveNumber = 1.1f;  // 결과 글자는 피해 숫자가 다 떠오른 자리보다 이만큼 위에(떠오르지 않음)
@@ -160,15 +161,20 @@ namespace Battles
 
                 // 강공격의 결과 — 받은 유닛 = Source.
                 case BattleEventKind.Guarded:
-                    ShowWord(battleEvent, "막음", GuardedColor);
+                    ShowWord(battleEvent.SourceId, battleEvent.Position, "막음", GuardedColor);
                     return;
 
                 case BattleEventKind.Parried:
-                    ShowWord(battleEvent, "받아침", ParriedColor);
+                    ShowWord(battleEvent.SourceId, battleEvent.Position, "받아침", ParriedColor);
                     return;
 
                 case BattleEventKind.Evaded:
-                    ShowWord(battleEvent, "피함", EvadedColor);
+                    ShowWord(battleEvent.SourceId, battleEvent.Position, "피함", EvadedColor);
+                    return;
+
+                // 궁극기 끊김 — 끊긴 유닛 = Target.
+                case BattleEventKind.UltBroken:
+                    ShowWordBesideNumber(battleEvent.TargetId, battleEvent.Position, "끊김!", UltBrokenColor);
                     return;
             }
         }
@@ -184,10 +190,24 @@ namespace Battles
             Show(position.x, startY, damage, color, scale, delaySec);
         }
 
-        private void ShowWord(BattleEvent battleEvent, string word, Color color)
+        private void ShowWord(int unitId, Vector2 position, string word, Color color)
         {
-            float startY = HeadY(battleEvent.SourceId, battleEvent.Position, out _) + RiseDistance + WordAboveNumber;
-            ShowFixedText(battleEvent.Position.x, startY, word, color);   // 글자는 상수라 새 문자열을 만들지 않는다
+            float startY = HeadY(unitId, position, out _) + RiseDistance + WordAboveNumber;
+            ShowFixedText(position.x, startY, word, color);   // 글자는 상수라 새 문자열을 만들지 않는다
+        }
+
+        // 끊은 타격의 피해 숫자 바로 옆에 붙인다 — 숫자 위로 올리면 화면 위쪽에서 싸울 때 궁극기 카드에 가린다.
+        private void ShowWordBesideNumber(int unitId, Vector2 position, string word, Color color)
+        {
+            var entry = Spawn(color, WordFontSize, rises: false);
+            if (entry == null)
+                return;
+
+            SetFixedText(entry, word);
+            float x = position.x;
+            float y = HeadY(unitId, position, out _) + RiseDistance * 0.5f;
+            AvoidFloatingTexts(entry, ref x, ref y, entry.HalfWidth + NumberWidth * 0.5f + LiftGap);
+            Place(entry, x, y);
         }
 
         // 스킬 이름은 캐릭터의 인스펙터 칸에서 읽는다(비어 있으면 띄우지 않는다). 쓴 유닛의 지금 자리 위.
@@ -211,20 +231,24 @@ namespace Battles
             if (entry == null)
                 return;
 
-            entry.Text.SetText(text);
-            entry.HalfWidth = entry.Text.GetPreferredValues(text).x * 0.5f + WordSideGap;
-            entry.HalfHeight = WordHeight * 0.5f;
+            SetFixedText(entry, text);
             for (int lift = 0; lift < MaxLifts && TryFindOverlap(entry, x, y, out float clearY); lift++)
                 y = clearY;
 
             Place(entry, x, y);
         }
 
-        // 떠 있는 것과 겹치면 오른쪽 · 왼쪽으로 한 숫자 폭만큼 비키고, 셋 다 막히면 겹친 것 위로 올린다.
-        // 붙어 뜬 «12» · «8» 이 «128» 로 읽히던 것을 막는다(12-19).
-        private void AvoidFloatingTexts(Entry entry, ref float x, ref float y)
+        private static void SetFixedText(Entry entry, string text)
         {
-            float sideStep = entry.HalfWidth * 2f;
+            entry.Text.SetText(text);
+            entry.HalfWidth = entry.Text.GetPreferredValues(text).x * 0.5f + WordSideGap;
+            entry.HalfHeight = WordHeight * 0.5f;
+        }
+
+        // 떠 있는 것과 겹치면 오른쪽 · 왼쪽으로 sideStep 만큼 비키고, 셋 다 막히면 겹친 것 위로 올린다.
+        // 붙어 뜬 «12» · «8» 이 «128» 로 읽히던 것을 막는다(12-19).
+        private void AvoidFloatingTexts(Entry entry, ref float x, ref float y, float sideStep)
+        {
             for (int side = 0; side < 3; side++)
             {
                 float candidateX = x + (side == 0 ? 0f : side == 1 ? sideStep : -sideStep);
@@ -298,7 +322,7 @@ namespace Battles
             entry.Text.SetText("{0}", value);   // 형식 인자로 넘겨 문자열을 새로 만들지 않는다
             entry.HalfWidth = NumberWidth * scale * 0.5f;
             entry.HalfHeight = NumberHeight * scale * 0.5f;
-            AvoidFloatingTexts(entry, ref x, ref y);
+            AvoidFloatingTexts(entry, ref x, ref y, entry.HalfWidth * 2f);
             Place(entry, x, y);
         }
 
