@@ -127,8 +127,9 @@ namespace Battles
         /// <summary>
         /// 프레임마다 마지막 틱의 상태를 그림에 옮긴다. currentTick = 시뮬의 마지막 틱(강공격 예고가 차오르는 정도) · target = 지금 표적(없으면 null).
         /// tickFraction = 다음 틱까지 흐른 몫(0~1) — 자리는 앞 틱과 마지막 틱 사이를 이만큼 이어 그린다(1 = 마지막 틱 자리 그대로 · 그림이 한 틱 늦게 따라간다).
+        /// hush = 궁극기 · 연계기가 맞는 순간의 조용함(0~1) — 강공격 예고 원을 흐리게 한다.
         /// </summary>
-        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null, float tickFraction = 1f)
+        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null, float tickFraction = 1f, float hush = 0f)
         {
             // 캐릭터가 파괴됐으면(유니티 null) 아무것도 하지 않는다.
             if (unit == null || _character == null)
@@ -148,7 +149,7 @@ namespace Battles
             _hpBar.Present(unit);
 
             _defenseVisuals ??= new BattleDefenseVisuals(_character, _ticksPerSecond);
-            _defenseVisuals.Present(unit, currentTick, target);
+            _defenseVisuals.Present(unit, currentTick, target, hush);
 
             // 그림을 먼저 고른다(새 그림은 이 쪽을 보고 한 번만 튼다). 그 뒤 바뀐 방향만 반영한다(같으면 아무 일 없음).
             // 쓰러진 뒤에는 방향을 바꾸지 않는다(쓰러진 그림이 뒤집히지 않게).

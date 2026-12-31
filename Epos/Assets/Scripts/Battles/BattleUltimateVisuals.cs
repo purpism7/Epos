@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+using Battles.HitFeel;
 using Battles.Simulation;
 using Commons;
 using Managers;
@@ -10,9 +11,11 @@ namespace Battles
     /// <summary>
     /// 궁극기 · 호응의 바닥 그림(표현 전용 — 시뮬을 읽기만 한다 · 시뮬 불변).
     /// - 예고: 내려찍기 = 조준점 둘레 원(차오르는 안쪽 원) · 관통 돌진 = 쓴 유닛에서 조준점까지의 띠(차오르는 띠). 우리 편 금색 · 적 붉은 주황(⚑).
-    /// - 발동: 내려찍기 착지 = 퍼지는 금색 고리 + 짧은 섬광. 넓히기 호응이면 넓힌 반지름의 고리를 한 번 더.
+    /// - 발동: 내려찍기 착지 = 퍼지는 고리 + 짧은 섬광.
     /// - 호응: 두 기사 사이 금색 끈(스킬 · 연계 한 장 3절 «두 기사 사이 금색 끈») · 따라 찍기는 조준점에 작은 고리.
     /// - 아끼는 중(🔵 «둔다» · 자리 · 모양 ⚑): 액티브가 준비됐는데 궁극기 때문에 아끼는 우리 기사의 체력 막대 왼쪽 끝에 «준비됨» 구슬 하나가 숨쉰다.
+    /// - 한 번 내려찍을 때 퍼지는 고리는 하나만: 넓히기 호응이면 같은 고리를 넓히고, 내려찍기에 따라 찍으면 작은 고리를 더 내지 않는다(⚑ 겹치면 누가 맞았는지 안 보인다).
+    ///   타격감의 충격파가 나오면 그 하나만 남긴다(HideRings). 맞는 순간에는 다른 궁극기의 예고도 흐리게 한다(Hush).
     /// 금색은 호응 끈 한 곳만 쓴다(원리 3절 «금색 한 곳» — 우리 편 예고 · 퍼짐은 편 색).
     /// 예고의 차오름은 UltStart 를 받은 때부터 표현 시간으로 잰다(틱을 묻지 않는다).
     /// </summary>
@@ -80,6 +83,8 @@ namespace Battles
 
         private readonly List<Effect> _effects = new List<Effect>(InitialEffects);
         private readonly Telegraph[] _telegraphs = new Telegraph[MaxUnits];
+        private readonly Effect[] _landingRings = new Effect[MaxUnits];   // [궁극기를 쓴 유닛] 마지막 착지의 고리
+        private readonly int[] _landingTicks = new int[MaxUnits];
         private readonly SpriteRenderer[] _savingMarks = new SpriteRenderer[MaxUnits];
         private readonly Transform[] _hpBars = new Transform[MaxUnits];
         private readonly float[] _hpBarLeft = new float[MaxUnits];   // 체력 막대 왼쪽 끝 - 막대 자리(x)
@@ -92,6 +97,23 @@ namespace Battles
         private Sprite _squareSprite = null;
         private int _groundLayerId = 0;
         private int _effectLayerId = 0;
+
+        /// <summary>맞는 순간의 조용함(0 = 평소 · 1 = 맞는 순간). 예고 원 · 띠를 흐리게 한다.</summary>
+        public float Hush { get; set; } = 0f;
+
+        /// <summary>퍼지고 있는 고리를 모두 거둔다(더 큰 충격파 하나만 남길 때).</summary>
+        public void HideRings()
+        {
+            for (int i = 0; i < _effects.Count; i++)
+            {
+                var effect = _effects[i];
+                if (!effect.InUse || effect.Kind != EffectKind.Burst)
+                    continue;
+
+                effect.InUse = false;
+                effect.GameObject.SetActive(false);
+            }
+        }
 
         public void Initialize(IBattleManager battleManager, int ticksPerSecond)
         {
@@ -147,7 +169,8 @@ namespace Battles
 
         private void OnBattleEvent(BattleEvent battleEvent)
         {
-            if (!IsActive)
+            // 판이 끝난 뒤에도 틱은 돌아 예고하던 궁극기가 떨어진다 — 결과를 읽는 동안에는 그리지 않는다.
+            if (!IsActive || _battleManager.Outcome != BattleOutcome.Ongoing)
                 return;
 
             switch (battleEvent.Kind)
@@ -166,7 +189,7 @@ namespace Battles
                     {
                         Color color = TeamColor(caster.Team);
                         float radius = caster.Ultimate.Radius;
-                        SpawnBurst(battleEvent.Position, radius * 0.5f, radius * 1.1f, color);
+                        RememberLandingRing(battleEvent, SpawnBurst(battleEvent.Position, radius * 0.5f, radius * 1.1f, color));
                         SpawnFlash(battleEvent.Position, radius, color);
                     }
                     return;
@@ -177,9 +200,10 @@ namespace Battles
                         _battleManager.TryGetUnit(battleEvent.TargetId, out var widened) && widened.Ultimate.Kind == UltimateKind.Smash)
                     {
                         float radius = widened.Ultimate.Radius;
-                        SpawnBurst(battleEvent.Position, radius, radius * 1.6f, WidenColor);
+                        HideLandingRing(battleEvent);
+                        RememberLandingRing(battleEvent, SpawnBurst(battleEvent.Position, radius, radius * 1.6f, WidenColor));
                     }
-                    else if (battleEvent.Value == (int)ComboAction.Follow)
+                    else if (battleEvent.Value == (int)ComboAction.Follow && !HasLandingRing(battleEvent))
                     {
                         SpawnBurst(battleEvent.Position, FollowRingRadius * 0.5f, FollowRingRadius * 1.6f, AllyColor);
                     }
@@ -187,14 +211,47 @@ namespace Battles
             }
         }
 
-        // 예고 중인 유닛마다 원 · 띠를 그린다(예고가 끝나면 숨긴다).
+        // 궁극기를 쓴 유닛: UltFire 는 Source, 호응(Combo)은 Target.
+        private static int CasterOf(BattleEvent battleEvent)
+            => battleEvent.Kind == BattleEventKind.Combo ? battleEvent.TargetId : battleEvent.SourceId;
+
+        private void RememberLandingRing(BattleEvent battleEvent, Effect ring)
+        {
+            int casterId = CasterOf(battleEvent);
+            if ((uint)casterId >= MaxUnits)
+                return;
+
+            _landingRings[casterId] = ring;
+            _landingTicks[casterId] = battleEvent.Tick;
+        }
+
+        // 호응은 궁극기와 같은 틱에 온다 → 같은 틱의 고리만 이번 착지의 것이다.
+        private bool HasLandingRing(BattleEvent battleEvent)
+        {
+            int casterId = CasterOf(battleEvent);
+            return (uint)casterId < MaxUnits && _landingRings[casterId] != null && _landingTicks[casterId] == battleEvent.Tick;
+        }
+
+        private void HideLandingRing(BattleEvent battleEvent)
+        {
+            if (!HasLandingRing(battleEvent))
+                return;
+
+            var ring = _landingRings[CasterOf(battleEvent)];
+            ring.InUse = false;
+            ring.GameObject.SetActive(false);
+        }
+
+        // 예고 중인 유닛마다 원 · 띠를 그린다(예고가 끝나거나 판이 끝나면 숨긴다).
         private void PresentTelegraphs()
         {
+            bool isFighting = _battleManager.Outcome == BattleOutcome.Ongoing;
+            float strength = HitFeelTuning.TelegraphStrength(Hush);
             for (int unitId = 0; unitId < MaxUnits; unitId++)
             {
                 var telegraph = _telegraphs[unitId];
                 bool known = _battleManager.TryGetUnit(unitId, out var unit) && unit != null;
-                bool show = known && unit.IsUltTelegraphing && !unit.IsDown;
+                bool show = known && isFighting && unit.IsUltTelegraphing && !unit.IsDown;
                 if (!show)
                 {
                     if (telegraph != null && telegraph.Root.activeSelf)
@@ -230,10 +287,10 @@ namespace Battles
                     float diameter = unit.Ultimate.Radius * 2f;
                     telegraph.Ring.transform.position = aim;
                     telegraph.Ring.transform.localScale = new Vector3(diameter, diameter, 1f);
-                    telegraph.Ring.color = WithAlpha(color, TelegraphRingAlpha);
+                    telegraph.Ring.color = WithAlpha(color, TelegraphRingAlpha * strength);
                     telegraph.Fill.transform.position = aim;
                     telegraph.Fill.transform.localScale = new Vector3(diameter * progress, diameter * progress, 1f);
-                    telegraph.Fill.color = WithAlpha(color, TelegraphFillAlpha + 0.15f * progress);
+                    telegraph.Fill.color = WithAlpha(color, (TelegraphFillAlpha + 0.15f * progress) * strength);
                     continue;
                 }
 
@@ -243,9 +300,9 @@ namespace Battles
                 float width = unit.Ultimate.Radius * 2f;
                 float angle = Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg;
                 PlaceBand(telegraph.Band, from, path, length, width, angle);
-                telegraph.Band.color = WithAlpha(color, TelegraphFillAlpha);
+                telegraph.Band.color = WithAlpha(color, TelegraphFillAlpha * strength);
                 PlaceBand(telegraph.BandFill, from, path * progress, length * progress, width, angle);
-                telegraph.BandFill.color = WithAlpha(color, TelegraphFillAlpha + 0.25f);
+                telegraph.BandFill.color = WithAlpha(color, (TelegraphFillAlpha + 0.25f) * strength);
             }
         }
 
@@ -366,7 +423,7 @@ namespace Battles
             return false;
         }
 
-        private void SpawnBurst(Vector2 center, float fromRadius, float toRadius, Color color)
+        private Effect SpawnBurst(Vector2 center, float fromRadius, float toRadius, Color color)
         {
             var effect = Rent(EffectKind.Burst, _ringSprite, _effectLayerId, EffectSortingOrder, BurstSec, color);
             effect.FromRadius = fromRadius;
@@ -375,6 +432,7 @@ namespace Battles
             effect.GameObject.transform.rotation = Quaternion.identity;
             effect.GameObject.transform.localScale = new Vector3(fromRadius * 2f, fromRadius * 2f, 1f);
             effect.GameObject.SetActive(true);
+            return effect;
         }
 
         private void SpawnFlash(Vector2 center, float radius, Color color)
@@ -470,7 +528,7 @@ namespace Battles
         private static Color WithAlpha(Color color, float alpha) => new Color(color.r, color.g, color.b, Mathf.Clamp01(alpha));
 
         // 지름 1 월드 단위의 원(고리 또는 부드러운 가장자리의 원판).
-        private static Sprite CreateCircleSprite(string name, bool ring)
+        internal static Sprite CreateCircleSprite(string name, bool ring)
         {
             var texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false)
             {
@@ -500,7 +558,7 @@ namespace Battles
         }
 
         // 1 × 1 월드 단위의 흰 네모(띠 · 끈).
-        private static Sprite CreateSquareSprite()
+        internal static Sprite CreateSquareSprite()
         {
             const int size = 4;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)

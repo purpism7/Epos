@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 using Battles.Result;
@@ -22,6 +23,10 @@ namespace Battles
         private BattleResultView _resultView = null;
         private BattleResultTally _tally = null;
         private readonly List<ResultUnit> _resultUnits = new List<ResultUnit>(8);
+        private float _resultDelayLeft = 0f;
+
+        /// <summary>이긴 판의 결과 창을 이만큼(실제 시간 초) 늦게 띄운다(결정타의 느린 장면을 가리지 않게). 0 이면 바로.</summary>
+        public float VictoryResultDelaySec { get; set; } = 0f;
 
         public void Initialize(IBattleManager battleManager, BattleResultView resultView, int ticksPerSecond)
         {
@@ -69,6 +74,16 @@ namespace Battles
             if (!IsActive || _battleManager == null || _battleManager.Outcome == BattleOutcome.Ongoing)
                 return;
 
+            // 결과 창이 뜰 때까지는 다시 하기 · 편성 바꾸기도 받지 않는다.
+            if (_resultDelayLeft > 0f)
+            {
+                _resultDelayLeft -= Time.unscaledDeltaTime;
+                if (_resultDelayLeft > 0f)
+                    return;
+
+                ShowResult(_battleManager.Outcome);
+            }
+
             if (BattleSetupFlow.IsSetupScene && WasSetupPressed())
             {
                 BattleSetupFlow.OpenSetup();
@@ -85,7 +100,9 @@ namespace Battles
 
         private void OnBattleEnded(BattleOutcome outcome)
         {
-            ShowResult(outcome);
+            _resultDelayLeft = outcome == BattleOutcome.Victory ? VictoryResultDelaySec : 0f;
+            if (_resultDelayLeft <= 0f)
+                ShowResult(outcome);
         }
 
         // 판이 끝난 뒤의 이벤트(남은 쪽이 서서 기다리는 동안)는 세지 않는다.

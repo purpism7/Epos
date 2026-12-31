@@ -149,7 +149,8 @@ namespace Battles
 
         private void OnBattleEvent(BattleEvent battleEvent)
         {
-            if (!IsActive || _battleManager == null)
+            // 판이 끝난 뒤에도 틱은 돌아 예고하던 궁극기가 떨어진다 — 결과를 읽는 동안에는 띄우지 않는다.
+            if (!IsActive || _battleManager == null || _battleManager.Outcome != BattleOutcome.Ongoing)
                 return;
 
             switch (battleEvent.Kind)

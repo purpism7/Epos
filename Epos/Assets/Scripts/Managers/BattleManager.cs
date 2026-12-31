@@ -72,6 +72,9 @@ namespace Managers
         /// </summary>
         public event System.Action<BattleEvent> OnBattleEvent = null;
 
+        /// <summary>궁극기 · 연계기가 맞는 순간의 조용함(0 = 평소 · 1 = 맞는 순간). 강공격 예고 원을 흐리게만 한다 — 시뮬은 모른다.</summary>
+        public float Hush { get; set; } = 0f;
+
         public event System.Action<BattleOutcome> OnBattleEnded = null;
 
         public BattleOutcome Outcome { get; private set; } = BattleOutcome.Ongoing;
@@ -407,7 +410,7 @@ namespace Managers
 
                 // 표적(없으면 null) — 원거리 강공격 예고를 표적 발밑에 그린다.
                 _simulation.TryGetUnit(unit.TargetId, out var target);
-                _presenters[unitId].Present(unit, _simulation.CurrentTick, target, _tickAccumulator.PendingFraction);
+                _presenters[unitId].Present(unit, _simulation.CurrentTick, target, _tickAccumulator.PendingFraction, Hush);
             }
         }
 

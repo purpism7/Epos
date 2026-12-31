@@ -85,6 +85,9 @@ namespace Battles
         private Sprite _tail;
         private Sprite _dot;
 
+        /// <summary>맞는 순간의 조용함(0 = 평소 · 1 = 맞는 순간). 클수록 말풍선이 투명하다.</summary>
+        public float Hush { get; set; } = 0f;
+
         /// <param name="font">한글 글리프가 있는 글꼴. null 이면 TMP 기본 글꼴(한글이 네모로 보일 수 있음).</param>
         public void Initialize(IBattleManager battleManager, TMP_FontAsset font, int ticksPerSecond)
         {
@@ -151,7 +154,7 @@ namespace Battles
                 float alpha = bubble.Age <= fadeStart ? 1f : Mathf.Clamp01((bubble.Life - bubble.Age) / FadeSec);
                 if (bubble.Form == SpeechForm.Whisper)
                     alpha *= Mathf.Clamp01(bubble.Age / (PopSec * 3f));   // 속말은 천천히 나타난다
-                SetAlpha(bubble, alpha);
+                SetAlpha(bubble, alpha * (1f - Mathf.Clamp01(Hush)));
             }
         }
 

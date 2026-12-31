@@ -1,5 +1,6 @@
 using UnityEngine;
 
+using Battles.HitFeel;
 using Battles.Simulation;
 using Characters;
 
@@ -71,6 +72,7 @@ namespace Battles
         private readonly int _groundLayerId = 0;
         private readonly int _effectLayerId = 0;
         private readonly Transform _telegraphFill = null;
+        private readonly SpriteRenderer _telegraphFillRenderer = null;
         private readonly Transform _blockRing = null;
         private readonly Transform _blockFill = null;
         private readonly Transform[] _dashLines = new Transform[3];
@@ -114,6 +116,7 @@ namespace Battles
             _telegraphFill = CreateSprite("TelegraphFill", root, GetDiscSprite(), TelegraphFillColor, groundLayer, GroundSortingOrder);
             _telegraphRing = CreateSprite("TelegraphRing", root, GetRingSprite(), TelegraphRingColor, groundLayer, GroundSortingOrder + 1);
             _telegraphRingRenderer = _telegraphRing.GetComponent<SpriteRenderer>();
+            _telegraphFillRenderer = _telegraphFill.GetComponent<SpriteRenderer>();
             _blockFill = CreateSprite("BlockFill", root, GetDiscSprite(), BlockFillColor, effectLayer, EffectSortingOrder - 1);
             _blockFill.localScale = new Vector3(BlockRingRadius * 2f, BlockRingRadius * 2f, 1f);
             _blockRing = CreateSprite("BlockRing", root, GetBlockRingSprite(), BlockRingColor, effectLayer, EffectSortingOrder);
@@ -183,7 +186,7 @@ namespace Battles
         }
 
         /// <summary>프레임마다(위치를 옮긴 뒤) 부른다. currentTick = 시뮬의 마지막 틱 · target = 지금 표적(원거리 강공격 예고 자리 — 없으면 null).</summary>
-        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null)
+        public void Present(BattleUnit unit, int currentTick, BattleUnit target = null, float hush = 0f)
         {
             if (unit == null || _root == null)
                 return;
@@ -196,7 +199,7 @@ namespace Battles
             }
 
             PresentDust();
-            PresentTelegraph(unit, currentTick, target);
+            PresentTelegraph(unit, currentTick, target, HitFeelTuning.TelegraphStrength(hush));
             bool isBlocking = unit.Activity == BattleUnitActivity.Blocking;
             SetActive(_blockRing, isBlocking);
             SetActive(_blockFill, isBlocking);
@@ -213,7 +216,8 @@ namespace Battles
 
         // 강공격 준비 중이면 닿는 거리 원 + 맞는 때로 차오르는 안쪽 원. 맞으면(또는 끊기면) 사라진다.
         // 원거리는 노린 표적 발밑에 작은 원(표적 자리는 틱마다 시뮬 자리 = 그 캐릭터의 그림 자리). 표적을 못 읽으면 예전처럼 공격자 발밑.
-        private void PresentTelegraph(BattleUnit unit, int currentTick, BattleUnit target)
+        // strength = 진하기 몫(궁극기 · 연계기가 맞는 순간에는 흐리게).
+        private void PresentTelegraph(BattleUnit unit, int currentTick, BattleUnit target, float strength)
         {
             int hitTick = unit.HeavyHitTick;
             bool show = hitTick != BattleUnit.NoTick;
@@ -253,6 +257,8 @@ namespace Battles
                 _telegraphFill.localPosition = Vector3.zero;
             }
 
+            SetStrength(_telegraphRingRenderer, TelegraphRingColor, strength);
+            SetStrength(_telegraphFillRenderer, TelegraphFillColor, strength);
             _telegraphRing.localScale = new Vector3(diameter, diameter, 1f);
             _telegraphFill.localScale = new Vector3(diameter * progress, diameter * progress, 1f);
         }
@@ -389,6 +395,15 @@ namespace Battles
                 SetActive(_dashLines[i], false);
             _dustTicks = NoDust;
             HideDust();
+        }
+
+        private static void SetStrength(SpriteRenderer renderer, Color color, float strength)
+        {
+            if (renderer == null)
+                return;
+
+            color.a *= strength;
+            renderer.color = color;
         }
 
         private static void SetActive(Transform target, bool active)

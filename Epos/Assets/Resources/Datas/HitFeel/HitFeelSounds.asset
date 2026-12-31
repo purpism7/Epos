@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58aa88c1d7b74265b0564544483acf12, type: 3}
+  m_Name: HitFeelSounds
+  m_EditorClassIdentifier: 
+  ultimate:
+  - {fileID: 8300000, guid: dbc17452b5c57c74381e22f45a9e5b2e, type: 3}
+  combo:
+  - {fileID: 8300000, guid: a76b32836dc7cc44aa9a52f0694ee199, type: 3}
+  finisher:
+  - {fileID: 8300000, guid: 878d46363e7e0164a8b8c68333f993dc, type: 3}
+  armor:
+  - {fileID: 8300000, guid: b68fb8a8662027c49a4aaf5a77b35ad6, type: 3}
+  - {fileID: 8300000, guid: a72c4d9b82c166d4a85013d162fd21ba, type: 3}
+  - {fileID: 8300000, guid: b30f0eef4c21e3d47b7bcc1b35a16887, type: 3}

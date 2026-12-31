@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 
 using Battles;
+using Battles.HitFeel;
 using Battles.Posture;
 using Battles.Setup;
 using Battles.Simulation;
@@ -29,6 +30,8 @@ namespace Managers
         private readonly BattleUltimateCutIn _ultimateCutIn = new BattleUltimateCutIn();
         private readonly BattleDispositionPostures _dispositionPostures = new BattleDispositionPostures();
         private readonly BattlePolicyHud _policyHud = new BattlePolicyHud();
+        private readonly BattleHitFeel _hitFeel = new BattleHitFeel();
+        private readonly HitFeelPanel _hitFeelPanel = new HitFeelPanel();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -58,6 +61,9 @@ namespace Managers
 
         [Tooltip("성향 몸짓 ⚑(할 일 2-4 · 가장 싼 꼴): 보호 · 라인 고수 · 후방 유지 · 후퇴 거부 · 돌파 성향의 기사가 서 있을 때 버릇을, 걷기 시작할 때 첫 동작을 그림에만 얹는다. 플레이 중에 끄고 켜며 견줄 수 있다.")]
         [SerializeField] private bool showDispositionPostures = true;
+
+        [Tooltip("타격감 ⚑(확정 원리 5절 — 궁극기 · 연계기 적중에만): 효과마다 끔 · 약 · 중 · 강. 플레이 중에 바꾸면 다음 적중부터 바로 바뀐다. 전투 결과에는 영향이 없다. 게임 안 조절 창(H)에서 고른 값이 이 기기에 남아 있으면 그 값이 여기를 덮는다(창의 «기본값으로»가 지운다).")]
+        [SerializeField] private HitFeelSettings hitFeel = new HitFeelSettings();
 
         private GameState _gameState = null;
 
@@ -101,6 +107,9 @@ namespace Managers
             _battleCamera?.Initialize(_battleManager, frameKnightBattle);
             _dispositionPostures?.Initialize(_battleManager);
             _policyHud?.Initialize(_battleManager, battleResultFont);
+            _hitFeelPanel?.Initialize(_battleManager, hitFeel, battleResultFont);
+            _hitFeel?.Initialize(_battleManager, _damageNumbers, _ultimateVisuals,
+                Resources.Load<HitFeelSoundBank>(HitFeelSoundBank.ResourcePath), rulesSettings.ToBattleRules().TicksPerSecond);
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Initialize(_battleManager);
 
@@ -122,6 +131,8 @@ namespace Managers
             _battleCamera?.Activate();
             _dispositionPostures?.Activate();
             _policyHud?.Activate();
+            _hitFeel?.Activate();
+            _hitFeelPanel?.Activate();
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Activate();
 
@@ -143,6 +154,8 @@ namespace Managers
             _battleCamera?.Deactivate();
             _dispositionPostures?.Deactivate();
             _policyHud?.Deactivate();
+            _hitFeel?.Deactivate();
+            _hitFeelPanel?.Deactivate();
             _occlusionOutlines?.Deactivate();
 
             base.Deactivate();
@@ -151,6 +164,18 @@ namespace Managers
         // Update is called once per frame
         void Update()
         {
+            // 타격감(표현): 지난 프레임에 그림 · 카메라에 얹은 어긋남을 먼저 걷는다(다른 것이 자리를 읽기 전에).
+            if (_hitFeel != null)
+            {
+                _hitFeel.Settings = hitFeel;
+                _hitFeel.BeginFrame();
+                _survivalMode.VictoryResultDelaySec = _hitFeel.VictoryResultDelaySec;
+                // 맞는 순간에는 말풍선 · 다른 궁극기와 강공격의 예고가 물러난다(누가 맞았는지 보이게).
+                _speechBubbles.Hush = _hitFeel.Hush;
+                _ultimateVisuals.Hush = _hitFeel.Hush;
+                _battleManager.Hush = _hitFeel.Hush;
+            }
+            _hitFeelPanel?.ChainUpdate();
             _characterManager?.ChainUpdate();
             _inputManager?.ChainUpdate();
             // 방침 단추(입력): 누르면 이 프레임의 틱부터 새 방침이다.
@@ -173,6 +198,8 @@ namespace Managers
                 _dispositionPostures.IsShown = showDispositionPostures;
                 _dispositionPostures.ChainUpdate();
             }
+            // 타격감(표현): 몸짓까지 얹은 그림에 멈칫 · 밀림을 더 얹고 번쩍임 · 파편 · 충격파를 낸다.
+            _hitFeel?.ChainUpdate();
             // 가려진 기사 윤곽(표현): 캐릭터 그림을 옮긴 뒤 가림을 잰다.
             if (_occlusionOutlines != null)
             {
@@ -191,6 +218,15 @@ namespace Managers
             }
             else
                 _cameraManager?.ChainLateUpdate();
+
+            // 화면 흔들림은 카메라가 자리를 잡은 뒤에 얹는다.
+            _hitFeel?.ChainLateUpdate();
+        }
+
+        // 장면이 바뀔 때 느린 장면(결정타)이 남지 않게.
+        private void OnDestroy()
+        {
+            _hitFeel?.Deactivate();
         }
 
         public void SetGameState(GameState gameState)
