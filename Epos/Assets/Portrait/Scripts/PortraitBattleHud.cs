@@ -47,6 +47,8 @@ namespace Epos.Portrait
         private struct Done { public int Slot; public Face Face; public byte[] Pixels; public string Error; }
 
         private static PortraitBattleHud current;
+        // 얹어 둔 평소 얼굴(장면을 다시 읽어도 남는다): 편성 화면이 떠 있는 동안 얹은 것을 전투가 이어 쓴다. 한 장 약 0.4MB.
+        private static readonly ConcurrentDictionary<(int Index, BattleTeam Team), byte[]> normalFaces = new ConcurrentDictionary<(int Index, BattleTeam Team), byte[]>();
         private readonly List<Slot> slots = new List<Slot>();
         private readonly ConcurrentQueue<Done> done = new ConcurrentQueue<Done>();
         private CancellationTokenSource cancel;
@@ -121,25 +123,40 @@ namespace Epos.Portrait
             string manifest = Resources.Load<TextAsset>("Portrait/manifest").text;
             var blobs = new Dictionary<string, byte[]> { { "hair", Resources.Load<TextAsset>("Portrait/parts_hair").bytes }, { "face", Resources.Load<TextAsset>("Portrait/parts_face").bytes } };
             cancel = new CancellationTokenSource(); CancellationToken token = cancel.Token;
+            List<BattleTeam> teams = slots.ConvertAll(s => s.Team);
             int workers = Mathf.Clamp(SystemInfo.processorCount - 1, 1, MaxWorkers);
-            for (int w = 0; w < workers; w++) { int first = w; Task.Run(() => ComposeSome(manifest, blobs, specs, first, workers, token), token); }
+            for (int w = 0; w < workers; w++) { int first = w; Task.Run(() => ComposeSome(manifest, blobs, specs, teams, first, workers, token), token); }
         }
 
-        // 뒤에서: 일꾼마다 제 몫의 유닛을 차례로 — 유닛 하나의 표정 다섯을 이어서 얹는다(같은 인물은 바뀌지 않는 층을 다시 쓰므로 빠르다 · 평소 얼굴 먼저).
-        private void ComposeSome(string manifest, Dictionary<string, byte[]> blobs, List<PortraitSpec> specs, int first, int step, CancellationToken token)
+        // 뒤에서: 일꾼마다 제 몫의 유닛의 평소 얼굴을 먼저 다 얹는다(빈 칸이 오래 남지 않게). 나머지 표정은 그 뒤에 유닛 하나씩 이어서
+        // — 같은 인물은 바뀌지 않는 층을 다시 쓰므로 빠르다. 마지막에 얹은 유닛부터 거꾸로 가면 그 층도 버리지 않는다.
+        private void ComposeSome(string manifest, Dictionary<string, byte[]> blobs, List<PortraitSpec> specs, List<BattleTeam> teams, int first, int step, CancellationToken token)
         {
             try
             {
                 var composer = new PortraitComposer(new PartStore(manifest, b => blobs[b]));
+                int last = first;
                 for (int i = first; i < specs.Count; i += step)
-                    for (int f = 0; f < FaceExpression.Length; f++)
+                {
+                    if (token.IsCancellationRequested) return;
+                    byte[] pixels;
+                    if (!normalFaces.TryGetValue((i, teams[i]), out pixels)) normalFaces[(i, teams[i])] = pixels = ComposeOne(composer, specs[i], Face.Normal);
+                    done.Enqueue(new Done { Slot = i, Face = Face.Normal, Pixels = pixels }); last = i;
+                }
+                for (int i = last; i >= first; i -= step)
+                    for (int f = (int)Face.Normal + 1; f < FaceExpression.Length; f++)
                     {
-                        if (token.IsCancellationRequested) return;
-                        PortraitSpec s = specs[i]; s.Expression = FaceExpression[f];
-                        done.Enqueue(new Done { Slot = i, Face = (Face)f, Pixels = Halve(composer.Compose(s)) });
+                        if (i >= specs.Count || token.IsCancellationRequested) return;
+                        done.Enqueue(new Done { Slot = i, Face = (Face)f, Pixels = ComposeOne(composer, specs[i], (Face)f) });
                     }
             }
             catch (Exception e) { done.Enqueue(new Done { Error = e.ToString() }); }
+        }
+
+        private static byte[] ComposeOne(PortraitComposer composer, PortraitSpec spec, Face face)
+        {
+            spec.Expression = FaceExpression[(int)face];
+            return Halve(composer.Compose(spec));
         }
 
         /// <summary>반으로 줄인다(네 점의 평균) · 줄의 차례를 유니티 텍스처에 맞게 뒤집는다(아래에서 위로).</summary>
