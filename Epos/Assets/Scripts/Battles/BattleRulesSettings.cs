@@ -202,6 +202,24 @@ namespace Battles
         [Tooltip("한 번에 호응하는 기사 수의 끝. ⚑ 2")]
         [Min(0)] [SerializeField] private int comboMaxResponders = 2;
 
+        [Header("팀 방침 ⚑ — 우리 편만 쓴다(적은 방침이 없다). 공격형 · 방어형은 통의 값에서 출발해(반경 × 몸 반경 비 1.78) 셋의 세기를 맞췄다")]
+        [Tooltip("방침을 바꾼 뒤 다시 바꿀 수 있기까지(초 · 🔵 5~8초). ⚑ 6(통)")]
+        [Min(0f)] [SerializeField] private float policyCooldownSec = 6f;
+        [Tooltip("유연형: «함께 치기»(동료가 이미 겨눈 적) 가중에 더한다. 클수록 한 적에게 모인다. ⚑ 0.4(0.2 = 약하게)")]
+        [SerializeField] private float flexibleAllyTargetAdd = 0.4f;
+        [Tooltip("공격형: «깊이»(적 진형의 뒤쪽) 가중에 더한다. ⚑ 0.8(통 0.1 — 0.5 까지는 바꿔도 표적이 거의 안 바뀐다)")]
+        [SerializeField] private float offensiveDepthAdd = 0.8f;
+        [Tooltip("공격형: 성향 구역(라인 고수 · 보호 우선 · 후방 유지)의 반경에 더한다. ⚑ 1.3(통 1.5 × 1.78 = 2.7 의 절반 — 그대로면 공격형이 너무 세다)")]
+        [SerializeField] private float offensiveRadiusAdd = 1.3f;
+        [Tooltip("공격형: 물러섬 문턱(HP 비)에 더한다. 음수 = 덜 물러섬. ⚑ −0.05(통 −0.1 의 절반)")]
+        [Range(-1f, 1f)] [SerializeField] private float offensiveRetreatHpAdd = -0.05f;
+        [Tooltip("방어형: «아군 위협»(약한 아군에 가까운 적 · 지금 그를 때리는 적이면 가장 크게) 가중에 더한다. 방어형은 원거리 아군을 더 약하게 친다. ⚑ 0.4(통 0.6 — 그대로면 방어형이 너무 세다)")]
+        [SerializeField] private float defensiveAllyThreatAdd = 0.4f;
+        [Tooltip("방어형: 성향 구역의 반경에 더한다. 음수 = 좁아짐. ⚑ −1.8(통 −1.0)")]
+        [SerializeField] private float defensiveRadiusAdd = -1.8f;
+        [Tooltip("방어형: 물러섬 문턱(HP 비)에 더한다. 양수 = 일찍 물러섬. ⚑ 0.1(통)")]
+        [Range(-1f, 1f)] [SerializeField] private float defensiveRetreatHpAdd = 0.1f;
+
         public BattleRules ToBattleRules()
         {
             return new BattleRules(ticksPerSecond, decisionSec);
@@ -251,7 +269,17 @@ namespace Battles
                 ultimateMinDistance, ultimateMaxDistance, ultimateChargeSpeed, ultimateRecoverSec, ultimateKnockbackSec, ultimateSaveSec);
             var combo = new ComboRules(comboEnabled, comboNear, comboFollowShare, comboWidenShare, comboMaxResponders);
             return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones,
-                kite, activeSkill, ultimate, combo);
+                kite, activeSkill, ultimate, combo, ToPolicyRules());
+        }
+
+        private TeamPolicyRules ToPolicyRules()
+        {
+            return new TeamPolicyRules(policyCooldownSec,
+                new TeamPolicyEffect(new[] { new KeyValuePair<JudgementAxis, float>(JudgementAxis.AllyTarget, flexibleAllyTargetAdd) }, 0f, 0f),
+                new TeamPolicyEffect(new[] { new KeyValuePair<JudgementAxis, float>(JudgementAxis.Depth, offensiveDepthAdd) },
+                    offensiveRadiusAdd, offensiveRetreatHpAdd),
+                new TeamPolicyEffect(new[] { new KeyValuePair<JudgementAxis, float>(JudgementAxis.AllyThreat, defensiveAllyThreatAdd) },
+                    defensiveRadiusAdd, defensiveRetreatHpAdd, true, true));
         }
     }
 

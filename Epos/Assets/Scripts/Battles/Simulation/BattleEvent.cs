@@ -47,6 +47,8 @@ namespace Battles.Simulation
         UltHit = 14,
         /// <summary>호응. Source = 호응한 유닛(B), Target = 궁극기를 쓴 유닛(A), Value = ComboAction(0 따라 찍기 · 1 넓히기), Position = 조준점. 참여 순서대로.</summary>
         Combo = 15,
+        /// <summary>팀 방침이 바뀜(그 편의 서 있는 유닛마다 하나씩). Source = 그 유닛, Target = NoId, Value = 새 방침(TeamPolicy), Position = 그 유닛 자리. 같은 틱에 모두 다시 판단한다.</summary>
+        PolicyChanged = 16,
     }
 
     /// <summary>시뮬이 한 틱 동안 모았다가 틱이 끝난 뒤 내주는 가벼운 이벤트 {키, 틱, 주체, 대상, 값, 좌표}. 값 형식이라 만들어도 힙을 쓰지 않는다.</summary>

@@ -5,6 +5,7 @@ using UnityEngine;
 using Battles;
 using Battles.Posture;
 using Battles.Setup;
+using Battles.Simulation;
 using Characters.Data;
 using Commons;
 using GameStates;
@@ -27,6 +28,7 @@ namespace Managers
         private readonly BattleUltimateVisuals _ultimateVisuals = new BattleUltimateVisuals();
         private readonly BattleUltimateCutIn _ultimateCutIn = new BattleUltimateCutIn();
         private readonly BattleDispositionPostures _dispositionPostures = new BattleDispositionPostures();
+        private readonly BattlePolicyHud _policyHud = new BattlePolicyHud();
 
         [Tooltip("전투 규칙 ⚑(임시값): 1초 틱 수 · 표적을 다시 고르는 주기 · 표적 점수(가중 · 여유). 플레이를 시작할 때 한 번 읽는다.")]
         [SerializeField] private BattleRulesSettings battleRules = new BattleRulesSettings();
@@ -87,7 +89,8 @@ namespace Managers
             
             var rulesSettings = battleRules ?? new BattleRulesSettings();
             _battleManager?.Initialize(_characterManager, rulesSettings.ToBattleRules(), rulesSettings.ToTargetScoreRules(),
-                rulesSettings.ToHeavyAttackRules(), rulesSettings.ToJudgementRules(), logBattleEvents, new ResourcesCharacterDataSource());
+                rulesSettings.ToHeavyAttackRules(), rulesSettings.ToJudgementRules(), logBattleEvents, new ResourcesCharacterDataSource(),
+                BattleSetupFlow.IsSetupScene && BattleSetupFlow.Selection != null ? BattleSetupFlow.Selection.AllyPolicy : TeamPolicy.Flexible);
             _survivalMode?.Initialize(_battleManager, new BattleResultView(battleResultFont), rulesSettings.ToBattleRules().TicksPerSecond);
             _damageNumbers?.Initialize(_battleManager, battleResultFont);
             _rangedBolts?.Initialize(_battleManager, rulesSettings.ToBattleRules().TicksPerSecond);
@@ -97,6 +100,7 @@ namespace Managers
                 _speechBubbles?.Initialize(_battleManager, battleResultFont, rulesSettings.ToBattleRules().TicksPerSecond);
             _battleCamera?.Initialize(_battleManager, frameKnightBattle);
             _dispositionPostures?.Initialize(_battleManager);
+            _policyHud?.Initialize(_battleManager, battleResultFont);
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Initialize(_battleManager);
 
@@ -117,6 +121,7 @@ namespace Managers
             _speechBubbles?.Activate();
             _battleCamera?.Activate();
             _dispositionPostures?.Activate();
+            _policyHud?.Activate();
             if (showOcclusionOutlines)
                 _occlusionOutlines?.Activate();
 
@@ -137,6 +142,7 @@ namespace Managers
             _speechBubbles?.Deactivate();
             _battleCamera?.Deactivate();
             _dispositionPostures?.Deactivate();
+            _policyHud?.Deactivate();
             _occlusionOutlines?.Deactivate();
 
             base.Deactivate();
@@ -147,6 +153,8 @@ namespace Managers
         {
             _characterManager?.ChainUpdate();
             _inputManager?.ChainUpdate();
+            // 방침 단추(입력): 누르면 이 프레임의 틱부터 새 방침이다.
+            _policyHud?.ChainUpdate();
             // 입력(이동 의도)을 읽은 뒤 고정 틱을 돌리고 결과를 캐릭터 그림에 옮긴다.
             _battleManager?.ChainUpdate();
             // 판 흐름(끝났으면 결과 · R 다시 하기). 다시 하면 다음 프레임부터 새 판의 틱이 돈다.

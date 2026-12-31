@@ -103,20 +103,23 @@ namespace Battles.Simulation
 
     /// <summary>
     /// 판단 6단계(1~3단계 — 후보 · 점수 · 물러섬)의 규칙. 성향 칸이 있는 유닛만 쓴다. 만든 뒤 바뀌지 않는다(시뮬이 판단 차례마다 읽기만 한다).
-    /// 표적 점수 = 100 × Σ(w·x) ÷ Σw · w = max(0, 기본 w × 성향 곱 + 성향 더함)(판단 명세 3-2 · 3-5). 임무 · 방침 · 외침의 더함은 아직 없다(0).
+    /// 표적 점수 = 100 × Σ(w·x) ÷ Σw · w = max(0, 기본 w × 성향 곱 + 성향 더함 + 방침 더함)(판단 명세 3-2 · 3-5). 임무 · 외침의 더함은 아직 없다(0).
     /// 잘못된 값(음수 · NaN · 무한대)은 안전한 값으로 고쳐 쓴다.
     /// </summary>
     public sealed class JudgementRules
     {
-        public const int AxisCount = 9;
+        public const int AxisCount = 10;
         public const int DispositionCount = 11;
+        public const int PolicyCount = 4;
 
         private const float MinRadius = 0.01f;
 
-        // [성향 × AxisCount + 축] 마지막 가중 · [성향] 가중 합계 · [성향] 물러섬 문턱 천분율(0 = 물러서지 않음).
-        private readonly float[] _weights = new float[DispositionCount * AxisCount];
-        private readonly float[] _weightSums = new float[DispositionCount];
-        private readonly int[] _retreatPermille = new int[DispositionCount];
+        // [줄 × AxisCount + 축] 마지막 가중 · [줄] 가중 합계 · [줄] 물러섬 문턱 천분율(0 = 물러서지 않음) · [방침] 구역 반경에 더하는 값.
+        // 줄 = 방침 × DispositionCount + 성향(방침 없음이 0 이라 앞의 DispositionCount 줄 = 방침 없는 값).
+        private readonly float[] _weights = new float[PolicyCount * DispositionCount * AxisCount];
+        private readonly float[] _weightSums = new float[PolicyCount * DispositionCount];
+        private readonly int[] _retreatPermille = new int[PolicyCount * DispositionCount];
+        private readonly float[] _radiusAdds = new float[PolicyCount];
 
         /// <summary>거리 · 아군 위협 축을 0~1 로 펴는 반경.</summary>
         public float NormalizeRadius { get; }
@@ -140,6 +143,8 @@ namespace Battles.Simulation
         public UltimateRules Ultimate { get; }
         /// <summary>호응(짝은 BattleSimulation.AddBond).</summary>
         public ComboRules Combo { get; }
+        /// <summary>팀 방침(방침 없음 = 더하는 것 없음).</summary>
+        public TeamPolicyRules Policy { get; }
 
         /// <param name="scoreRules">기본 셋(거리 · 잃은 HP · 유지)의 가중 · 정규화 반경 · 여유 — 성향 없는 유닛의 표적 점수와 같은 값.</param>
         /// <param name="tilts">성향 기울임 줄(없는 줄 = 곱 1 · 더함 0). 같은 성향 · 축이 둘이면 뒤의 것.</param>
@@ -147,7 +152,7 @@ namespace Battles.Simulation
         public JudgementRules(TargetScoreRules scoreRules, float clusterRadius, int clusterMax, float depthMinSpan, float engagedSlack,
             RetreatRules retreat, IReadOnlyList<DispositionTilt> tilts, IReadOnlyList<KeyValuePair<BattleDisposition, float>> retreatHpByDisposition,
             ZoneRules zones, KiteRules? kite = null, ActiveSkillRules? activeSkill = null,
-            UltimateRules? ultimate = null, ComboRules? combo = null)
+            UltimateRules? ultimate = null, ComboRules? combo = null, TeamPolicyRules? policy = null)
         {
             NormalizeRadius = Mathf.Max(MinRadius, FiniteNonNegative(scoreRules.NormalizeRadius));
             SwitchMargin = FiniteNonNegative(scoreRules.SwitchMargin);
@@ -164,6 +169,7 @@ namespace Battles.Simulation
             ActiveSkill = activeSkill ?? ActiveSkillRules.Default;
             Ultimate = ultimate ?? UltimateRules.Default;
             Combo = combo ?? ComboRules.Default;
+            Policy = policy ?? TeamPolicyRules.Default;
 
             var baseWeights = new float[AxisCount];
             baseWeights[(int)JudgementAxis.Dist] = FiniteNonNegative(scoreRules.DistanceWeight);
@@ -189,21 +195,6 @@ namespace Battles.Simulation
                 }
             }
 
-            for (int d = 0; d < DispositionCount; d++)
-            {
-                float sum = 0f;
-                for (int a = 0; a < AxisCount; a++)
-                {
-                    int index = d * AxisCount + a;
-                    float weight = baseWeights[a] * multiply[index] + add[index];
-                    weight = weight > 0f ? weight : 0f;
-                    _weights[index] = weight;
-                    sum += weight;
-                }
-
-                _weightSums[d] = sum;
-            }
-
             int baseRetreat = ToPermille(retreat.BaseHpRatio);
             for (int d = 0; d < DispositionCount; d++)
                 _retreatPermille[d] = baseRetreat;
@@ -217,36 +208,85 @@ namespace Battles.Simulation
                         _retreatPermille[(int)pair.Key] = ToPermille(pair.Value);
                 }
             }
+
+            for (int p = 0; p < PolicyCount; p++)
+                FillPolicy((TeamPolicy)p, baseWeights, multiply, add);
         }
 
-        /// <summary>성향의 축 가중(0 이상).</summary>
-        public float Weight(BattleDisposition disposition, JudgementAxis axis)
+        // 방침 하나의 줄들(성향마다): 가중 = max(0, 기본 × 성향 곱 + 성향 더함 + 방침 더함) · 물러섬 문턱 = 방침 없는 문턱 + 방침 더함.
+        private void FillPolicy(TeamPolicy policy, float[] baseWeights, float[] multiply, float[] add)
         {
-            return IsValid(disposition) && (uint)axis < AxisCount ? _weights[(int)disposition * AxisCount + (int)axis] : 0f;
+            var effect = Policy.EffectOf(policy);
+            _radiusAdds[(int)policy] = FiniteOr(effect.RadiusAdd, 0f);
+
+            var policyAdd = new float[AxisCount];
+            for (int i = 0; i < effect.WeightAdds.Count; i++)
+            {
+                var pair = effect.WeightAdds[i];
+                if ((uint)pair.Key < AxisCount)
+                    policyAdd[(int)pair.Key] = FiniteOr(pair.Value, 0f);
+            }
+
+            int retreatAdd = Mathf.RoundToInt(Mathf.Clamp(FiniteOr(effect.RetreatHpAdd, 0f), -1f, 1f) * 1000f);
+            for (int d = 0; d < DispositionCount; d++)
+            {
+                int row = RowOf((BattleDisposition)d, policy);
+                float sum = 0f;
+                for (int a = 0; a < AxisCount; a++)
+                {
+                    int index = d * AxisCount + a;
+                    float weight = baseWeights[a] * multiply[index] + add[index] + policyAdd[a];
+                    weight = weight > 0f ? weight : 0f;
+                    _weights[row * AxisCount + a] = weight;
+                    sum += weight;
+                }
+
+                _weightSums[row] = sum;
+
+                if (policy == TeamPolicy.None)
+                    continue;
+
+                // 물러서지 않는 성향(문턱 0 — 후퇴 거부)은 방침과 상관없이 버틴다. 성향이 빈 유닛도 방침이 있다고 물러서기 시작하지 않는다 ⚑.
+                int own = _retreatPermille[d];
+                bool neverRetreats = own <= 0 || d == (int)BattleDisposition.None;
+                _retreatPermille[row] = neverRetreats ? 0 : Mathf.Clamp(own + retreatAdd, 0, 1000);
+            }
         }
 
-        /// <summary>성향의 가중 합계(Σw). 0 이면 점수는 늘 0.</summary>
-        public float WeightSum(BattleDisposition disposition)
+        /// <summary>성향(과 팀 방침)의 축 가중(0 이상).</summary>
+        public float Weight(BattleDisposition disposition, JudgementAxis axis, TeamPolicy policy = TeamPolicy.None)
         {
-            return IsValid(disposition) ? _weightSums[(int)disposition] : 0f;
+            return IsValid(disposition) && IsValid(policy) && (uint)axis < AxisCount ? _weights[RowOf(disposition, policy) * AxisCount + (int)axis] : 0f;
         }
 
-        /// <summary>성향의 물러섬 문턱 천분율(정수로 견준다 — 실수 곱이면 문턱에 딱 걸친 HP 가 최대 HP 에 따라 갈린다). 0 = 물러서지 않음.</summary>
-        public int RetreatHpPermille(BattleDisposition disposition)
+        /// <summary>성향(과 팀 방침)의 가중 합계(Σw). 0 이면 점수는 늘 0.</summary>
+        public float WeightSum(BattleDisposition disposition, TeamPolicy policy = TeamPolicy.None)
         {
-            return IsValid(disposition) ? _retreatPermille[(int)disposition] : 0;
+            return IsValid(disposition) && IsValid(policy) ? _weightSums[RowOf(disposition, policy)] : 0f;
+        }
+
+        /// <summary>방침을 얹은 구역 반경(0 아래로는 내려가지 않는다).</summary>
+        public float ZoneRadius(float radius, TeamPolicy policy)
+        {
+            return IsValid(policy) ? Mathf.Max(0f, radius + _radiusAdds[(int)policy]) : radius;
+        }
+
+        /// <summary>성향(과 팀 방침)의 물러섬 문턱 천분율(정수로 견준다 — 실수 곱이면 문턱에 딱 걸친 HP 가 최대 HP 에 따라 갈린다). 0 = 물러서지 않음.</summary>
+        public int RetreatHpPermille(BattleDisposition disposition, TeamPolicy policy = TeamPolicy.None)
+        {
+            return IsValid(disposition) && IsValid(policy) ? _retreatPermille[RowOf(disposition, policy)] : 0;
         }
 
         /// <summary>
         /// 축 값(0~1, AxisCount 칸 · 축 번호 차례)으로 점수(0~100)를 낸다. 시험에서 명세의 손 계산과 견줄 수 있게 따로 둔다.
         /// </summary>
-        public float Score(BattleDisposition disposition, IReadOnlyList<float> axisValues)
+        public float Score(BattleDisposition disposition, IReadOnlyList<float> axisValues, TeamPolicy policy = TeamPolicy.None)
         {
-            float sum = WeightSum(disposition);
+            float sum = WeightSum(disposition, policy);
             if (!(sum > 0f) || axisValues == null)
                 return 0f;
 
-            int offset = (int)disposition * AxisCount;
+            int offset = RowOf(disposition, policy) * AxisCount;
             float weighted = 0f;
             int count = Mathf.Min(AxisCount, axisValues.Count);
             for (int a = 0; a < count; a++)
@@ -292,9 +332,19 @@ namespace Battles.Simulation
             return new JudgementRules(scoreRules, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default, DefaultTilts, DefaultRetreatHp, ZoneRules.Default);
         }
 
+        private static int RowOf(BattleDisposition disposition, TeamPolicy policy)
+        {
+            return (int)policy * DispositionCount + (int)disposition;
+        }
+
         private static bool IsValid(BattleDisposition disposition)
         {
             return (uint)disposition < DispositionCount;
+        }
+
+        private static bool IsValid(TeamPolicy policy)
+        {
+            return (uint)policy < PolicyCount;
         }
 
         // 0~1 비를 천분율로(반올림). NaN · 음수 = 0.

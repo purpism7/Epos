@@ -20,7 +20,7 @@ namespace Battles.Setup
     }
 
     /// <summary>
-    /// 편성 화면에서 고른 것(순수 — 장면 · 화면을 모른다): 우리 기사 3명까지의 칸과 성향 · 적 기사의 성향(장면 오브젝트 이름으로).
+    /// 편성 화면에서 고른 것(순수 — 장면 · 화면을 모른다): 우리 기사 3명까지의 칸과 성향 · 우리 팀 방침 · 적 기사의 성향(장면 오브젝트 이름으로).
     /// 장면을 다시 읽어도 남도록 BattleSetupFlow 가 들고 있는다.
     /// </summary>
     public sealed class BattleSetupSelection
@@ -32,6 +32,9 @@ namespace Battles.Setup
         private readonly HashSet<int> _takenCells = new HashSet<int>();
 
         public IReadOnlyList<BattleSetupSlot> Allies => _allies;
+
+        /// <summary>전투를 시작할 때의 우리 팀 방침(처음 = 유연형 · 전투 중에도 바꿀 수 있다).</summary>
+        public TeamPolicy AllyPolicy { get; set; } = TeamPolicy.Flexible;
 
         public bool IsFull => _allies.Count >= MaxKnights;
 

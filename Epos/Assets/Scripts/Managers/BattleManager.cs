@@ -38,6 +38,15 @@ namespace Managers
 
         /// <summary>caster 가 궁극기를 쓸 때 responder 가 특화 짝으로 호응하면 그 전용 이름(예: 공명 강타). 범용 · 짝 없음이면 false.</summary>
         bool TryGetComboName(int casterId, int responderId, out string name);
+
+        /// <summary>우리 편의 지금 팀 방침.</summary>
+        TeamPolicy AllyPolicy { get; }
+
+        /// <summary>우리 편이 방침을 다시 바꿀 수 있기까지 남은 시간(전투 시간 초 · 0 = 지금 바꿀 수 있다).</summary>
+        float AllyPolicyCooldownLeftSec { get; }
+
+        /// <summary>우리 편의 방침을 바꾼다. 다음 틱에 모두가 다시 판단한다. 같은 방침 · 쿨이 덜 끝남 · 끝난 판 · 틱을 돌리는 도중이면 false.</summary>
+        bool TryChangeAllyPolicy(TeamPolicy policy);
     }
     
     /// <summary>
@@ -86,14 +95,19 @@ namespace Managers
         private TickAccumulator _tickAccumulator = null;
         private bool _logEvents = false;
         private bool _isRunningTicks = false;
+        // 판을 시작할 때의 우리 방침(편성에서 고른 것). 다시 하기도 여기서 시작한다.
+        private TeamPolicy _allyStartPolicy = TeamPolicy.Flexible;
         private ICharacterDataSource _characterData = null;
 
         /// <param name="characterData">캐릭터 데이터(판을 시작할 때마다 읽는다). null 이면 캐릭터 인스펙터 능력치만 쓴다.</param>
         /// <param name="heavyRules">예고 강공격과 막기 · 대시 · 패링 규칙.</param>
         /// <param name="judgementRules">성향 판단 규칙(물러섬 · 성향 기울임). null 이면 성향을 쓰지 않는다.</param>
+        /// <param name="allyStartPolicy">판을 시작할 때의 우리 편 방침. 적은 방침이 없다 ⚑.</param>
         public void Initialize(CharacterManager characterManager, BattleRules rules, TargetScoreRules targetScoreRules,
-            HeavyAttackRules heavyRules, JudgementRules judgementRules, bool logEvents, ICharacterDataSource characterData)
+            HeavyAttackRules heavyRules, JudgementRules judgementRules, bool logEvents, ICharacterDataSource characterData,
+            TeamPolicy allyStartPolicy = TeamPolicy.Flexible)
         {
+            _allyStartPolicy = allyStartPolicy;
             _characterData = characterData;
             _characters.Clear();
             _presenters.Clear();
@@ -198,6 +212,18 @@ namespace Managers
             return _comboNames.TryGetValue((casterId, responderId), out name);
         }
 
+        public TeamPolicy AllyPolicy => _simulation?.GetPolicy(BattleTeam.Ally) ?? TeamPolicy.Flexible;
+
+        public float AllyPolicyCooldownLeftSec => _simulation != null
+            ? _simulation.GetPolicyCooldownLeft(BattleTeam.Ally) / (float)_simulation.TicksPerSecond
+            : 0f;
+
+        public bool TryChangeAllyPolicy(TeamPolicy policy)
+        {
+            return _simulation != null && !_isRunningTicks && Outcome == BattleOutcome.Ongoing
+                && _simulation.TryChangePolicy(BattleTeam.Ally, policy);
+        }
+
         // 전투에 들어갈 캐릭터와 처음 편 · 자리를 한 번 적어 둔다(다시 하기도 이 배치를 쓴다).
         private void CollectCharacters(CharacterManager characterManager)
         {
@@ -256,6 +282,7 @@ namespace Managers
                 Debug.Assert(unitId == i, "[BattleManager] 유닛 번호와 캐릭터 칸 번호가 어긋났습니다.");
             }
 
+            _simulation.SetStartPolicy(BattleTeam.Ally, _allyStartPolicy);
             CollectUnitNames(characterData);
             AddBonds(characterData);
         }
@@ -433,6 +460,10 @@ namespace Managers
                 case BattleEventKind.RetreatStart:
                 case BattleEventKind.RetreatEnd:
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} {battleEvent.Kind}");
+                    break;
+
+                case BattleEventKind.PolicyChanged:
+                    Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} 방침 → {(TeamPolicy)battleEvent.Value}");
                     break;
 
                 case BattleEventKind.Intent:

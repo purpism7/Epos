@@ -24,6 +24,8 @@ namespace Battles.Speech
         Retreat = 12,
         /// <summary>물러섬이 끝나 돌아옴.</summary>
         Return = 13,
+        /// <summary>동료가 치는 적을 함께 침(유연형 방침).</summary>
+        Together = 14,
     }
 
     /// <summary>말풍선 꼴(«판단이 읽히게 한 장» 4-1 — 시험 A 는 셋만).</summary>
@@ -62,6 +64,7 @@ namespace Battles.Speech
             { SpeechTrigger.Chase, new[] { "안 놓친다!", "도망 못 가!", "쫓는다!" } },
             { SpeechTrigger.Retreat, new[] { "빠진다…!", "물러선다", "잠시 뺀다" } },
             { SpeechTrigger.Return, new[] { "다시 간다", "돌아왔다", "다시 붙는다" } },
+            { SpeechTrigger.Together, new[] { "같이 치자!", "함께 친다!", "저놈부터!" } },
         };
 
         private static readonly Dictionary<(BattleDisposition, SpeechTrigger), string[]> ToneLines = new Dictionary<(BattleDisposition, SpeechTrigger), string[]>
@@ -106,7 +109,7 @@ namespace Battles.Speech
             return DefaultLines.TryGetValue(trigger, out var lines) ? lines : System.Array.Empty<string>();
         }
 
-        /// <summary>계기의 꼴: 쫓기 · 결투 · 반격 · 돕기 = 외침 · 뒤에 섬 = 속말 · 나머지 = 보통.</summary>
+        /// <summary>계기의 꼴: 쫓기 · 결투 · 반격 · 돕기 · 함께 치기 = 외침 · 뒤에 섬 = 속말 · 나머지 = 보통.</summary>
         public static SpeechForm FormOf(SpeechTrigger trigger)
         {
             switch (trigger)
@@ -115,6 +118,7 @@ namespace Battles.Speech
                 case SpeechTrigger.Counter:
                 case SpeechTrigger.Help:
                 case SpeechTrigger.Chase:
+                case SpeechTrigger.Together:
                     return SpeechForm.Shout;
                 case SpeechTrigger.Rear:
                     return SpeechForm.Whisper;
@@ -157,6 +161,7 @@ namespace Battles.Speech
                 case IntentReason.Counter: return SpeechTrigger.Counter;
                 case IntentReason.Help: return SpeechTrigger.Help;
                 case IntentReason.Fleeing: return SpeechTrigger.Chase;
+                case IntentReason.Together: return SpeechTrigger.Together;
                 case IntentReason.Hold: return disposition == BattleDisposition.Rearguard ? SpeechTrigger.Rear : SpeechTrigger.Hold;
                 default: return SpeechTrigger.None;
             }

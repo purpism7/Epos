@@ -89,5 +89,16 @@ namespace Battles.Tests
             Assert.AreEqual(BattleDisposition.Duel, selection.EnemyDisposition("Enemy_Mage"));
             Assert.AreEqual(BattleDisposition.None, selection.EnemyDisposition("Enemy_Lancer"));
         }
+
+        [Test]
+        public void AllyPolicy_StartsFlexible_AndKeepsChoice()
+        {
+            var selection = new BattleSetupSelection();
+            Assert.AreEqual(TeamPolicy.Flexible, selection.AllyPolicy);
+
+            selection.AllyPolicy = TeamPolicy.Defensive;
+            selection.Toggle("a");
+            Assert.AreEqual(TeamPolicy.Defensive, selection.AllyPolicy, "기사를 바꿔도 방침은 그대로");
+        }
     }
 }

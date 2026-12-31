@@ -2,7 +2,7 @@ namespace Battles.Simulation
 {
     /// <summary>
     /// 성향(🔵 10종 — 성향 · 판단 한 장). 선택만 기울인다 — 능력치를 바꾸지 않는다(🔵 금지선).
-    /// None = 성향 칸이 빈 유닛(몬스터 · 아직 정하지 않은 기사) — 판단 6단계를 쓰지 않고 옛 규칙(표적 점수 기본꼴)대로 한다 ⚑.
+    /// None = 성향 칸이 빈 유닛(몬스터 · 아직 정하지 않은 기사) — 판단 6단계를 쓰지 않고 옛 규칙(표적 점수 기본꼴)대로 한다 ⚑(팀 방침이 공격형 · 방어형이면 기본 가중 + 방침으로 고른다).
     /// 기록에 쓰일 수 있으므로 있는 값을 바꾸지 말고 뒤에 더한다.
     /// </summary>
     public enum BattleDisposition
@@ -43,7 +43,7 @@ namespace Battles.Simulation
         Cluster = 3,
         /// <summary>깊이 = 적 무리 안에서 상대 진영 쪽으로 얼마나 뒤에 있나(x 기준 · 아군 = 왼쪽).</summary>
         Depth = 4,
-        /// <summary>아군 위협 = 1 − (가장 약한 아군과의 거리 ÷ 정규화 반경).</summary>
+        /// <summary>아군 위협 = 1 − (가장 약한 아군과의 거리 ÷ 정규화 반경). 방어형 방침이면 지금 그 아군을 때리는 적은 1.</summary>
         AllyThreat = 5,
         /// <summary>강함 = 최대 HP ÷ 살아 있는 적 가운데 가장 큰 최대 HP(다쳐도 안 바뀐다).</summary>
         Strength = 6,
@@ -51,6 +51,8 @@ namespace Battles.Simulation
         Fleeing = 7,
         /// <summary>원거리 적이 내 사거리 안이면 1 — 유니티 시뮬에는 아직 원거리 유닛이 없어 늘 0 ⚑.</summary>
         Ranged = 8,
+        /// <summary>함께 치기 = 살아 있는 다른 아군이 틱 시작 때 겨누고 있던 적이면 1. 유연형 방침만 쓴다 ⚑.</summary>
+        AllyTarget = 9,
     }
 
     /// <summary>
@@ -78,6 +80,8 @@ namespace Battles.Simulation
         Hold = 11,
         /// <summary>곁 지킴(표적 없음) — 보호 우선이 지킬 아군 곁으로 간다.</summary>
         Guard = 12,
+        /// <summary>함께 치기 — 동료가 이미 겨눈 적(유연형 방침).</summary>
+        Together = 13,
     }
 
     /// <summary>표적 없이 갈 곳으로 가는 의도(판단 명세 2-7 «stay» — 서 있음이 아니라 갈 곳으로 감).</summary>

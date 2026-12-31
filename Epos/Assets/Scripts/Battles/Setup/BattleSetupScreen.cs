@@ -15,7 +15,7 @@ namespace Battles.Setup
     /// <summary>
     /// 전투 전 편성 · 배치 화면(프리팹 없이 코드로 만든다 · 표현 전용 — 고른 것은 BattleSetupSelection 에만 적는다).
     /// 왼쪽 = 기사 고르기(3명까지) · 가운데 = 포메이션 4열 × 5칸(열린 열 = 후열 · 전열 🔵 — 칸을 누르고 옮길 칸을 누르면 옮김 · 차 있으면 자리 바꿈) ·
-    /// 오른쪽 = 우리 기사 · 적의 성향(⚑ 시험용 — 누를 때마다 바뀜) · «전투 시작»(금색은 이 단추 한 곳 · 원리 3절).
+    /// 그 아래 = 시작할 때의 팀 방침(🔵 3종) · 오른쪽 = 우리 기사 · 적의 성향(⚑ 시험용 — 누를 때마다 바뀜) · «전투 시작»(금색은 이 단추 한 곳 · 원리 3절).
     /// 화면을 덮는 판이라 뒤의 전장 · 초상 덧층은 가린다. 크기 · 색 · 자리는 ⚑ 임시값(1920×1080 기준).
     /// </summary>
     public sealed class BattleSetupScreen : MonoBehaviour
@@ -36,6 +36,10 @@ namespace Battles.Setup
         private const float CellWidth = 170f;
         private const float CellHeight = 116f;
         private const float CellGap = 12f;
+
+        private const float PolicyHeaderTop = 856f;
+        private const float PolicyTop = 900f;               // «전투 시작» 단추와 같은 줄
+        private const float PolicyHeight = 110f;
 
         private const float SideX = 1340f;
         private const float SideWidth = 520f;
@@ -132,6 +136,12 @@ namespace Battles.Setup
             Rebuild();
         }
 
+        private void OnPolicyClicked(TeamPolicy policy)
+        {
+            _selection.AllyPolicy = policy;
+            Rebuild();
+        }
+
         private void OnStartClicked()
         {
             if (_selection.Allies.Count == 0)
@@ -154,6 +164,7 @@ namespace Battles.Setup
 
             BuildRoster();
             BuildGrid();
+            BuildPolicies();
             BuildSide();
         }
 
@@ -223,6 +234,24 @@ namespace Battles.Setup
             name.fontSizeMax = 24f;
             Label(button, $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {DispositionLabel(slot.Disposition)}", 19f, DimTextColor,
                 new Vector2(8f, CellHeight - 34f), new Vector2(CellWidth - 16f, 28f), TextAlignmentOptions.Center);
+        }
+
+        private void BuildPolicies()
+        {
+            float gridWidth = FormationGrid.Columns * CellWidth + (FormationGrid.Columns - 1) * CellGap;
+            Label(_content, "팀 방침  <size=70%><color=#FFFFFF88>전투 중에도 바꿀 수 있어요</color></size>", 28f, TextColor,
+                new Vector2(GridX, PolicyHeaderTop), new Vector2(gridWidth, 40f), TextAlignmentOptions.TopLeft);
+
+            var order = TeamPolicyTexts.DisplayOrder;
+            float width = (gridWidth - (order.Count - 1) * CellGap) / order.Count;
+            for (int i = 0; i < order.Count; i++)
+            {
+                var policy = order[i];
+                var button = MakeButton(_content, new Vector2(GridX + i * (width + CellGap), PolicyTop), new Vector2(width, PolicyHeight),
+                    _selection.AllyPolicy == policy ? AllyColor : RowColor, () => OnPolicyClicked(policy), true);
+                Label(button, TeamPolicyTexts.NameOf(policy), 28f, TextColor, new Vector2(10f, 8f), new Vector2(width - 20f, 40f), TextAlignmentOptions.Center);
+                Label(button, TeamPolicyTexts.EffectOf(policy).Replace(TeamPolicyTexts.EffectSeparator, "\n"), 19f, DimTextColor, new Vector2(10f, 50f), new Vector2(width - 20f, 52f), TextAlignmentOptions.Center);
+            }
         }
 
         private void BuildSide()

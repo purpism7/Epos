@@ -23,6 +23,7 @@ namespace Battles.Simulation
     /// 강공격을 하는 유닛이 없으면 ①′는 아무것도 하지 않는다(강공격 없는 판의 기록은 강공격을 넣기 전과 같다).
     /// 성향이 있는 유닛은 ①에서 판단 6단계(DispositionJudge — 물러섬 · 성향 기울인 표적 점수 · 의도 이유)를 쓴다. 판단 규칙을 주지 않았거나
     /// 성향이 빈 유닛은 옛 규칙(targetSelector) 그대로다(성향 없는 판의 기록은 성향을 넣기 전과 같다).
+    /// 팀 방침(🔵 3종)은 편마다 하나 — TryChangePolicy 도 입력이다(같은 틱에 같은 방침 → 같은 결과). 방침 없음(처음 값)인 편은 방침을 넣기 전과 같다.
     /// </summary>
     public sealed class BattleSimulation
     {
@@ -114,7 +115,16 @@ namespace Battles.Simulation
         private readonly int _retreatTicks = 1;
         private readonly int _retreatCooldownTicks = 0;
 
+        // 팀 방침 [편]: 지금 방침 · 다시 바꿀 수 있는 틱 · 다음 틱에 알릴 것이 있는가.
+        private const int TeamCount = 2;
+        private readonly TeamPolicy[] _policies = new TeamPolicy[TeamCount];
+        private readonly int[] _policyReadyTicks = new int[TeamCount];
+        private readonly bool[] _policyAnnouncements = new bool[TeamCount];
+
         public int TicksPerSecond { get; }
+
+        /// <summary>방침을 바꾼 뒤 다시 바꿀 수 있기까지(틱).</summary>
+        public int PolicyCooldownTicks { get; }
 
         /// <summary>마지막으로 끝난 틱 번호. 아직 돌지 않았으면 0, 첫 Tick() 이 1번 틱이다.</summary>
         public int CurrentTick { get; private set; } = 0;
@@ -178,6 +188,8 @@ namespace Battles.Simulation
                 _ultRecoverTicks = BattleUnit.SecondsToTicks(_ultimate.RecoverSec, TicksPerSecond);
                 _ultKnockTicks = Mathf.Max(1, BattleUnit.SecondsToTicks(_ultimate.KnockbackSec, TicksPerSecond));
                 _ultSaveTicks = BattleUnit.SecondsToTicks(_ultimate.SaveSec, TicksPerSecond);
+
+                PolicyCooldownTicks = BattleUnit.SecondsToTicks(judgementRules.Policy.CooldownSec, TicksPerSecond);
             }
         }
 
@@ -229,6 +241,7 @@ namespace Battles.Simulation
             if (unit.HasUltimate)
                 unit.NextUltTick = CurrentTick + _ultFirstUseTicks;
 
+            unit.Policy = GetPolicy(team);
             _units.Add(unit);
             _hasHeavyAttacker |= unit.HasHeavyAttack;
             _hasUltimate |= unit.HasUltimate;
@@ -263,6 +276,77 @@ namespace Battles.Simulation
                 unit.MoveInput = SanitizeMoveInput(moveAxis);
         }
 
+        /// <summary>그 편의 지금 방침(정해 주지 않았으면 None).</summary>
+        public TeamPolicy GetPolicy(BattleTeam team)
+        {
+            return (uint)team < TeamCount ? _policies[(int)team] : TeamPolicy.None;
+        }
+
+        /// <summary>그 편이 방침을 다시 바꿀 수 있기까지 남은 틱(0 = 지금 바꿀 수 있다).</summary>
+        public int GetPolicyCooldownLeft(BattleTeam team)
+        {
+            return (uint)team < TeamCount ? Mathf.Max(0, _policyReadyTicks[(int)team] - CurrentTick) : 0;
+        }
+
+        /// <summary>판의 처음 방침(편성에서 고른 것). 첫 틱을 돌기 전에만 바뀐다 — 쿨도 알림도 없다.</summary>
+        public void SetStartPolicy(BattleTeam team, TeamPolicy policy)
+        {
+            if (CurrentTick == 0 && CanUsePolicy(team, policy))
+                ApplyPolicy(team, policy);
+        }
+
+        /// <summary>
+        /// 판 도중에 방침을 바꾼다(🔵 전투 중 전환 · 쿨). 다음 틱에 그 편 모두가 새 방침으로 다시 판단한다(휘두르는 중이면 휘두르기가 끝난 뒤).
+        /// 같은 방침 · 방침 없음 · 쿨이 덜 끝남 · 판단 규칙이 없는 판이면 바꾸지 않고 false.
+        /// </summary>
+        public bool TryChangePolicy(BattleTeam team, TeamPolicy policy)
+        {
+            if (!CanUsePolicy(team, policy) || policy == TeamPolicy.None || GetPolicy(team) == policy || GetPolicyCooldownLeft(team) > 0)
+                return false;
+
+            ApplyPolicy(team, policy);
+            _policyReadyTicks[(int)team] = CurrentTick + PolicyCooldownTicks;
+            _policyAnnouncements[(int)team] = true;
+            return true;
+        }
+
+        private bool CanUsePolicy(BattleTeam team, TeamPolicy policy)
+        {
+            return _judge != null && (uint)team < TeamCount && (uint)policy < JudgementRules.PolicyCount;
+        }
+
+        private void ApplyPolicy(BattleTeam team, TeamPolicy policy)
+        {
+            _policies[(int)team] = policy;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var unit = _units[i];
+                if (unit.Team != team)
+                    continue;
+
+                unit.Policy = policy;
+                unit.DecideAtTick = Mathf.Min(unit.DecideAtTick, CurrentTick + 1);
+            }
+        }
+
+        // 틱 사이에 바뀐 방침을 이 틱의 첫 이벤트로 알린다(이벤트 목록은 틱마다 비워지므로 바꾼 자리에서 넣지 않는다).
+        private void AnnouncePolicies(int now)
+        {
+            for (int team = 0; team < TeamCount; team++)
+            {
+                if (!_policyAnnouncements[team])
+                    continue;
+
+                _policyAnnouncements[team] = false;
+                for (int i = 0; i < _units.Count; i++)
+                {
+                    var unit = _units[i];
+                    if ((int)unit.Team == team && !unit.IsDown)
+                        _events.Add(new BattleEvent(BattleEventKind.PolicyChanged, now, unit.Id, BattleUnit.NoId, (int)_policies[team], unit.Position));
+                }
+            }
+        }
+
         /// <summary>한 틱 나아간다. 이 틱의 이벤트는 돌아온 뒤 EventCount · GetEvent 로 읽는다.</summary>
         public void Tick()
         {
@@ -271,6 +355,11 @@ namespace Battles.Simulation
 
             int now = CurrentTick;
             int count = _units.Count;
+
+            AnnouncePolicies(now);
+
+            for (int i = 0; i < count; i++)
+                _units[i].TargetIdAtTickStart = _units[i].TargetId;
 
             for (int i = 0; i < count; i++)
                 DecideTarget(_units[i], now);
@@ -438,7 +527,7 @@ namespace Battles.Simulation
 
         private bool UsesJudgement(BattleUnit unit)
         {
-            return _judge != null && unit.Disposition != BattleDisposition.None;
+            return _judge != null && (unit.Disposition != BattleDisposition.None || unit.Policy != TeamPolicy.None);
         }
 
         // ①′ 대응: 자기를 노린 강공격이 맞기까지 ReactSec 안으로 들어오면 막기 · 대시 · 버팀 가운데 고른다(DefenseMath.Choose).

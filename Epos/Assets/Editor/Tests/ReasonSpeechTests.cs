@@ -90,6 +90,7 @@ namespace Battles.Tests
         [TestCase(IntentReason.Fleeing, BattleDisposition.Pursuit, SpeechTrigger.Chase)]
         [TestCase(IntentReason.Help, BattleDisposition.HoldLine, SpeechTrigger.Help)]
         [TestCase(IntentReason.Counter, BattleDisposition.Protect, SpeechTrigger.Counter)]
+        [TestCase(IntentReason.Together, BattleDisposition.Duel, SpeechTrigger.Together)]
         public void TriggerOf_MapsReason(IntentReason reason, BattleDisposition disposition, SpeechTrigger expected)
         {
             Assert.AreEqual(expected, ReasonSpeechTable.TriggerOf(reason, disposition));

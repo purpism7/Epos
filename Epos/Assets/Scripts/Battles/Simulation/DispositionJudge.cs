@@ -43,12 +43,14 @@ namespace Battles.Simulation
     /// 같은 입력 → 같은 답 · 동점은 번호가 작은 쪽 · 판단 차례마다 힙을 쓰지 않는다(축 값 칸 두 개를 다시 쓴다 — 시뮬 하나에 하나).
     /// «틱 시작 때»: 다른 유닛의 물러섬은 «지난 틱까지 시작돼 지난 틱에 아직 이어진 것»만 본다. 다른 유닛의 의도(물러섬 밖의 것)는 읽지 않는다.
     /// 진형 · 맞붙음에 드는 «팀원»은 성향과 상관없이 살아 있는 같은 편 전부다(유니티에는 원거리 유닛이 없어 모두 근접으로 센다 ⚑).
-    /// 아직 없는 것(⚑): 임무 · 방침 · 외침 · 원거리(사거리 더한 구역 · 거리 두기) · 스킬(4단계 아낌).
+    /// 팀 방침(BattleUnit.Policy)은 축 가중 · 성향 구역 반경 · 물러섬 문턱에 더해진다. 성향이 빈 유닛은 방침이 있을 때만 여기서 고른다(기본 가중 + 방침).
+    /// 아직 없는 것(⚑): 임무 · 외침 · 원거리(사거리 더한 구역 · 거리 두기) · 스킬(4단계 아낌).
     /// </summary>
     public sealed class DispositionJudge
     {
         // 두 점이 이보다 가까우면 방향을 잴 수 없다고 본다.
         private const float MinDirectionLength = 0.000001f;
+        private const float RangedAllyHpScale = 0.5f;   // 약한 아군을 고를 때 원거리 아군의 HP 비에 곱하는 값(판단 명세 1-5 ⚑)
 
         private readonly JudgementRules _rules = null;
         // 판단 하나 동안 쓰는 축 값 칸(지금 후보 · 가장 가까운 후보).
@@ -119,7 +121,7 @@ namespace Battles.Simulation
                 {
                     // 진형 안의 내 칸 둘레 + 나와 맞붙은 적. 비었으면 이웃 돕기 · 없으면 칸으로 간다(쫓지 않는다).
                     var slot = SlotOf(self, units);
-                    candidates = new Candidates(CandidateKind.Zone, slot, zones.HoldRadius, true, BattleUnit.NoId);
+                    candidates = new Candidates(CandidateKind.Zone, slot, _rules.ZoneRadius(zones.HoldRadius, self.Policy), true, BattleUnit.NoId);
                     countsAsZone = true;
                     if (CountCandidates(self, units, candidates) == 0)
                     {
@@ -138,7 +140,7 @@ namespace Battles.Simulation
                 case BattleDisposition.Rearguard:
                 {
                     // 자기 둘레 + 나와 맞붙은 적. 비었으면 가장 앞 아군 뒤에 선다(앞에 설 아군이 없으면 구역을 푼다).
-                    candidates = new Candidates(CandidateKind.Zone, self.Position, zones.RearEngageRadius, true, BattleUnit.NoId);
+                    candidates = new Candidates(CandidateKind.Zone, self.Position, _rules.ZoneRadius(zones.RearEngageRadius, self.Policy), true, BattleUnit.NoId);
                     countsAsZone = true;
                     if (CountCandidates(self, units, candidates) == 0)
                     {
@@ -160,17 +162,18 @@ namespace Battles.Simulation
                         break;   // 지킬 아군이 없으면(혼자 남음) 앞줄.
 
                     wardId = ward.Id;
+                    float threatRadius = _rules.ZoneRadius(zones.GuardThreatRadius, self.Policy);
                     bool hasThreat = CountCandidates(self, units,
-                        new Candidates(CandidateKind.Zone, ward.Position, zones.GuardThreatRadius, false, BattleUnit.NoId)) > 0;
+                        new Candidates(CandidateKind.Zone, ward.Position, threatRadius, false, BattleUnit.NoId)) > 0;
                     bool hasNear = CountCandidates(self, units,
-                        new Candidates(CandidateKind.Zone, ward.Position, zones.GuardThreatRadius + zones.GuardHysteresis, false, BattleUnit.NoId)) > 0;
+                        new Candidates(CandidateKind.Zone, ward.Position, threatRadius + zones.GuardHysteresis, false, BattleUnit.NoId)) > 0;
                     guardFront = self.GuardFront ? !hasThreat : !hasNear;
 
                     if (guardFront)
                         break;   // 앞줄: 성향 구역 없이 교전(축 가중은 보호 우선 그대로).
 
                     // 곁: 위협 후보(+ 나와 맞붙은 적 — 반격 2-4)에서 고른다. 없으면 곁으로 간다.
-                    candidates = new Candidates(CandidateKind.Zone, ward.Position, zones.GuardThreatRadius, true, BattleUnit.NoId);
+                    candidates = new Candidates(CandidateKind.Zone, ward.Position, threatRadius, true, BattleUnit.NoId);
                     countsAsZone = true;
                     if (CountCandidates(self, units, candidates) == 0)
                         return Stay(StayMode.Guard, IntentReason.Guard, wardId, guardFront);
@@ -198,7 +201,7 @@ namespace Battles.Simulation
         /// </summary>
         public bool ShouldRetreat(BattleUnit self, IReadOnlyList<BattleUnit> units, int now)
         {
-            int thresholdPermille = _rules.RetreatHpPermille(self.Disposition);
+            int thresholdPermille = _rules.RetreatHpPermille(self.Disposition, self.Policy);
             if (thresholdPermille <= 0 || now < self.NextRetreatTick)
                 return false;
 
@@ -333,7 +336,7 @@ namespace Battles.Simulation
                 context = new Context(target.Position.x, target.Position.x, target.MaxHp, null);
 
             FillAxes(self, target, units, context, now, _axes);
-            return _rules.Score(self.Disposition, _axes);
+            return _rules.Score(self.Disposition, _axes, self.Policy);
         }
 
         // 맞붙음(판단 명세 1-4 · 2-6 · 반격): 거리 ≤ 두 사거리 가운데 긴 것 + 여유. 유니티 사거리는 두 위치 사이 거리라 몸 반경을 더하지 않는다.
@@ -378,7 +381,7 @@ namespace Battles.Simulation
                 }
 
                 FillAxes(self, candidate, units, context, now, _axes);
-                float score = _rules.Score(disposition, _axes);
+                float score = _rules.Score(disposition, _axes, self.Policy);
 
                 if (candidate.Id == self.TargetId)
                 {
@@ -413,7 +416,7 @@ namespace Battles.Simulation
 
         private static bool IsAxisReason(IntentReason reason)
         {
-            return reason >= IntentReason.Nearest && reason <= IntentReason.Ranged;
+            return (reason >= IntentReason.Nearest && reason <= IntentReason.Ranged) || reason == IntentReason.Together;
         }
 
         private bool IsCandidate(BattleUnit self, BattleUnit enemy, in Candidates candidates)
@@ -573,9 +576,10 @@ namespace Battles.Simulation
             return ward.Position + (nearest.Position - ward.Position) * (_rules.Zones.GuardDistance / nearestDistance);
         }
 
-        // 약한 아군 = HP 비가 가장 낮은 살아 있는 아군(자기 제외 · 동점 = 번호가 작은 쪽). 원거리 배수는 원거리 유닛이 생기면 ⚑.
-        private static BattleUnit WeakAllyOf(BattleUnit self, IReadOnlyList<BattleUnit> units)
+        // 약한 아군 = HP 비가 가장 낮은 살아 있는 아군(자기 제외 · 동점 = 번호가 작은 쪽). 방침이 그렇게 정하면(방어형) 원거리 아군은 HP 비를 낮춰 잰다.
+        private BattleUnit WeakAllyOf(BattleUnit self, IReadOnlyList<BattleUnit> units)
         {
+            bool isRangedWeaker = _rules.Policy.EffectOf(self.Policy).RangedAllyIsWeaker;
             BattleUnit weakAlly = null;
             float weakRatio = float.PositiveInfinity;
             for (int i = 0; i < units.Count; i++)
@@ -585,6 +589,9 @@ namespace Battles.Simulation
                     continue;
 
                 float ratio = (float)other.Hp / other.MaxHp;
+                if (isRangedWeaker && other.AttackRange >= _rules.Kite.RangedMinRange)
+                    ratio *= RangedAllyHpScale;
+
                 if (ratio < weakRatio)
                 {
                     weakRatio = ratio;
@@ -619,7 +626,7 @@ namespace Battles.Simulation
                 if (axis == JudgementAxis.Dist || axis == JudgementAxis.Keep)
                     continue;
 
-                float lead = _rules.Weight(disposition, axis) * (_axes[a] - _nearestAxes[a]);
+                float lead = _rules.Weight(disposition, axis, self.Policy) * (_axes[a] - _nearestAxes[a]);
                 if (lead > bestLead)
                 {
                     bestLead = lead;
@@ -641,6 +648,7 @@ namespace Battles.Simulation
                 case JudgementAxis.Strength: return IntentReason.Duel;
                 case JudgementAxis.Fleeing: return IntentReason.Fleeing;
                 case JudgementAxis.Ranged: return IntentReason.Ranged;
+                case JudgementAxis.AllyTarget: return IntentReason.Together;
                 default: return IntentReason.Nearest;
             }
         }
@@ -662,7 +670,7 @@ namespace Battles.Simulation
             }
         }
 
-        private static bool FindContext(BattleUnit self, IReadOnlyList<BattleUnit> units, out Context context)
+        private bool FindContext(BattleUnit self, IReadOnlyList<BattleUnit> units, out Context context)
         {
             float minX = float.PositiveInfinity;
             float maxX = float.NegativeInfinity;
@@ -683,6 +691,17 @@ namespace Battles.Simulation
 
             context = new Context(minX, maxX, maxStrength, WeakAllyOf(self, units));
             return hasEnemy;
+        }
+
+        // 아군 위협: 약한 아군에 가까울수록 크다. 방침이 그렇게 정하면(방어형) 지금 그 아군을 겨누고 공격이 닿는 적은 멀어도 1.
+        private float AllyThreatOf(BattleUnit self, BattleUnit enemy, BattleUnit weakAlly)
+        {
+            float distance = (enemy.Position - weakAlly.Position).magnitude;
+            bool isHittingWeakAlly = enemy.TargetIdAtTickStart == weakAlly.Id && distance <= enemy.AttackRange + _rules.EngagedSlack;
+            if (isHittingWeakAlly && _rules.Policy.EffectOf(self.Policy).AttackerIsTopThreat)
+                return 1f;
+
+            return Mathf.Clamp01(1f - distance / _rules.NormalizeRadius);
         }
 
         private void FillAxes(BattleUnit self, BattleUnit target, IReadOnlyList<BattleUnit> units, in Context context, int now, float[] axes)
@@ -710,11 +729,25 @@ namespace Battles.Simulation
             axes[(int)JudgementAxis.Cluster] = Mathf.Clamp01((float)clustered / _rules.ClusterMax);
             axes[(int)JudgementAxis.Depth] = Mathf.Clamp01(depth);
             axes[(int)JudgementAxis.AllyThreat] = context.WeakAlly != null
-                ? Mathf.Clamp01(1f - (target.Position - context.WeakAlly.Position).magnitude / radius)
+                ? AllyThreatOf(self, target, context.WeakAlly)
                 : 0f;
             axes[(int)JudgementAxis.Strength] = context.MaxStrength > 0 ? Mathf.Clamp01((float)target.MaxHp / context.MaxStrength) : 0f;
             axes[(int)JudgementAxis.Fleeing] = target.WasRetreatingAtTickStart(now) ? 1f : 0f;
             axes[(int)JudgementAxis.Ranged] = 0f;
+            axes[(int)JudgementAxis.AllyTarget] = IsTargetedByTeammate(self, target, units) ? 1f : 0f;
+        }
+
+        // 함께 치기: 틱 시작 때의 표적만 본다(이 틱에 고른 것을 보면 결과가 등록 순서에 기댄다).
+        private static bool IsTargetedByTeammate(BattleUnit self, BattleUnit enemy, IReadOnlyList<BattleUnit> units)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                var ally = units[i];
+                if (ally != self && ally.Team == self.Team && !ally.IsDown && ally.TargetIdAtTickStart == enemy.Id)
+                    return true;
+            }
+
+            return false;
         }
     }
 }

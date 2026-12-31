@@ -920,6 +920,265 @@ namespace Battles.Tests
             }
         }
 
+        // ── 팀 방침(TeamPolicyRules.Default: 쿨 6초 · 유연형 함께 치기 +0.4 · 공격형 깊이 +0.8 · 반경 +1.3 · 물러섬 −0.05 / 방어형 아군 위협 +0.4 · 반경 −1.8 · 물러섬 +0.1) ──
+
+        [Test]
+        public void Policy_AddsToWeightsRetreatAndRadius_NoneAddsNothing()
+        {
+            for (int d = 0; d < JudgementRules.DispositionCount; d++)
+            {
+                var disposition = (BattleDisposition)d;
+                for (int a = 0; a < JudgementRules.AxisCount; a++)
+                {
+                    var axis = (JudgementAxis)a;
+                    float own = Judgement.Weight(disposition, axis);
+                    Assert.AreEqual(own, Judgement.Weight(disposition, axis, TeamPolicy.None));
+                    Assert.AreEqual(own + (axis == JudgementAxis.AllyTarget ? 0.4f : 0f), Judgement.Weight(disposition, axis, TeamPolicy.Flexible), 0.0001f);
+                    Assert.AreEqual(own + (axis == JudgementAxis.Depth ? 0.8f : 0f), Judgement.Weight(disposition, axis, TeamPolicy.Offensive), 0.0001f);
+                    Assert.AreEqual(own + (axis == JudgementAxis.AllyThreat ? 0.4f : 0f), Judgement.Weight(disposition, axis, TeamPolicy.Defensive), 0.0001f);
+                }
+
+                Assert.AreEqual(Judgement.WeightSum(disposition) + 0.4f, Judgement.WeightSum(disposition, TeamPolicy.Defensive), 0.0001f);
+            }
+
+            Assert.AreEqual(150, Judgement.RetreatHpPermille(BattleDisposition.Duel, TeamPolicy.Flexible));
+            Assert.AreEqual(100, Judgement.RetreatHpPermille(BattleDisposition.Duel, TeamPolicy.Offensive));
+            Assert.AreEqual(250, Judgement.RetreatHpPermille(BattleDisposition.Duel, TeamPolicy.Defensive));
+            Assert.AreEqual(300, Judgement.RetreatHpPermille(BattleDisposition.Evasive, TeamPolicy.Offensive));
+            Assert.AreEqual(450, Judgement.RetreatHpPermille(BattleDisposition.Evasive, TeamPolicy.Defensive));
+            Assert.AreEqual(0, Judgement.RetreatHpPermille(BattleDisposition.NoRetreat, TeamPolicy.Defensive), "후퇴 거부는 방침과 상관없이 버틴다");
+            Assert.AreEqual(0, Judgement.RetreatHpPermille(BattleDisposition.None, TeamPolicy.Defensive), "성향이 빈 유닛은 방침이 있어도 물러서지 않는다");
+
+            Assert.AreEqual(3.5f, Judgement.ZoneRadius(3.5f, TeamPolicy.Flexible));
+            Assert.AreEqual(4.8f, Judgement.ZoneRadius(3.5f, TeamPolicy.Offensive), 0.0001f);
+            Assert.AreEqual(1.7f, Judgement.ZoneRadius(3.5f, TeamPolicy.Defensive), 0.0001f);
+            Assert.AreEqual(0f, Judgement.ZoneRadius(1f, TeamPolicy.Defensive), "0 아래로는 내려가지 않는다");
+        }
+
+        [Test]
+        public void Policy_WidensOrNarrowsHoldLineZone()
+        {
+            // 혼자 선 라인 고수 (−6, 0) → 칸 (−5.1, 0). 적이 칸에서 4.5: 유연형(3.5)은 지키고 공격형(4.8)은 친다 · 3.0: 유연형은 치고 방어형(1.7)은 지킨다.
+            Assert.AreEqual(JudgementAction.Stay, DecideHoldLine(TeamPolicy.Flexible, -0.6f).Action);
+            Assert.AreEqual(JudgementAction.Engage, DecideHoldLine(TeamPolicy.Offensive, -0.6f).Action);
+            Assert.AreEqual(JudgementAction.Engage, DecideHoldLine(TeamPolicy.Flexible, -2.1f).Action);
+            Assert.AreEqual(JudgementAction.Stay, DecideHoldLine(TeamPolicy.Defensive, -2.1f).Action);
+        }
+
+        [Test]
+        public void Policy_MovesRetreatThreshold()
+        {
+            // HP 20%: 유연형(15%) · 공격형(10%)은 버티고 방어형(25%)은 물러선다.
+            Assert.AreEqual(JudgementAction.Engage, DecideWounded(TeamPolicy.Flexible).Action);
+            Assert.AreEqual(JudgementAction.Engage, DecideWounded(TeamPolicy.Offensive).Action);
+            Assert.AreEqual(JudgementAction.Retreat, DecideWounded(TeamPolicy.Defensive).Action);
+        }
+
+        [Test]
+        public void Policy_ChangeInBattle_RejudgesNextTick_AnnouncesEachStandingAlly_AndCoolsDown()
+        {
+            // 성향이 빈 기사 (0, 0) · 다친 아군 (0, 14) · A (0, 13) = 아군을 위협 · B (0, −12) = 더 가까움.
+            // 유연형: B 0.40 > A 0.35 · 방어형: A 0.35 + 0.4 × 0.95 = 0.73 > B 0.40 + 0.4 × 0 + 표적 유지 0.2 = 0.60(÷ 1.9 → 38.4 대 31.6 — 바꾸는 문턱 5를 넘음).
+            var simulation = NewSimulation(Judgement);
+            simulation.SetStartPolicy(BattleTeam.Ally, TeamPolicy.Flexible);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None));
+            int wardId = simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 14f), Dummy(100));
+            Unit(simulation, wardId).Hp = 50;
+            int threatId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 13f), Dummy(100));
+            int nearId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, -12f), Dummy(100));
+
+            simulation.Tick();
+            Assert.AreEqual(nearId, Unit(simulation, knightId).TargetId);
+            Assert.IsFalse(simulation.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Flexible), "같은 방침");
+            Assert.IsFalse(simulation.TryChangePolicy(BattleTeam.Ally, TeamPolicy.None), "방침 없음으로는 바꾸지 않는다");
+            Assert.AreEqual(0, simulation.GetPolicyCooldownLeft(BattleTeam.Ally));
+
+            Assert.IsTrue(simulation.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Defensive));
+            Assert.AreEqual(TeamPolicy.Defensive, simulation.GetPolicy(BattleTeam.Ally));
+            Assert.AreEqual(TeamPolicy.None, simulation.GetPolicy(BattleTeam.Enemy), "상대 편은 그대로");
+            Assert.AreEqual(6 * TicksPerSecond, simulation.GetPolicyCooldownLeft(BattleTeam.Ally));
+
+            simulation.Tick();
+            Assert.AreEqual((int)TeamPolicy.Defensive, FindEvent(simulation, BattleEventKind.PolicyChanged, knightId).Value);
+            Assert.IsTrue(HasEvent(simulation, BattleEventKind.PolicyChanged, wardId));
+            Assert.IsFalse(HasEvent(simulation, BattleEventKind.PolicyChanged, threatId));
+            Assert.AreEqual(threatId, Unit(simulation, knightId).TargetId, "판단 주기를 기다리지 않고 다음 틱에 다시 고른다");
+            Assert.AreEqual(IntentReason.Protect, Unit(simulation, knightId).IntentReason);
+
+            for (int i = 1; i < 6 * TicksPerSecond; i++)
+            {
+                Assert.IsFalse(simulation.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Offensive), "쿨이 덜 끝남");
+                simulation.Tick();
+                Assert.IsFalse(HasEvent(simulation, BattleEventKind.PolicyChanged, knightId), "한 번만 알린다");
+            }
+
+            Assert.AreEqual(0, simulation.GetPolicyCooldownLeft(BattleTeam.Ally));
+            Assert.IsTrue(simulation.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Offensive));
+        }
+
+        [Test]
+        public void Policy_Offensive_SwitchesFromNearEnemyToDeepEnemy()
+        {
+            // 가까운 적 (4, 0) · 뒤쪽 적 (8, 0). 유연형: 0.80 > 0.60 · 공격형: 뒤쪽 0.60 + 깊이 0.8 = 1.40 > 가까운 0.80 + 표적 유지 0.2 = 1.00.
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None));
+            int nearId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(4f, 0f), Dummy(100));
+            int deepId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Dummy(100));
+
+            simulation.Tick();
+            Assert.AreEqual(nearId, Unit(simulation, knightId).TargetId);
+
+            Assert.IsTrue(simulation.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Offensive));
+            simulation.Tick();
+            Assert.AreEqual(deepId, Unit(simulation, knightId).TargetId);
+            Assert.AreEqual(IntentReason.Backline, Unit(simulation, knightId).IntentReason);
+        }
+
+        [Test]
+        public void Policy_Flexible_JoinsEnemyTeammateAlreadyTargets()
+        {
+            // 나 (0, 0) · 가까운 적 (4, 0) 0.80 · 동료가 겨눈 적 (0, 7) 0.65. 방침 없음: 가까운 적 · 유연형: 0.65 + 0.4 = 1.05 > 0.80.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None)));
+            var mate = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 9f), Knight(BattleDisposition.None)));
+            var near = Unit(simulation, simulation.AddUnit(BattleTeam.Enemy, new Vector2(4f, 0f), Dummy(100)));
+            var shared = Unit(simulation, simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 7f), Dummy(100)));
+            var judge = new DispositionJudge(Judgement);
+            mate.TargetIdAtTickStart = shared.Id;
+
+            Assert.AreEqual(near.Id, judge.Decide(self, simulation.Units, 1).TargetId, "방침이 없으면 가까운 적");
+
+            self.Policy = TeamPolicy.Flexible;
+            var decision = judge.Decide(self, simulation.Units, 1);
+            Assert.AreEqual(shared.Id, decision.TargetId);
+            Assert.AreEqual(IntentReason.Together, decision.Reason);
+
+            // 쓰러진 동료 · 적이 겨눈 것 · 자기가 겨누던 것은 세지 않는다.
+            mate.IsDown = true;
+            near.TargetIdAtTickStart = shared.Id;
+            self.TargetIdAtTickStart = shared.Id;
+            Assert.AreEqual(near.Id, judge.Decide(self, simulation.Units, 1).TargetId);
+        }
+
+        [Test]
+        public void Policy_Defensive_RanksEnemyHittingWeakAllyFirst()
+        {
+            // 나 (0, 0) · 다친 아군 (5, 0) · 사격 (0, 6): 아군과 7.81(사거리 9 안) · 가까운 적 (5, −3): 아군과 3(사거리 2.5 밖).
+            // 가까운 적 = 0.708 + 0.4 × 0.85 = 1.048 · 사격 = 아군을 안 겨누면 0.70 + 0.4 × 0.61 = 0.944 · 겨누면 0.70 + 0.4 × 1 = 1.10.
+            var simulation = NewSimulation(Judgement);
+            simulation.SetStartPolicy(BattleTeam.Ally, TeamPolicy.Defensive);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None)));
+            var ward = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(5f, 0f), Dummy(100)));
+            var shooter = Unit(simulation, simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 6f), Ranged(BattleDisposition.None)));
+            var near = Unit(simulation, simulation.AddUnit(BattleTeam.Enemy, new Vector2(5f, -3f), Dummy(100)));
+            ward.Hp = 50;
+            var judge = new DispositionJudge(Judgement);
+
+            shooter.TargetIdAtTickStart = self.Id;
+            Assert.AreEqual(near.Id, judge.Decide(self, simulation.Units, 1).TargetId);
+
+            shooter.TargetIdAtTickStart = ward.Id;
+            var decision = judge.Decide(self, simulation.Units, 1);
+            Assert.AreEqual(shooter.Id, decision.TargetId);
+            Assert.AreEqual(IntentReason.Protect, decision.Reason);
+
+            // 겨누기만 하고 공격이 닿지 않는 적은 거리로 잰다.
+            float nearScore = judge.Score(self, near, simulation.Units, 1);
+            near.TargetIdAtTickStart = ward.Id;
+            Assert.AreEqual(nearScore, judge.Score(self, near, simulation.Units, 1));
+
+            // 방어형이 아니면 보호 우선 성향도 거리로만 잰다.
+            var guard = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Protect)));
+            guard.Policy = TeamPolicy.Flexible;
+            float hittingScore = judge.Score(guard, shooter, simulation.Units, 1);
+            shooter.TargetIdAtTickStart = self.Id;
+            Assert.AreEqual(hittingScore, judge.Score(guard, shooter, simulation.Units, 1));
+        }
+
+        [Test]
+        public void Policy_Defensive_CountsRangedAllyAsWeaker()
+        {
+            // 나 (0, 0) · 근접 아군 (0, 8) HP 60% · 원거리 아군 (0, −8) HP 100% → 방어형은 1.0 × 0.5 = 0.5 로 재어 원거리 아군을 지킨다. 적은 아군마다 1 거리에 하나씩.
+            var simulation = NewSimulation(Judgement);
+            var self = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None)));
+            var melee = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, 8f), Dummy(100)));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(0f, -8f), Ranged(BattleDisposition.None));
+            int nearMeleeId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 7f), Dummy(100));
+            int nearRangedId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, -7f), Dummy(100));
+            var guard = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Protect)));
+            var judge = new DispositionJudge(Judgement);
+            self.Policy = TeamPolicy.Defensive;
+            guard.Policy = TeamPolicy.Defensive;
+            melee.Hp = 60;
+
+            Assert.AreEqual(nearRangedId, judge.Decide(self, simulation.Units, 1).TargetId);
+            Assert.AreEqual(nearRangedId, judge.Decide(guard, simulation.Units, 1).TargetId, "보호 우선이 지킬 아군도 같은 규칙으로 고른다");
+
+            melee.Hp = 40;
+            Assert.AreEqual(nearMeleeId, judge.Decide(self, simulation.Units, 1).TargetId, "근접 아군이 훨씬 더 다쳤으면 그를 지킨다");
+
+            // 방어형이 아니면 HP 비 그대로 잰다.
+            melee.Hp = 60;
+            guard.Policy = TeamPolicy.Flexible;
+            Assert.AreEqual(nearMeleeId, judge.Decide(guard, simulation.Units, 1).TargetId);
+        }
+
+        [Test]
+        public void TargetIdAtTickStart_KeepsLastTickTargetDuringTick()
+        {
+            var simulation = NewSimulation(Judgement);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None));
+            int enemyId = simulation.AddUnit(BattleTeam.Enemy, new Vector2(4f, 0f), Dummy(100));
+
+            simulation.Tick();
+            Assert.AreEqual(enemyId, Unit(simulation, knightId).TargetId);
+            Assert.AreEqual(BattleUnit.NoId, Unit(simulation, knightId).TargetIdAtTickStart, "이 틱에 고른 표적은 아직 보이지 않는다");
+
+            simulation.Tick();
+            Assert.AreEqual(enemyId, Unit(simulation, knightId).TargetIdAtTickStart);
+        }
+
+        [Test]
+        public void Policy_StartPolicy_HasNoCooldownOrEvent_AndOnlyBeforeFirstTick()
+        {
+            var simulation = NewSimulation(Judgement);
+            simulation.SetStartPolicy(BattleTeam.Ally, TeamPolicy.Offensive);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Duel));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(4f, 0f), Dummy(100));
+            Assert.AreEqual(TeamPolicy.Offensive, Unit(simulation, knightId).Policy, "나중에 넣은 유닛도 팀 방침을 따른다");
+
+            simulation.Tick();
+            Assert.IsFalse(HasEvent(simulation, BattleEventKind.PolicyChanged, knightId));
+            Assert.AreEqual(0, simulation.GetPolicyCooldownLeft(BattleTeam.Ally));
+
+            simulation.SetStartPolicy(BattleTeam.Ally, TeamPolicy.Defensive);
+            Assert.AreEqual(TeamPolicy.Offensive, simulation.GetPolicy(BattleTeam.Ally), "판이 돈 뒤에는 처음 방침을 못 바꾼다");
+
+            // 판단 규칙이 없는 판(옛 규칙)에는 방침이 없다.
+            var oldRules = NewSimulation(null);
+            oldRules.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.None));
+            Assert.IsFalse(oldRules.TryChangePolicy(BattleTeam.Ally, TeamPolicy.Offensive));
+        }
+
+        private static JudgementDecision DecideHoldLine(TeamPolicy policy, float enemyX)
+        {
+            var simulation = NewSimulation(Judgement);
+            simulation.SetStartPolicy(BattleTeam.Ally, policy);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, new Vector2(-6f, 0f), Knight(BattleDisposition.HoldLine));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(enemyX, 0f), Dummy(100));
+            return new DispositionJudge(Judgement).Decide(Unit(simulation, knightId), simulation.Units, 1);
+        }
+
+        private static JudgementDecision DecideWounded(TeamPolicy policy)
+        {
+            var simulation = NewSimulation(Judgement);
+            simulation.SetStartPolicy(BattleTeam.Ally, policy);
+            int knightId = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Knight(BattleDisposition.Duel));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(2f, 0f), Dummy(100));
+            Unit(simulation, knightId).Hp = 20;
+            return new DispositionJudge(Judgement).Decide(Unit(simulation, knightId), simulation.Units, 1);
+        }
+
         // ── 도움 ──
 
         // 궁극기 시험 규칙: 첫 사용 0 · 예고 1초(뒤 0.5 뛰어듦) · 쿨 5초 · 거리 2.5~15 · 돌진 30/초 · 숨 고르기 0.25초 · 밀림 0.2초 · 아낌 1.5초.

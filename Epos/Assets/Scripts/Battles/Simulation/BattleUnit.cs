@@ -74,6 +74,9 @@ namespace Battles.Simulation
         /// <summary>성향(선택만 기울인다 — 능력치를 바꾸지 않는다). None 이면 판단 6단계를 쓰지 않는다.</summary>
         public BattleDisposition Disposition { get; }
 
+        /// <summary>지금 팀 방침(시뮬이 편 전체에 같은 값을 둔다 — BattleSimulation.TryChangePolicy).</summary>
+        public TeamPolicy Policy { get; internal set; } = TeamPolicy.None;
+
         /// <summary>강공격 간격(틱). 0 이면 강공격을 하지 않는다.</summary>
         public int HeavyAttackCooldownTicks { get; }
         /// <summary>강공격 휘두르기 시작 → 맞는 때(틱 · 예고 길이) · 휘두르기 전체 길이(틱 · 예고 + 뒤 굳음).</summary>
@@ -120,6 +123,8 @@ namespace Battles.Simulation
 
         /// <summary>지금 표적 번호. 없으면 NoId.</summary>
         public int TargetId { get; internal set; } = NoId;
+        /// <summary>이 틱이 시작될 때의 표적 번호. 다른 유닛의 표적은 판단 중에 이것으로만 본다(결과가 등록 순서에 기대지 않게).</summary>
+        internal int TargetIdAtTickStart { get; set; } = NoId;
         public BattleUnitActivity Activity { get; internal set; } = BattleUnitActivity.Idle;
 
         /// <summary>
