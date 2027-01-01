@@ -105,6 +105,9 @@ namespace Characters
             return true;
         }
 
+        /// <summary>지금 그림의 그리기 순서(SetSortingOrder 가 정한 값 — 앞에 설수록 크다). 아직 그림이 없으면 0.</summary>
+        public int SortingOrder => _meshRenderer != null ? _meshRenderer.sortingOrder : 0;
+
         public void SetSortingOrder(float order)
         {
             var sortingOrder = Mathf.CeilToInt(-order * 100f);

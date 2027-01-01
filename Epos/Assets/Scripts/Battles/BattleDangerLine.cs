@@ -3,6 +3,7 @@ using UnityEngine;
 
 using Battles.HitFeel;
 using Battles.Simulation;
+using Characters;
 using Commons;
 using Managers;
 
@@ -12,6 +13,7 @@ namespace Battles
     /// «지금 위험한 한 쌍»을 잇는 선 하나(🔵 전투 1초 층 넷의 셋째 — 표현 전용 · 시뮬 불변): 노리는 적에게서 체력이 가장 낮은 우리 기사에게로 화살표.
     /// 누구를 잇는지는 DangerPair 가 정한다. 체력이 낮을수록 진해지고 · 쌍이 바뀌면 잠깐 굵어지고 · 노리는 적이 없으면 사라진다.
     /// 궁극기 · 연계기가 맞는 순간에는 물러난다(Hush). 지켜보는 판(우리 편이 둘 이상)에만 그린다. 굵기 · 색 · 때는 ⚑ 임시값.
+    /// 그리기 순서는 이은 둘의 바로 앞 — 더 앞에 선 다른 기사는 화살표를 가린다(그 기사를 가리키는 것처럼 보이지 않게). 때는 모두 눈으로 읽는 시간이라 배속을 올려도 짧아지지 않는다.
     /// </summary>
     public sealed class BattleDangerLine : Entity
     {
@@ -33,7 +35,6 @@ namespace Battles
         private const float StrongHpShare = 0.3f;            // 이 몫 아래면 가장 진하다
         private const int HeadTextureSize = 64;
         private const string SortingLayerName = "Character";
-        private const int SortingOrder = 31400;              // 기사 · 가려진 윤곽(31000) 위 · 원거리 탄(31500) · 체력 막대(32000) · 글 아래
 
         private static readonly Color LineColor = new Color(1f, 0.36f, 0.3f, 1f);
         private static readonly Color RimColor = new Color(0.12f, 0.02f, 0.02f, 0.75f);
@@ -66,10 +67,10 @@ namespace Battles
             _root = new GameObject("BattleDangerLine");
             var square = BattleUltimateVisuals.CreateSquareSprite();
             var triangle = CreateTriangleSprite();
-            _bodyRim = AddRenderer("BodyRim", square, SortingOrder);
-            _headRim = AddRenderer("HeadRim", triangle, SortingOrder);
-            _body = AddRenderer("Body", square, SortingOrder + 1);
-            _head = AddRenderer("Head", triangle, SortingOrder + 1);
+            _bodyRim = AddRenderer("BodyRim", square);
+            _headRim = AddRenderer("HeadRim", triangle);
+            _body = AddRenderer("Body", square);
+            _head = AddRenderer("Head", triangle);
             _root.SetActive(false);
         }
 
@@ -92,7 +93,7 @@ namespace Battles
             for (int unitId = 0; _battleManager.TryGetUnit(unitId, out var unit); unitId++)
                 _units.Add(unit);
 
-            _pair.Advance(_units, _battleManager.CurrentTick, _keepTicks);
+            _pair.Advance(_units, _battleManager.CurrentTick, Mathf.RoundToInt(_keepTicks * Mathf.Max(1f, Time.timeScale)));
 
             bool isFighting = _battleManager.Outcome == BattleOutcome.Ongoing;
             bool isWanted = isFighting && _pair.Exists;
@@ -104,10 +105,11 @@ namespace Battles
                 _visibility = 0f;
             }
 
-            _shownSec += Time.deltaTime;
+            float readingDeltaTime = BattleClock.ReadingDeltaTime;
+            _shownSec += readingDeltaTime;
             // 판을 끝낸 한 방의 느린 장면에는 남기지 않는다.
             _visibility = isFighting
-                ? Mathf.MoveTowards(_visibility, isWanted ? 1f : 0f, Time.deltaTime / (isWanted ? FadeInSec : FadeOutSec))
+                ? Mathf.MoveTowards(_visibility, isWanted ? 1f : 0f, readingDeltaTime / (isWanted ? FadeInSec : FadeOutSec))
                 : 0f;
 
             bool isShown = _visibility > 0f && TryPlace();
@@ -118,9 +120,12 @@ namespace Battles
         // 두 기사의 지금 그림 자리를 잇는다. 어느 한쪽 그림이 없으면 false.
         private bool TryPlace()
         {
-            if (!TryGetFoot(_shownEnemyId, out Vector2 from) || !TryGetFoot(_shownAllyId, out Vector2 to))
+            if (_shownAllyId >= _units.Count ||
+                !_battleManager.TryGetCharacter(_shownEnemyId, out var enemy) || !_battleManager.TryGetCharacter(_shownAllyId, out var ally))
                 return false;
 
+            Vector2 from = FootOf(enemy);
+            Vector2 to = FootOf(ally);
             Vector2 path = to - from;
             float distance = path.magnitude;
             if (distance <= Mathf.Epsilon)
@@ -143,23 +148,22 @@ namespace Battles
             Place(_head, headCenter, rotation, headLength, HeadWidth);
             Place(_headRim, headCenter, rotation, headLength + RimWidth * 4f, HeadWidth + RimWidth * 4f);
 
-            var ally = _units[_shownAllyId];
-            float danger = Mathf.InverseLerp(1f, StrongHpShare, ally.Hp / (float)ally.MaxHp);
+            _bodyRim.sortingOrder = _headRim.sortingOrder = Mathf.Max(ally.SortingOrder, enemy.SortingOrder) + 1;
+            _body.sortingOrder = _head.sortingOrder = _bodyRim.sortingOrder + 1;
+
+            var allyUnit = _units[_shownAllyId];
+            float danger = Mathf.InverseLerp(1f, StrongHpShare, allyUnit.Hp / (float)allyUnit.MaxHp);
             float alpha = _visibility * Mathf.Lerp(FaintAlpha, StrongAlpha, danger) * HitFeelTuning.TelegraphStrength(Hush);
             _body.color = _head.color = WithAlpha(LineColor, alpha);
             _bodyRim.color = _headRim.color = WithAlpha(RimColor, RimColor.a * alpha);
             return true;
         }
 
-        private bool TryGetFoot(int unitId, out Vector2 foot)
+        private static Vector2 FootOf(Character character)
         {
-            foot = Vector2.zero;
-            if (unitId >= _units.Count || !_battleManager.TryGetCharacter(unitId, out var character))
-                return false;
-
-            foot = character.Transform.position;
+            Vector2 foot = character.Transform.position;
             foot.y += FootLift;
-            return true;
+            return foot;
         }
 
         private static void Place(SpriteRenderer renderer, Vector2 center, Quaternion rotation, float length, float width)
@@ -169,13 +173,12 @@ namespace Battles
             transform.localScale = new Vector3(Mathf.Max(0.001f, length), width, 1f);
         }
 
-        private SpriteRenderer AddRenderer(string name, Sprite sprite, int sortingOrder)
+        private SpriteRenderer AddRenderer(string name, Sprite sprite)
         {
             var renderer = new GameObject(name).AddComponent<SpriteRenderer>();
             renderer.transform.SetParent(_root.transform, false);
             renderer.sprite = sprite;
             renderer.sortingLayerName = SortingLayerName;
-            renderer.sortingOrder = sortingOrder;
             return renderer;
         }
 
