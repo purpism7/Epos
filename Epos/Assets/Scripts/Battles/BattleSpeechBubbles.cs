@@ -91,9 +91,10 @@ namespace Battles
         private int _lastTick = -1;
         private int _showCounter = 0;
 
-        private Sprite _roundBody;
-        private readonly Dictionary<(SpeechForm, int), Sprite> _wavyBodies = new Dictionary<(SpeechForm, int), Sprite>();
-        private Sprite _dot;
+        // 풍선 그림은 한 번 만들어 다음 전투도 이어 쓴다(장면이 바뀌어도 지워지지 않는 그림이라 전투마다 새로 만들면 쌓인다).
+        private static Sprite _roundBody;
+        private static readonly Dictionary<(SpeechForm, int), Sprite> _wavyBodies = new Dictionary<(SpeechForm, int), Sprite>();
+        private static Sprite _dot;
 
         /// <summary>맞는 순간의 조용함(0 = 평소 · 1 = 맞는 순간). 클수록 말풍선이 투명하다.</summary>
         public float Hush { get; set; } = 0f;
@@ -106,8 +107,10 @@ namespace Battles
             _ticksPerSecond = Mathf.Max(1, ticksPerSecond);
             _director = new ReasonSpeechDirector(_ticksPerSecond);
 
-            _roundBody = SpeechBubbleSprites.CreateRoundBody();
-            _dot = SpeechBubbleSprites.CreateDot();
+            if (_roundBody == null)
+                _roundBody = SpeechBubbleSprites.CreateRoundBody();
+            if (_dot == null)
+                _dot = SpeechBubbleSprites.CreateDot();
 
             _root = new GameObject("BattleSpeechBubbles");
             for (int i = 0; i < PoolSize; i++)
@@ -283,11 +286,11 @@ namespace Battles
         // 가시 · 구름 풍선은 넓이마다 하나씩 만들어 돌려 쓴다.
         private Sprite GetWavyBody(SpeechForm form, int widthSteps, Vector2 size)
         {
-            if (_wavyBodies.TryGetValue((form, widthSteps), out var body))
+            if (_wavyBodies.TryGetValue((form, widthSteps), out var body) && body != null)
                 return body;
 
             body = form == SpeechForm.Shout ? SpeechBubbleSprites.CreateSpikyBody(size.x, size.y) : SpeechBubbleSprites.CreateCloudBody(size.x, size.y);
-            _wavyBodies.Add((form, widthSteps), body);
+            _wavyBodies[(form, widthSteps)] = body;
             return body;
         }
 

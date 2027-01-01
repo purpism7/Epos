@@ -33,6 +33,12 @@ namespace Epos.Portrait
         private Img underImg, clothImg, teamImg, topImg, sideLeft, sideRight, frontImg, faceImg, eyeImg;
         private bool[] topAlpha, faceLight, eyeSeen; private int eyeDy;
         private static double[] baseTriangle;
+        // 판 크기(S × S)의 그림은 한 장에 6MB 라, 얹을 때마다 새로 만들면 메모리 청소가 잦아 게임이 멈칫한다 — 다 쓴 것을 모아 두고 다시 쓴다.
+        // 빌린 것은 Return 으로 먼저 돌려주거나, 한 장을 다 얹으면 얹어 둔 층만 빼고 모두 돌아온다.
+        private readonly Stack<Img> freeImgs = new Stack<Img>();
+        private readonly List<Img> lentImgs = new List<Img>();
+        private readonly Stack<bool[]> freeMasks = new Stack<bool[]>();
+        private readonly List<bool[]> lentMasks = new List<bool[]>();
 
         public PortraitComposer(PartStore store) { this.store = store; }
 
@@ -45,19 +51,20 @@ namespace Epos.Portrait
             string k = Key(s.Background) + s.Back + "|" + s.Tie + "|" + hk;
             if (k != underKey)          // 바탕 + 뒷머리 + 묶음
             {
-                var u = new Img(S, S);
+                underKey = null; Drop(ref underImg);
+                var u = Rent(S, S);
                 for (int i = 0; i < S * S; i++) { u.D[i * 4] = (byte)s.Background[0]; u.D[i * 4 + 1] = (byte)s.Background[1]; u.D[i * 4 + 2] = (byte)s.Background[2]; u.D[i * 4 + 3] = 255; }
                 Img g;
-                if ((g = HairLayer("뒤", s.Back)) != null) Over(u, g);
-                if ((g = HairLayer("묶음", s.Tie)) != null) Over(u, g);
+                if ((g = HairLayer("뒤", s.Back)) != null) OverTemp(u, g);
+                if ((g = HairLayer("묶음", s.Tie)) != null) OverTemp(u, g);
                 underImg = u; underKey = k;
             }
-            Img o = underImg.Clone();
+            Img o = Copy(underImg);
             SetExpression();
             Img face = Face(); Over(o, face);
             if (s.Clothes) Clothes(o);
             k = s.Top + "|" + hk;
-            if (k != topKey) { topImg = HairLayer("윗", s.Top); topAlpha = topImg != null ? Alpha(topImg) : null; topKey = k; }
+            if (k != topKey) { topKey = null; Drop(ref topImg); Drop(ref topAlpha); topImg = HairLayer("윗", s.Top); topAlpha = topImg != null ? Alpha(topImg) : null; topKey = k; }
             if (topImg != null)
             {
                 Over(o, topImg); bool[] ta = topAlpha; byte[] fd = face.D;
@@ -74,7 +81,8 @@ namespace Epos.Portrait
             k = s.Side + "|" + hk;
             if (k != sideKey)
             {
-                Img g = HairLayer("옆", s.Side); sideLeft = sideRight = null;
+                sideKey = null; Drop(ref sideLeft); Drop(ref sideRight);
+                Img g = HairLayer("옆", s.Side);
                 if (g != null)
                 {
                     long r = 0, l = 0;
@@ -89,10 +97,11 @@ namespace Epos.Portrait
                 if (s.SideWhich == "양쪽" || s.SideWhich == "오른쪽만") Over(o, sideRight);
             }
             k = s.Front + "|" + hk;
-            if (k != frontKey) { frontImg = HairLayer("앞", s.Front); frontKey = k; }
+            if (k != frontKey) { frontKey = null; Drop(ref frontImg); frontImg = HairLayer("앞", s.Front); frontKey = k; }
             if (frontImg != null) Over(o, frontImg);
             parts = null; browImage = null;
-            return Snap(o);
+            Img result = Snap(o); ReturnAll();
+            return result;
         }
 
         /// <summary>얹어 둔 층을 모두 버린다(메모리를 돌려받을 때).</summary>
@@ -100,6 +109,50 @@ namespace Epos.Portrait
         {
             underKey = clothKey = topKey = sideKey = frontKey = faceKey = eyeKey = null;
             underImg = clothImg = teamImg = topImg = sideLeft = sideRight = frontImg = faceImg = eyeImg = null; topAlpha = faceLight = eyeSeen = null;
+            freeImgs.Clear(); lentImgs.Clear(); freeMasks.Clear(); lentMasks.Clear();
+        }
+
+        // ───────── 큰 그림 돌려 쓰기 ─────────
+        private Img Rent(int w, int h) { return Rent(w, h, true); }
+        private Img Rent(int w, int h, bool clear)
+        {
+            if (w != S || h != S) return new Img(w, h);
+            Img o;
+            if (freeImgs.Count == 0) o = new Img(S, S);
+            else { o = freeImgs.Pop(); if (clear) Array.Clear(o.D, 0, o.D.Length); }
+            lentImgs.Add(o); return o;
+        }
+        private Img Copy(Img a) { Img o = Rent(a.W, a.H, false); Buffer.BlockCopy(a.D, 0, o.D, 0, a.D.Length); return o; }
+        private bool[] RentMask(int length)
+        {
+            if (length != S * S) return new bool[length];
+            bool[] m;
+            if (freeMasks.Count == 0) m = new bool[length];
+            else { m = freeMasks.Pop(); Array.Clear(m, 0, m.Length); }
+            lentMasks.Add(m); return m;
+        }
+        /// <summary>다 쓴 그림을 먼저 돌려준다. 파츠(이 한 장을 얹는 동안 다시 읽는다)와 빌리지 않은 것은 그대로 둔다.</summary>
+        private void Return(Img a) { if (!parts.ContainsValue(a) && lentImgs.Remove(a)) freeImgs.Push(a); }
+        private void Return(bool[] m) { if (lentMasks.Remove(m)) freeMasks.Push(m); }
+        /// <summary>새로 얹을 층의 옛 그림을 돌려준다(두 벌을 함께 들지 않게).</summary>
+        private void Drop(ref Img a) { Return(a); a = null; }
+        private void Drop(ref bool[] m) { Return(m); m = null; }
+        /// <summary>얹어 두는 층에만 쓰는 파츠 — 그 층을 얹고 나면 이 한 장에서 다시 읽지 않는다.</summary>
+        private void ReturnPart(string key) { Img p; if (parts.TryGetValue(key, out p)) { parts.Remove(key); Return(p); } }
+        private void ReturnAll()
+        {
+            for (int i = lentImgs.Count - 1; i >= 0; i--)
+            {
+                Img a = lentImgs[i];
+                if (a == underImg || a == clothImg || a == teamImg || a == topImg || a == sideLeft || a == sideRight || a == frontImg || a == faceImg || a == eyeImg) continue;
+                lentImgs.RemoveAt(i); freeImgs.Push(a);
+            }
+            for (int i = lentMasks.Count - 1; i >= 0; i--)
+            {
+                bool[] m = lentMasks[i];
+                if (m == topAlpha || m == faceLight || m == eyeSeen) continue;
+                lentMasks.RemoveAt(i); freeMasks.Push(m);
+            }
         }
 
         private static string Key(int[] c) { return c == null ? "-;" : string.Join(",", c) + ";"; }
@@ -126,7 +179,7 @@ namespace Epos.Portrait
             if (store.Has(p + "받은색"))        // 받은 명암은 두고 칸마다 네 색 가운데 가장 가까운 것으로 바꾼다
             {
                 int[][] A = { new[] { 14, 8, 20 }, new[] { 36, 26, 44 }, new[] { 52, 40, 62 }, new[] { 112, 98, 126 } };
-                Img o = store.Load(p + "받은색");
+                Img o = store.Load(p + "받은색", Rent);
                 for (int i = 0; i < S * S; i++)
                 {
                     if (o.D[i * 4 + 3] == 0) continue;
@@ -141,15 +194,15 @@ namespace Epos.Portrait
                 return o;
             }
             if (!store.Has(p + "바탕")) throw new KeyNotFoundException(kind + "머리 «" + name + "»이 없다");
-            bool[] m = Alpha(store.Load(p + "바탕")); var r = new Img(S, S);
+            bool[] m = LoadAlpha(p + "바탕"); var r = Rent(S, S);
             Paint(r, m, null, hair["바탕"]);
             foreach (string k in new[] { "결", "광택" })
-                if (store.Has(p + k)) Paint(r, Alpha(store.Load(p + k)), m, hair[k]);
+                if (store.Has(p + k)) { bool[] also = LoadAlpha(p + k); Paint(r, also, m, hair[k]); Return(also); }
             bool[] line;
-            if (store.Has(p + "외곽선")) line = Alpha(store.Load(p + "외곽선"));
+            if (store.Has(p + "외곽선")) line = LoadAlpha(p + "외곽선");
             else
             {
-                line = new bool[S * S];
+                line = RentMask(S * S);
                 for (int y = 0; y < S; y++)
                     for (int x = 0; x < S; x++)
                     {
@@ -157,7 +210,7 @@ namespace Epos.Portrait
                         line[i] = m[i] && !(m[Wrap(y - 10) * S + x] && m[Wrap(y + 10) * S + x] && m[y * S + Wrap(x - 10)] && m[y * S + Wrap(x + 10)]);
                     }
             }
-            Paint(r, line, null, hair["외곽선"]);
+            Paint(r, line, null, hair["외곽선"]); Return(line); Return(m);
             return r;
         }
 
@@ -246,7 +299,7 @@ namespace Epos.Portrait
 
         // ───────── 얼굴 ─────────
         private string F(string name) { string k = spec.Eye != null ? "눈/" + spec.Eye + "/" + name : null; return k != null && store.Has(k) ? k : "얼굴/" + name; }
-        private Img Part(string key) { Img p; if (!parts.TryGetValue(key, out p)) { p = store.Load(key); parts[key] = p; } return p; }
+        private Img Part(string key) { Img p; if (!parts.TryGetValue(key, out p)) { p = store.Load(key, Rent); parts[key] = p; } return p; }
 
         private Img Face()
         {
@@ -254,7 +307,8 @@ namespace Epos.Portrait
             string fk = spec.Eye + "|" + noseKey + "|" + Key(sk) + Key(spec.SkinLine);
             if (fk != faceKey)          // 귀 · 얼굴형 · 볼터치 · 코 — 표정이 바뀌어도 그대로
             {
-                var f0 = new Img(S, S); var light = new bool[S * S];
+                faceKey = null; Drop(ref faceImg); Drop(ref faceLight);
+                var f0 = Rent(S, S); var light = RentMask(S * S);
                 int[] line = spec.SkinLine != null ? SkinTone(spec.SkinLine) : null;
                 foreach (string f in new[] { "파츠-귀-맞춤", "파츠-얼굴형-기준" })
                 {
@@ -265,14 +319,15 @@ namespace Epos.Portrait
                         if (src.D[i * 4] + src.D[i * 4 + 1] + src.D[i * 4 + 2] > 300) light[i] = true;
                         else if (line != null) { g.D[i * 4] = (byte)line[0]; g.D[i * 4 + 1] = (byte)line[1]; g.D[i * 4 + 2] = (byte)line[2]; }
                     }
-                    Over(f0, g);
+                    OverTemp(f0, g); ReturnPart(F(f));
                 }
-                Over(f0, Flat(Alpha(Part(F("파츠-볼터치-밑바탕"))), new[] { PyRound(250 * sk[0]), PyRound(198 * sk[1]), PyRound(182 * sk[2]) }, 255));
-                Over(f0, Flat(Alpha(Part(F("파츠-볼터치-빗금"))), new[] { PyRound(246 * sk[0]), PyRound(164 * sk[1]), PyRound(150 * sk[2]) }, 255));
-                Over(f0, Tint(Part(noseKey ?? F("파츠-코-라디아")), sk));
+                Stain(f0, F("파츠-볼터치-밑바탕"), new[] { PyRound(250 * sk[0]), PyRound(198 * sk[1]), PyRound(182 * sk[2]) });
+                Stain(f0, F("파츠-볼터치-빗금"), new[] { PyRound(246 * sk[0]), PyRound(164 * sk[1]), PyRound(150 * sk[2]) });
+                string nose = noseKey ?? F("파츠-코-라디아");
+                OverTemp(f0, Tint(Part(nose), sk)); ReturnPart(nose);
                 faceImg = f0; faceLight = light; faceKey = fk;
             }
-            Img o = faceImg.Clone();
+            Img o = Copy(faceImg);
             if (faceTint != null)        // 표정의 안색 — 곱으로 물들인다 · 눈 아래에서 단계로 옅어진다
             {
                 bool[] m = faceLight;
@@ -300,15 +355,20 @@ namespace Epos.Portrait
                 }
             }
             Over(o, mouth);
-            Over(o, Eyes());
+            OverTemp(o, Eyes());
             return o;
+        }
+
+        private void Stain(Img o, string key, int[] c)      // 파츠의 꼴을 한 색으로 얹는다(얹어 두는 층에만 쓰는 파츠)
+        {
+            bool[] m = Alpha(Part(key)); OverTemp(o, Flat(m, c, 255)); Return(m); ReturnPart(key);
         }
 
         // ───────── 눈 ─────────
         private Img Line(Img im)       // 눈매의 검은 선 → 피부색의 어두운 톤(붉은 꼬리 · 눈동자는 그대로)
         {
             if (eyeLine == null) return im;
-            Img q = im.Clone();
+            Img q = Copy(im);
             for (int i = 0; i < q.W * q.H; i++)
             {
                 int r = q.D[i * 4], g = q.D[i * 4 + 1], b = q.D[i * 4 + 2];
@@ -366,13 +426,13 @@ namespace Epos.Portrait
 
         private Img Eyes()
         {
-            bool[] op = Alpha(Part(F("파츠-눈안-틀"))); EyeValues v = store.Eye(spec.Eye); var none = new bool[S * S];
+            bool[] op = Alpha(Part(F("파츠-눈안-틀"))); EyeValues v = store.Eye(spec.Eye); var none = RentMask(S * S);
             Img closed = null;
             if (closedKey != null)
             {
-                var o = new Img(S, S); var under = new Img(S, S);
+                var o = Rent(S, S); var under = Rent(S, S);
                 if (closedLid) { Lid(under, true, false, none, 0, 0); InnerOnly(under); Lid(o, false, true, none, 0, 34); InnerOnly(o); }
-                Over(o, Line(Part(closedKey))); o = Shift(o, EyePlace(v)); Over(under, o); o = under;
+                OverTemp(o, Line(Part(closedKey))); o = Shift(o, EyePlace(v)); OverTemp(under, o); o = under;
                 if (!wink) return Brow(o, v);
                 closed = o;
             }
@@ -380,7 +440,8 @@ namespace Epos.Portrait
             string ek = spec.Eye + "|" + spec.Iris + "|" + spec.Pupil + "|" + spec.Pattern + "|" + spec.Glint + "|" + pupilScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + whiteEye + "|" + Key(spec.Skin);
             if (ek != eyeKey)           // 흰자 · 눈동자 · 상단 그림자 · 하이라이트 — 눈동자 크기가 같은 표정끼리는 그대로
             {
-                res = new Img(S, S); int[] white = eyeCol["공막"];
+                eyeKey = null; Drop(ref eyeImg); Drop(ref eyeSeen);
+                res = Rent(S, S); int[] white = eyeCol["공막"];
                 for (int i = 0; i < S * S; i++) { res.D[i * 4] = (byte)white[0]; res.D[i * 4 + 1] = (byte)white[1]; res.D[i * 4 + 2] = (byte)white[2]; res.D[i * 4 + 3] = (byte)(op[i] ? 255 : 0); }
                 double k = v.Scale * pupilScale; dy = v.Dy;
                 if (pupilScale != 1)         // 작아진 눈동자는 눈 안에 보이는 자리로 옮긴다
@@ -390,13 +451,13 @@ namespace Epos.Portrait
                     double hh = yb - yt;
                     dy = (int)(Math.Round((Math.Min(Math.Max(CY + dy, yt + hh * 0.35), yb - hh * 0.35) - CY) / 3, MidpointRounding.ToEven) * 3);
                 }
-                Img ir = Resize(Iris(false), k); var lay = new Img(S, S);
+                Img ir = Resize(Iris(false), k); var lay = Rent(S, S);
                 foreach (int cx in new[] { CX, S - CX }) OverAt(lay, ir, cx - ir.W / 2 + dx, CY - ir.H / 2 + dy);
-                seen = new bool[S * S];
+                seen = RentMask(S * S);
                 for (int i = 0; i < S * S; i++) { if (!op[i] || whiteEye) lay.D[i * 4 + 3] = 0; seen[i] = lay.D[i * 4 + 3] > 0; }
-                Over(res, lay);
+                OverTemp(res, lay);
                 {                           // 상단 그림자 — 눈 안의 틀 윗선을 따라 고정, 눈동자 위에만 드리운다
-                    int[] c = eyeCol["상단그림자"]; var sh = new Img(S, S);
+                    int[] c = eyeCol["상단그림자"]; var sh = Rent(S, S);
                     for (int x = 0; x < S; x++)
                     {
                         int top = S; for (int y = 0; y < S; y++) if (op[y * S + x]) { top = y; break; }
@@ -406,21 +467,21 @@ namespace Epos.Portrait
                             sh.D[i * 4] = (byte)c[0]; sh.D[i * 4 + 1] = (byte)c[1]; sh.D[i * 4 + 2] = (byte)c[2]; sh.D[i * 4 + 3] = (byte)c[3];
                         }
                     }
-                    Over(res, sh);
+                    OverTemp(res, sh);
                 }
                 {                           // 하이라이트는 그림자보다 위
-                    Img hi = Resize(Iris(true), k); var l2 = new Img(S, S);
+                    Img hi = Resize(Iris(true), k); var l2 = Rent(S, S);
                     foreach (int cx in new[] { CX, S - CX }) OverAt(l2, hi, cx - hi.W / 2 + dx, CY - hi.H / 2 + dy);
                     for (int i = 0; i < S * S; i++) if (!op[i] || whiteEye) l2.D[i * 4 + 3] = 0;
-                    Over(res, l2);
+                    OverTemp(res, l2);
                 }
                 eyeImg = res; eyeSeen = seen; eyeDy = dy; eyeKey = ek;
             }
-            res = eyeImg.Clone(); seen = eyeSeen; dy = eyeDy;
+            res = Copy(eyeImg); seen = eyeSeen; dy = eyeDy;
             if (inEyeKey != null) InEye(res, op, seen, dx, dy);
             if (pressed.HasValue) return Pressed(res, op, v);
             Lid(res, true, true, op, v.LidX, v.LidY);
-            Over(res, Line(Part(F("파츠-눈매-라디아"))));
+            OverTemp(res, Line(Part(F("파츠-눈매-라디아"))));
             if (closed != null)
                 for (int y = 0; y < S; y++) Buffer.BlockCopy(closed.D, (y * S + Half) * 4, res.D, (y * S + Half) * 4, (S - Half) * 4);
             return Brow(res, v);
@@ -444,7 +505,7 @@ namespace Epos.Portrait
             if (k < 1) st = ResizeTo(st, Math.Max(PyRound(st.W * k / 6) * 6, 6), Math.Max(PyRound(st.H * k / 6) * 6, 6));
             int cx = (x0 + x1) / 2 + dx;
             int cy = (k < 1 || Math.Abs((vy0 + vy1) / 2.0 - (y0 + y1) / 2.0 - dy) > 9) ? (vy0 + vy1) / 2 : (y0 + y1) / 2 + dy;
-            var q = new Img(S, S); int px = cx - st.W / 2, py = cy - st.H / 2;
+            var q = Rent(S, S); int px = cx - st.W / 2, py = cy - st.H / 2;
             for (int y = 0; y < st.H; y++)
                 for (int x = 0; x < st.W; x++)
                 {
@@ -453,7 +514,7 @@ namespace Epos.Portrait
                 }
             Mirror(q);
             for (int i = 0; i < S * S; i++) if (!op[i]) q.D[i * 4 + 3] = 0;
-            Over(res, q);
+            OverTemp(res, q);
         }
 
         /// <summary>눈썹 밑의 볼륨(눈두덩 그림자 · 쌍꺼풀) — 눈 안(op)에는 그리지 않는다.</summary>
@@ -462,33 +523,33 @@ namespace Epos.Portrait
             if (shadow)
             {
                 double k; bool[] m = ShadowShape(out k); int[] c = eyeCol["눈두덩그림자"]; int a = Math.Min((int)(c[3] * k), 255);
-                var l = new Img(S, S);
+                var l = Rent(S, S);
                 for (int i = 0; i < S * S; i++) { l.D[i * 4] = (byte)c[0]; l.D[i * 4 + 1] = (byte)c[1]; l.D[i * 4 + 2] = (byte)c[2]; l.D[i * 4 + 3] = (byte)(m[i] && !op[i] ? a : 0); }
-                Over(o, l);
+                OverTemp(o, l); Return(m);
             }
             if (crease)
             {
                 bool[] m = Alpha(Part(F("파츠-쌍꺼풀-라디아"))); int[] c = eyeCol["쌍꺼풀"];
                 if (sx != 0 || sy != 0)     // 쌍꺼풀은 눈매 선에 맞춰 자리를 옮긴다(왼쪽 반 · 오른쪽 반을 따로, 거울로)
                 {
-                    var r = new bool[S * S];
+                    var r = RentMask(S * S);
                     for (int y = 0; y < S; y++)
                     {
                         int yy = Wrap(y - sy);
                         for (int x = 0; x < Half; x++) r[y * S + x] = m[yy * S + ((x + sx) % Half + Half) % Half];
                         for (int x = 0; x < S - Half; x++) r[y * S + Half + x] = m[yy * S + Half + ((x - sx) % (S - Half) + (S - Half)) % (S - Half)];
                     }
-                    m = r;
+                    Return(m); m = r;
                 }
-                var l = new Img(S, S);
+                var l = Rent(S, S);
                 for (int i = 0; i < S * S; i++) { l.D[i * 4] = (byte)c[0]; l.D[i * 4 + 1] = (byte)c[1]; l.D[i * 4 + 2] = (byte)c[2]; l.D[i * 4 + 3] = (byte)(m[i] && !op[i] ? c[3] : 0); }
-                Over(o, l);
+                OverTemp(o, l); Return(m);
             }
         }
 
         private Img Brow(Img o, EyeValues v)
         {
-            foreach (string f in eyeExtraKeys) Over(o, Shift(Part(f), EyePlace(v)));     // 눈에 딸린 덧파츠(눈물) — 인물 눈매의 자리 · 각도를 따른다
+            foreach (string f in eyeExtraKeys) OverTemp(o, Shift(Part(f), EyePlace(v)));     // 눈에 딸린 덧파츠(눈물) — 인물 눈매의 자리 · 각도를 따른다
             foreach (string f in extraKeys) Over(o, Part(f));                            // 표정의 덧선 — 눈썹 밑에 깔린다
             Over(o, BrowImage(v));
             return o;
@@ -509,7 +570,7 @@ namespace Epos.Portrait
         private Img BrowImage(EyeValues v)
         {
             if (browImage != null) return browImage;
-            Img baseBrow = Part(F("파츠-눈썹-대칭")); Img br = (browKey != null ? Part(browKey) : baseBrow).Clone();
+            Img baseBrow = Part(F("파츠-눈썹-대칭")); Img br = Copy(browKey != null ? Part(browKey) : baseBrow);
             for (int i = 0; i < S * S; i++) { br.D[i * 4] = (byte)browColor[0]; br.D[i * 4 + 1] = (byte)browColor[1]; br.D[i * 4 + 2] = (byte)browColor[2]; }
             double ang = Math.Min(Math.Max(spec.BrowAngle, -12), 12); double gx = Math.Min(Math.Max(spec.BrowX, -9), 12), gy = Math.Min(Math.Max(spec.BrowY, -18), 6);
             if (expr != null)
@@ -534,7 +595,7 @@ namespace Epos.Portrait
                         if (x < Half) { br.D[i + 3] = 0; continue; }
                         if (br.D[i + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
                     }
-                br = Rotate(br, ang, (x0 + x1) / 2.0, (y0 + y1) / 2.0, gx, gy); Mirror(br);
+                Img turned = Rotate(br, ang, (x0 + x1) / 2.0, (y0 + y1) / 2.0, gx, gy); Return(br); br = turned; Mirror(br);
             }
             browImage = br; return br;
         }
@@ -557,18 +618,18 @@ namespace Epos.Portrait
         }
 
         /// <summary>오른쪽 반을 돌리고 옮긴 뒤 거울로.</summary>
-        private static Img Shift(Img im, double[] g)
+        private Img Shift(Img im, double[] g)
         {
             if (g[0] == 0 && g[1] == 0 && g[2] == 0) return im;
-            Img r = im.Clone();
+            Img r = Copy(im);
             for (int y = 0; y < S; y++) for (int x = 0; x < Half; x++) r.D[(y * S + x) * 4 + 3] = 0;
-            r = Rotate(r, g[2], g[3], g[4], g[0], g[1]); Mirror(r); return r;
+            Img turned = Rotate(r, g[2], g[3], g[4], g[0], g[1]); Return(r); Mirror(turned); return turned;
         }
 
         /// <summary>눌린 눈 — 눈 안의 위쪽을 눈꺼풀이 덮는다: 자른 줄 위의 눈 · 눈매 선을 지우고 그 줄에 양 끝이 뾰족한 곧은 윗선(바깥 끝은 붉게)을 긋는다.</summary>
         private Img Pressed(Img res, bool[] op, EyeValues v)
         {
-            Over(res, Line(Part(F("파츠-눈매-라디아"))));
+            OverTemp(res, Line(Part(F("파츠-눈매-라디아"))));
             int xi = int.MaxValue, xo = -1, yt = int.MaxValue, yb = -1;
             for (int y = 0; y < S; y++) for (int x = Half; x < S; x++) if (op[y * S + x]) { if (x < xi) xi = x; if (x > xo) xo = x; if (y < yt) yt = y; if (y > yb) yb = y; }
             double si = 0, so = 0; int ni = 0, no = 0;
@@ -592,9 +653,9 @@ namespace Epos.Portrait
                     if (whiteEye && op[y * S + x] && y >= line && y < line + 21) { res.D[i] = 214; res.D[i + 1] = 200; res.D[i + 2] = 204; }
                 }
             Mirror(res);
-            var b = new Img(S, S);
-            Lid(b, true, true, new bool[S * S], v.LidX, v.LidY + (int)(Math.Round((yc - yt) * 0.7 / 3, MidpointRounding.ToEven) * 3));      // 눈두덩 그림자 · 쌍꺼풀은 덮인 만큼 따라 내려온다
-            InnerOnly(b); Over(b, res); return Brow(b, v);
+            var b = Rent(S, S);
+            Lid(b, true, true, RentMask(S * S), v.LidX, v.LidY + (int)(Math.Round((yc - yt) * 0.7 / 3, MidpointRounding.ToEven) * 3));      // 눈두덩 그림자 · 쌍꺼풀은 덮인 만큼 따라 내려온다
+            InnerOnly(b); OverTemp(b, res); return Brow(b, v);
         }
 
         /// <summary>눈꺼풀이 내려온 눈의 눈두덩 그림자 · 쌍꺼풀은 눈의 안쪽 끝 근처만 남기고 지운다 · 더 옅게 · 잘린 끝은 비스듬히.</summary>
@@ -629,7 +690,7 @@ namespace Epos.Portrait
             double[] t = Triangle(Alpha(Part(F("파츠-눈안-틀"))), br), t0 = baseTriangle ?? (baseTriangle = Triangle(Alpha(Part("얼굴/파츠-눈안-틀")), Part("얼굴/파츠-눈썹-대칭")));
             int w3 = S / 3; var small = new bool[w3 * w3];
             FillPolygon(small, w3, new[] { (int)(t[0] / 3), (int)(t[2] / 3), (int)(t[4] / 3) }, new[] { (int)(t[1] / 3), (int)(t[3] / 3), (int)(t[5] / 3) });
-            var m = new bool[S * S];
+            var m = RentMask(S * S);
             // 그림자는 눈썹보다 위로 가지 않는다 — 칸마다 눈썹의 아랫선보다 아래만 남긴다(눈썹 밖의 가로는 아랫선을 곧게 이어서)
             var lim = new double[S]; bool cut = false; var cols = new List<int>(); var bot = new List<int>();
             for (int x = Half; x < S; x++) { int b = -1; for (int y = S - 1; y >= 0; y--) if (br.D[(y * S + x) * 4 + 3] > 0) { b = y; break; } if (b >= 0) { cols.Add(x); bot.Add(b); } }
@@ -692,7 +753,8 @@ namespace Epos.Portrait
         }
         private void BuildClothes(string ck)
         {
-            Img cl = Part("옷/파이터/옷").Clone(); Img tm = Part("옷/파이터/팀색-틀"); int[] team = spec.TeamColor;
+            clothKey = null; Drop(ref clothImg); Drop(ref teamImg);
+            Img cl = Copy(Part("옷/파이터/옷")); Img tm = Part("옷/파이터/팀색-틀"); int[] team = spec.TeamColor;
             if (spec.ClothLine != null)     // 옷의 검은 선 → 바로 옆 옷 색의 어두운 톤 — 팀 색 자리는 팀 색에서
             {
                 int bx0 = S, bx1 = -1, by0 = S, by1 = -1;
@@ -741,7 +803,7 @@ namespace Epos.Portrait
                         }
                 }
             }
-            var t = new Img(S, S);
+            var t = Rent(S, S);
             for (int i = 0; i < S * S; i++)
             {
                 if (tm.D[i * 4 + 3] == 0) continue;
@@ -749,7 +811,7 @@ namespace Epos.Portrait
                 for (int c = 0; c < 3; c++) t.D[i * 4 + c] = (byte)Math.Min(Math.Max(mean * team[c], 0), 255);
                 t.D[i * 4 + 3] = tm.D[i * 4 + 3];
             }
-            clothImg = cl; teamImg = t; clothKey = ck;
+            clothImg = cl; teamImg = t; clothKey = ck; ReturnPart("옷/파이터/옷"); ReturnPart("옷/파이터/팀색-틀");
         }
 
         // ───────── 마지막 맞춤 ─────────
@@ -785,20 +847,21 @@ namespace Epos.Portrait
         private static int Wrap(int v) { return ((v % S) + S) % S; }
         private static byte Clip(int v) { return (byte)(v < 0 ? 0 : v > 255 ? 255 : v); }
         public static int PyRound(double v) { return (int)Math.Round(v, MidpointRounding.ToEven); }
-        private static bool[] Alpha(Img a) { var m = new bool[a.W * a.H]; for (int i = 0; i < m.Length; i++) m[i] = a.D[i * 4 + 3] > 0; return m; }
+        private bool[] Alpha(Img a) { bool[] m = RentMask(a.W * a.H); for (int i = 0; i < m.Length; i++) m[i] = a.D[i * 4 + 3] > 0; return m; }
+        private bool[] LoadAlpha(string key) { Img a = store.Load(key, Rent); bool[] m = Alpha(a); Return(a); return m; }
         private static void Paint(Img o, bool[] m, bool[] also, int[] c)
         {
             for (int i = 0; i < m.Length; i++) if (m[i] && (also == null || also[i])) { o.D[i * 4] = (byte)c[0]; o.D[i * 4 + 1] = (byte)c[1]; o.D[i * 4 + 2] = (byte)c[2]; o.D[i * 4 + 3] = 255; }
         }
-        private static Img Flat(bool[] m, int[] c, int a)
+        private Img Flat(bool[] m, int[] c, int a)
         {
-            var o = new Img(S, S);
+            var o = Rent(S, S);
             for (int i = 0; i < m.Length; i++) { o.D[i * 4] = Clip(c[0]); o.D[i * 4 + 1] = Clip(c[1]); o.D[i * 4 + 2] = Clip(c[2]); o.D[i * 4 + 3] = (byte)(m[i] ? a : 0); }
             return o;
         }
-        private static Img Tint(Img a, double[] mul)
+        private Img Tint(Img a, double[] mul)
         {
-            var o = new Img(a.W, a.H);
+            var o = Rent(a.W, a.H);
             for (int i = 0; i < a.W * a.H; i++)
             {
                 for (int c = 0; c < 3; c++) o.D[i * 4 + c] = (byte)Math.Min(Math.Max(a.D[i * 4 + c] * mul[c], 0), 255);
@@ -806,9 +869,9 @@ namespace Epos.Portrait
             }
             return o;
         }
-        private static Img FlipX(Img a)
+        private Img FlipX(Img a)
         {
-            var o = new Img(a.W, a.H);
+            var o = Rent(a.W, a.H);
             byte[] d = a.D, e = o.D;
             for (int y = 0; y < a.H; y++) for (int x = 0; x < a.W; x++) { int si = (y * a.W + a.W - 1 - x) * 4, di = (y * a.W + x) * 4; e[di] = d[si]; e[di + 1] = d[si + 1]; e[di + 2] = d[si + 2]; e[di + 3] = d[si + 3]; }
             return o;
@@ -829,12 +892,12 @@ namespace Epos.Portrait
             }
             return o;
         }
-        private static Img Rotate(Img a, double deg, double cx, double cy, double tx, double ty)     // 가운데에서 돌리고 옮긴다(가장 가까운 점으로 · 시계 반대 방향이 +)
+        private Img Rotate(Img a, double deg, double cx, double cy, double tx, double ty)     // 가운데에서 돌리고 옮긴다(가장 가까운 점으로 · 시계 반대 방향이 +)
         {
             double ang = -(deg % 360.0) * Math.PI / 180, ca = Math.Round(Math.Cos(ang), 15), sa = Math.Round(Math.Sin(ang), 15);
             double m0 = ca, m1 = sa, m3 = -sa, m4 = ca;
             double m2 = m0 * (-cx - tx) + m1 * (-cy - ty) + cx, m5 = m3 * (-cx - tx) + m4 * (-cy - ty) + cy;
-            var o = new Img(a.W, a.H); byte[] ad = a.D, od = o.D;
+            Img o = Rent(a.W, a.H); byte[] ad = a.D, od = o.D;
             int bx0 = a.W, bx1 = -1, by0 = a.H, by1 = -1;
             for (int y = 0; y < a.H; y++) for (int x = 0; x < a.W; x++) if (ad[(y * a.W + x) * 4 + 3] != 0) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
             if (bx1 < 0) return o;
@@ -856,6 +919,7 @@ namespace Epos.Portrait
                 }
             return o;
         }
+        private void OverTemp(Img dst, Img src) { Over(dst, src); Return(src); }     // 얹고 나면 다시 쓰지 않는 그림
         private static void Over(Img dst, Img src) { OverAt(dst, src, 0, 0); }
         private static void OverAt(Img dst, Img src, int ox, int oy)      // 위에 겹치기(투명도 계산은 그림 도구와 같게)
         {

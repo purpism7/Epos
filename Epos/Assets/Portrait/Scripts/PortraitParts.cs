@@ -64,23 +64,25 @@ namespace Epos.Portrait
         public List<string> EyeNames() { var l = new List<string>(eyes.Keys); l.Sort(StringComparer.Ordinal); return l; }
 
         /// <summary>파츠 한 장을 제 크기의 새 그림으로 푼다(부를 때마다 새 그림 — 고쳐 써도 된다).</summary>
-        public Img Load(string key)
+        /// <param name="rent">그림(가로 · 세로 · 모두 0)을 내주는 곳. 없으면 새로 만든다.</param>
+        public Img Load(string key, Func<int, int, Img> rent = null)
         {
             Entry e;
             if (!entries.TryGetValue(key, out e)) throw new KeyNotFoundException("없는 파츠: " + key);
-            var img = new Img(e.W, e.H);
+            Img img = rent != null ? rent(e.W, e.H) : new Img(e.W, e.H);
             if (e.w == 0 || e.h == 0) return img;
             byte[] blob;
             if (!blobs.TryGetValue(e.Blob, out blob)) { blob = loadBlob(e.Blob); blobs[e.Blob] = blob; }
-            int row = e.w * 4; var buf = new byte[row * e.h];
+            int row = e.w * 4;
             using (var ms = new MemoryStream(blob, e.Off, e.Len, false))
             using (var z = new DeflateStream(ms, CompressionMode.Decompress))
             {
-                int got = 0;
-                while (got < buf.Length) { int n = z.Read(buf, got, buf.Length - got); if (n <= 0) break; got += n; }
-                if (got != buf.Length) throw new InvalidDataException("파츠가 덜 풀렸다: " + key);
+                for (int y = 0; y < e.h; y++)
+                {
+                    int at = ((e.Y + y) * e.W + e.X) * 4, end = at + row;
+                    while (at < end) { int n = z.Read(img.D, at, end - at); if (n <= 0) throw new InvalidDataException("파츠가 덜 풀렸다: " + key); at += n; }
+                }
             }
-            for (int y = 0; y < e.h; y++) Buffer.BlockCopy(buf, y * row, img.D, ((e.Y + y) * e.W + e.X) * 4, row);
             return img;
         }
     }
