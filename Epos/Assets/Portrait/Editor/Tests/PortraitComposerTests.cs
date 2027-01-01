@@ -1,4 +1,6 @@
+using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Epos.Portrait.Tests
 {
@@ -104,46 +106,63 @@ namespace Epos.Portrait.Tests
                 }
         }
 
+        private static PortraitLookTable Looks() { return PortraitLookTable.FromJson(Resources.Load<TextAsset>(PortraitLookTable.ResourcePath).text); }
+
         [Test]
-        public void 전투_화면의_여섯_유닛은_표정_다섯이_모두_얹히고_서로_다르다()
+        public void 생김새_표의_얼굴은_모두_얹히고_서로_다르다()
         {
+            PortraitLookTable table = Looks(); CollectionAssert.IsEmpty(table.Problems);
             PortraitComposer composer = Composer(); var seen = new System.Collections.Generic.HashSet<ulong>();
+            foreach (string look in table.Ids.Concat(PortraitLooks.SharedNames))
+            {
+                PortraitSpec spec = PortraitBattleHud.SpecFor(look, Battles.Simulation.BattleTeam.Ally, table); spec.Expression = null;
+                Assert.IsTrue(seen.Add(Print(composer.Compose(spec))), look);
+            }
+        }
+
+        [Test]
+        public void 전투_화면의_표정_다섯은_모두_얹히고_서로_다르다()
+        {
+            PortraitLookTable table = Looks(); PortraitComposer composer = Composer(); var seen = new System.Collections.Generic.HashSet<ulong>();
             foreach (var team in new[] { Battles.Simulation.BattleTeam.Ally, Battles.Simulation.BattleTeam.Enemy })
-                for (int i = 0; i < 6; i++)
+                foreach (string look in new[] { "라디아애버하트", "포치", "엘라이", PortraitLooks.SharedNames[5] })
                     foreach (string expression in new[] { null, "화남3", "슬픔3", "슬픔4", "기쁨4" })
                     {
-                        PortraitSpec spec = PortraitBattleHud.SpecFor(i, team); spec.Expression = expression;
-                        Assert.IsTrue(seen.Add(Print(composer.Compose(spec))), team + " " + i + " " + expression);
+                        PortraitSpec spec = PortraitBattleHud.SpecFor(look, team, table); spec.Expression = expression;
+                        if (expression != null) spec.Mouth = null;
+                        Assert.IsTrue(seen.Add(Print(composer.Compose(spec))), team + " " + look + " " + expression);
                     }
         }
 
         [Test]
-        public void 기사의_얼굴은_자리와_편이_바뀌어도_같다()
+        public void 병종이_정해진_기사는_모두_제_얼굴이_있다()
         {
-            // 우리 셋 · 적 셋이 같은 기사(지금 3대3 장면) — 앞 셋의 자리를 바꾼다.
-            int[] before = PortraitLooks.Assign(new[] { "라디아애버하트", "포치", "엘라이", "라디아애버하트", "포치", "엘라이" });
-            int[] after = PortraitLooks.Assign(new[] { "엘라이", "포치", "라디아애버하트", "라디아애버하트", "포치", "엘라이" });
-            CollectionAssert.AreEqual(new[] { 0, 1, 2, 0, 1, 2 }, before);
-            CollectionAssert.AreEqual(new[] { 2, 1, 0, 0, 1, 2 }, after);
-            CollectionAssert.AreEqual(new[] { 0, 1 }, PortraitLooks.Assign(new[] { "라디아애버하트", "포치" }), "수가 줄어도 그대로");
+            PortraitLookTable table = Looks(); var knights = new Characters.Data.ResourcesCharacterDataSource().Load().Knights;
+            foreach (var knight in knights.Where(k => !string.IsNullOrEmpty(k.Kind))) Assert.IsTrue(table.Has(knight.Id), knight.Id);
+            CollectionAssert.IsSubsetOf(table.Ids, knights.Select(k => k.Id), "표의 id 는 기사 데이터에 있는 것");
         }
 
         [Test]
-        public void 한_판의_서로_다른_기사는_얼굴이_겹치지_않는다()
+        public void 제_얼굴이_없는_기사만_얼굴을_나눠_쓰고_한_판에서_겹치지_않는다()
         {
-            string[] others = { "나비아즈베", "노아", "레나", "레나스", "레라", "리앙", "릴리안", "마이준", "세르피스", "아이리나", "에드윈", "엘리나", "오스카", "자구아라", "티카" };
-            foreach (string a in others)
-                foreach (string b in others)
-                    foreach (string c in others)
-                    {
-                        if (a == b || b == c || a == c) continue;
-                        int[] looks = PortraitLooks.Assign(new[] { a, b, c, "라디아애버하트", "포치", "엘라이" });
-                        CollectionAssert.AllItemsAreUnique(looks, a + " " + b + " " + c);
-                        CollectionAssert.AreEqual(new[] { looks[2], looks[0], looks[1], 2, 0, 1 }, PortraitLooks.Assign(new[] { c, a, b, "엘라이", "라디아애버하트", "포치" }), "자리를 바꿔도 같다");
-                    }
+            PortraitLookTable table = Looks();
+            string[] looks = PortraitLooks.Assign(new[] { "기어", "라디아애버하트", "로렌", "포치", "라디아애버하트", "루디" }, table);
+            Assert.AreEqual("라디아애버하트", looks[1]); Assert.AreEqual("라디아애버하트", looks[4]); Assert.AreEqual("포치", looks[3]);
+            CollectionAssert.IsSubsetOf(new[] { looks[0], looks[2], looks[5] }, PortraitLooks.SharedNames);
+            Assert.AreEqual(5, looks.Distinct().Count());
+            CollectionAssert.AreEqual(new[] { looks[5], looks[0], looks[2] }, PortraitLooks.Assign(new[] { "루디", "기어", "로렌" }, table), "자리를 바꿔도 같다");
 
-            // 본보기보다 기사가 많으면 겹치더라도 번호는 늘 있는 것 안에서.
-            foreach (int look in PortraitLooks.Assign(others)) Assert.That(look, Is.InRange(0, PortraitLooks.Count - 1));
+            // 나눠 쓰는 얼굴보다 기사가 많으면 겹치더라도 늘 있는 것 안에서.
+            foreach (string look in PortraitLooks.Assign(new[] { "기어", "로렌", "루디", "리라", "리안", "리프", "마코스", "바투" }, PortraitLookTable.Empty)) CollectionAssert.Contains(PortraitLooks.SharedNames, look);
+        }
+
+        [Test]
+        public void 생김새_표의_틀린_줄은_빼고_알린다()
+        {
+            PortraitLookTable table = PortraitLookTable.FromJson("{\"looks\":[{\"id\":\"가\",\"hair\":\"#102030\",\"skin\":\"짙은\"},{\"id\":\"나\",\"hair\":\"빨강\"},{\"id\":\"다\",\"skin\":\"없는색\"},{\"id\":\"가\"},{}]}");
+            CollectionAssert.AreEqual(new[] { "가" }, table.Ids); Assert.AreEqual(4, table.Problems.Count);
+            CollectionAssert.AreEqual(new[] { 16, 32, 48 }, table.MakeSpec("가").HairColor);
+            CollectionAssert.IsEmpty(PortraitLookTable.FromJson("").Ids);
         }
 
         [Test]
