@@ -102,8 +102,9 @@ namespace Battles
             Stretch(_flash.rectTransform);
             _flash.gameObject.SetActive(false);
 
-            _allyCard = CreateCard(-1f);
-            _enemyCard = CreateCard(1f);
+            var safeArea = ScreenSafeArea.Create(_root.transform);
+            _allyCard = CreateCard(-1f, safeArea);
+            _enemyCard = CreateCard(1f, safeArea);
         }
 
         public override void Activate()
@@ -325,10 +326,9 @@ namespace Battles
         }
 
         // 카드: [초상 자리] [이름 / 궁극기 이름 말풍선] + 밑으로 호응 줄.
-        private Card CreateCard(float side)
+        private Card CreateCard(float side, RectTransform parent)
         {
             var card = new Card { Side = side };
-            var parent = (RectTransform)_root.transform;
 
             var rootObject = new GameObject(side < 0f ? "AllyCard" : "EnemyCard", typeof(RectTransform));
             card.Root = (RectTransform)rootObject.transform;

@@ -28,6 +28,7 @@ namespace Battles
 
         private BattleClock _clock = null;
         private GameObject _root = null;
+        private RectTransform _safeArea = null;
         private Image _pauseButton = null;
         private GameObject _pauseIcon = null;
         private GameObject _playIcon = null;
@@ -97,7 +98,7 @@ namespace Battles
         private void Build(TMP_FontAsset font)
         {
             _root = BattleHudParts.CreateCanvas("BattleClockHud");
-            var parent = _root.transform;
+            _safeArea = ScreenSafeArea.Create(_root.transform);
 
             float left = BattlePolicyHud.TotalWidth * 0.5f + PolicyGap;
             _pauseButton = CreateButton("Pause", left, PauseWidth, () => _clock.TogglePause());
@@ -107,7 +108,7 @@ namespace Battles
             _speedButton = CreateButton("Speed", left + PauseWidth + BattleHudParts.ButtonGap, SpeedWidth, () => _clock.CycleSpeed());
             _speedLabel = BattleHudParts.CreateText("Label", _speedButton.transform, font, 32f, Middle, Vector2.zero, new Vector2(SpeedWidth, BattleHudParts.ButtonHeight));
 
-            var notice = BattleHudParts.CreateImage("PausedNotice", parent, BattleHudParts.ButtonColor, TopCenter, new Vector2(0f, -NoticeTop), new Vector2(200f, 56f));
+            var notice = BattleHudParts.CreateImage("PausedNotice", _safeArea, BattleHudParts.ButtonColor, TopCenter, new Vector2(0f, -NoticeTop), new Vector2(200f, 56f));
             BattleHudParts.CreateText("Label", notice.transform, font, 32f, Middle, Vector2.zero, new Vector2(200f, 56f)).text = "일시정지";
             _notice = notice.gameObject;
         }
@@ -115,7 +116,7 @@ namespace Battles
         // left = 화면 가운데에서 단추의 왼쪽 끝까지.
         private Image CreateButton(string name, float left, float width, UnityAction onClick)
         {
-            return BattleHudParts.CreateButton(name, _root.transform, BattleHudParts.ButtonColor, BottomCenter,
+            return BattleHudParts.CreateButton(name, _safeArea, BattleHudParts.ButtonColor, BottomCenter,
                 new Vector2(left + width * 0.5f, BattleHudParts.ButtonBottomMargin), new Vector2(width, BattleHudParts.ButtonHeight), onClick);
         }
 

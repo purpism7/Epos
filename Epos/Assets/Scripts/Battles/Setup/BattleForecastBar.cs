@@ -60,8 +60,8 @@ namespace Battles.Setup
             CreateBox("Enemy", EnemyColor, BarX, BarWidth, BarHeight);
             _allyFill = CreateBox("Ally", AllyColor, BarX, BarWidth * _shownShare, BarHeight).rectTransform;
             CreateBox("Middle", MiddleMarkColor, BarX + (BarWidth - MiddleMarkWidth) * 0.5f, MiddleMarkWidth, BarHeight + Frame * 2f);
-            CreateText("AllySide", font, 20f, Color.white, BarX + SideTextPad, BarWidth * 0.5f, TextAlignmentOptions.Left).text = "우리";
-            CreateText("EnemySide", font, 20f, Color.white, BarX + BarWidth * 0.5f - SideTextPad, BarWidth * 0.5f, TextAlignmentOptions.Right).text = "적";
+            CreateText("AllySide", font, 24f, Color.white, BarX + SideTextPad, BarWidth * 0.5f, TextAlignmentOptions.Left).text = "우리";
+            CreateText("EnemySide", font, 24f, Color.white, BarX + BarWidth * 0.5f - SideTextPad, BarWidth * 0.5f, TextAlignmentOptions.Right).text = "적";
 
             _word = CreateText("Word", font, 42f, EvenColor, WordX, WordWidth, TextAlignmentOptions.Center);
         }

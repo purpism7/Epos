@@ -35,6 +35,8 @@ namespace Battles.HitFeel
         private const float LevelGap = 6f;
         private const float FooterHeight = 46f;
         private const float FooterGap = 10f;
+        private const float PhoneScale = 1.5f;                // 휴대폰에서는 단추 · 창을 손가락 크기로 키운다
+        private const float PhoneMinAspect = 1.6f;            // 이보다 네모난 화면(태블릿)은 크기가 넉넉하고 아래 단추 줄과 부딪쳐 그대로 둔다
 
         private static readonly Color PanelColor = new Color(0.05f, 0.06f, 0.09f, 0.88f);
         private static readonly Color ButtonColor = new Color(0.2f, 0.22f, 0.28f, 0.95f);
@@ -183,13 +185,14 @@ namespace Battles.HitFeel
             scaler.referenceResolution = ReferenceResolution;
             scaler.matchWidthOrHeight = 0.5f;
 
-            var toggle = CreateButton("Toggle", _root.transform, "타격감  <size=70%><alpha=#99>H", 26f, ToggleColor, font, Toggle);
+            var safeArea = ScreenSafeArea.Create(_root.transform);
+            var toggle = CreateButton("Toggle", safeArea, BattleHudParts.LabelWithKey("타격감", "H", false), 26f, ToggleColor, font, Toggle);
             PlaceBottomRight((RectTransform)toggle.transform, new Vector2(ToggleWidth, ToggleHeight));
             _toggle = toggle.gameObject;
 
             float panelHeight = PanelPadding * 2f + HeaderHeight + RowHeight * Rows.Length + FooterHeight;
             _panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
-            _panel.transform.SetParent(_root.transform, false);
+            _panel.transform.SetParent(safeArea, false);
             _panel.GetComponent<Image>().color = PanelColor;
             PlaceBottomRight((RectTransform)_panel.transform, new Vector2(PanelWidth, panelHeight));
 
@@ -221,7 +224,10 @@ namespace Battles.HitFeel
             float footerWidth = (inner - FooterGap * 2f) / 3f;
             CreateFooterButton("AllOff", "모두 끄기", 0, footerWidth, footerTop, font, TurnAllOff);
             CreateFooterButton("Defaults", "기본값으로", 1, footerWidth, footerTop, font, RestoreDefaults);
-            CreateFooterButton("Close", "닫기  <size=70%><alpha=#99>H", 2, footerWidth, footerTop, font, Toggle);
+            CreateFooterButton("Close", BattleHudParts.LabelWithKey("닫기", "H", false), 2, footerWidth, footerTop, font, Toggle);
+
+            if (UnityEngine.Device.Application.isMobilePlatform && UnityEngine.Device.Screen.width >= UnityEngine.Device.Screen.height * PhoneMinAspect)
+                _toggle.transform.localScale = _panel.transform.localScale = Vector3.one * PhoneScale;
 
             _panel.SetActive(false);
         }

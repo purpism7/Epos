@@ -14,6 +14,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+using Battles;
 using Battles.Setup;
 using Battles.Simulation;
 using Characters;
@@ -31,6 +32,7 @@ namespace Epos.Portrait
         private const float RatioEpsilon = 0.002f;
         private const float SelectionCheckSeconds = 0.2f;    // 편성 화면에서 고른 기사가 바뀌었나 보는 간격
         private const int MaxWorkers = 3;                // 뒤에서 얹는 일꾼 수(일꾼마다 얹는 동안 큰 그림 약 160MB를 돌려 쓴다)
+        private const int MaxPhoneWorkers = 2;           // ⚑ 휴대폰은 메모리가 적어 하나 덜 세운다
         private const int Small = PortraitComposer.N / 2;   // 띄우는 그림은 반으로 줄여 둔다(메모리)
 
         private enum Face { Normal = 0, Hurt = 1, Weak = 2, Down = 3, Win = 4 }
@@ -138,6 +140,7 @@ namespace Epos.Portrait
             var canvas = canvasObject.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 50;
             var scaler = canvasObject.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = 1f;
+            Transform safeArea = ScreenSafeArea.Create(canvasObject.transform);         // 카메라 구멍 안쪽에서부터
 
             string[] looks = PortraitLooks.Assign(found.ConvertAll(IdOf), lookTable);
             int allies = 0, enemies = 0;
@@ -145,7 +148,7 @@ namespace Epos.Portrait
             {
                 var slot = new Slot { Character = found[i], Team = found[i].BattleTeam, Look = looks[i] };
                 bool ally = slot.Team == BattleTeam.Ally; int row = ally ? allies++ : enemies++;
-                Build(slot, canvasObject.transform, ally, row);
+                Build(slot, safeArea, ally, row);
                 slots.Add(slot);
             }
             // 고르자마자 시작했으면 평소 얼굴부터 모두 채운다(표정까지 차례로 얹으면 마지막 기사의 칸이 몇 초 동안 빈다).
@@ -189,7 +192,7 @@ namespace Epos.Portrait
                 cancel = new CancellationTokenSource();
             }
             CancellationToken token = cancel.Token;
-            int wanted = Mathf.Min(Mathf.Clamp(SystemInfo.processorCount - 1, 1, MaxWorkers), Volatile.Read(ref workers) + jobs.Count);
+            int wanted = Mathf.Min(Mathf.Clamp(SystemInfo.processorCount - 1, 1, UnityEngine.Device.Application.isMobilePlatform ? MaxPhoneWorkers : MaxWorkers), Volatile.Read(ref workers) + jobs.Count);
             while (Volatile.Read(ref workers) < wanted) { Interlocked.Increment(ref workers); Task.Run(() => ComposeJobs(token)); }
         }
 

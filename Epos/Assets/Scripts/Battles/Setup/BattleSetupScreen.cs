@@ -59,12 +59,15 @@ namespace Battles.Setup
         private const float AllyHeaderTop = 120f;
         private const float EnemyHeaderTop = 540f;
         private const int EnemyMaxCards = 3;
-        private const float ChipTop = 10f;
+        private const float ChipTop = 6f;
         private const float ChipWidth = 150f;
-        private const float ChipHeight = 64f;
+        private const float ChipHeight = 68f;
         private const float ChipGap = 8f;
         private const float StartTop = 900f;
         private const float StartHeight = 110f;
+
+        // 작은 글의 아래 끝 — 6.7인치 휴대폰에서 약 1.6mm. 이보다 작게 쓰지 않는다(긴 이름을 줄일 때만 예외).
+        private const float SmallFontSize = 24f;
 
         private static readonly Color BackgroundColor = new Color(0.06f, 0.07f, 0.09f, 1f);
         private static readonly Color RowColor = new Color(1f, 1f, 1f, 0.07f);
@@ -272,13 +275,14 @@ namespace Battles.Setup
             var position = new Vector2(RosterX + index / RosterRows * (width + RosterGap), RosterTop + index % RosterRows * (RosterItemHeight + RosterGap));
 
             var button = MakeButton(parent, position, new Vector2(width, RosterItemHeight), chosen ? AllyColor : RowColor, () => OnRosterClicked(entry), !blocked);
+            ExtendTouch(button, new Vector4(RosterGap, RosterGap, RosterGap, RosterGap) * 0.5f);
             _dragLayer.MakeDraggable(button, entry.DataId, entry.Name);
 
             bool hasKind = !string.IsNullOrEmpty(entry.KindName);
-            FitToLine(Label(button, entry.Name, 26f, blocked ? DimTextColor : TextColor, new Vector2(pad, hasKind ? 8f : 0f),
-                new Vector2(width - pad * 2f, hasKind ? 36f : RosterItemHeight), TextAlignmentOptions.Left), 16f);
+            FitToLine(Label(button, entry.Name, 30f, blocked ? DimTextColor : TextColor, new Vector2(pad, hasKind ? 4f : 0f),
+                new Vector2(width - pad * 2f, hasKind ? 38f : RosterItemHeight), TextAlignmentOptions.Left), 16f);
             if (hasKind)
-                Label(button, entry.KindName, 20f, DimTextColor, new Vector2(pad, 43f), new Vector2(width - pad * 2f, 26f), TextAlignmentOptions.Left);
+                Label(button, entry.KindName, SmallFontSize, DimTextColor, new Vector2(pad, 41f), new Vector2(width - pad * 2f, 30f), TextAlignmentOptions.Left);
         }
 
         // 칸 뒤로 지나가게 칸보다 먼저 그린다.
@@ -361,12 +365,12 @@ namespace Battles.Setup
             for (int column = 0; column < FormationGrid.Columns; column++)
             {
                 bool open = FormationGrid.IsOpen(FormationGrid.Cell(column, 0));
-                Label(parent, FormationGrid.ColumnName(column), 26f, open ? TextColor : DimTextColor, new Vector2(GridX + column * (CellWidth + CellGap), GridTop - 40f),
-                    new Vector2(CellWidth, 36f), TextAlignmentOptions.Center);
+                Label(parent, FormationGrid.ColumnName(column), 30f, open ? TextColor : DimTextColor, new Vector2(GridX + column * (CellWidth + CellGap), GridTop - 44f),
+                    new Vector2(CellWidth, 40f), TextAlignmentOptions.Center);
             }
 
             float gridBottom = GridTop + FormationGrid.RowsPerColumn * (CellHeight + CellGap);
-            Label(parent, "기사를 끌어다 놓으면 옮겨요 • 선 = 처음 노리는 적 • 열이 임무를 정해요", 20f, DimTextColor, new Vector2(GridX, gridBottom + 4f),
+            Label(parent, "끌어서 옮겨요 • 선 = 처음 노리는 적 • 열이 임무를 정해요", SmallFontSize, DimTextColor, new Vector2(GridX, gridBottom + 4f),
                 new Vector2(4f * CellWidth + 3f * CellGap, 32f), TextAlignmentOptions.Left);
         }
 
@@ -377,7 +381,7 @@ namespace Battles.Setup
             if (!FormationGrid.IsOpen(cell))
             {
                 var locked = Box(parent, position, size, LockedCellColor);
-                Label(locked, "잠김", 20f, new Color(1f, 1f, 1f, 0.2f), Vector2.zero, size, TextAlignmentOptions.Center);
+                Label(locked, "잠김", SmallFontSize, new Color(1f, 1f, 1f, 0.2f), Vector2.zero, size, TextAlignmentOptions.Center);
                 return;
             }
 
@@ -390,20 +394,20 @@ namespace Battles.Setup
             var slot = _selection.Allies[occupant];
             string knightName = BattleSetupSpawner.NameOf(slot.DataId, _data, slot.DataId);
             _dragLayer.MakeDraggable(button, slot.DataId, knightName);
-            var name = Label(button, knightName, 24f, TextColor, new Vector2(8f, 8f),
-                new Vector2(CellWidth - 16f, 40f), TextAlignmentOptions.Center);
+            var name = Label(button, knightName, 28f, TextColor, new Vector2(8f, 5f),
+                new Vector2(CellWidth - 16f, 38f), TextAlignmentOptions.Center);
             FitToLine(name, 14f);
-            Label(button, slot.Mission == BattleMission.None ? "임무 없음" : BattleMissionTexts.NameOf(slot.Mission), 20f, TextColor, new Vector2(8f, 50f), new Vector2(CellWidth - 16f, 28f),
+            Label(button, slot.Mission == BattleMission.None ? "임무 없음" : BattleMissionTexts.NameOf(slot.Mission), SmallFontSize, TextColor, new Vector2(8f, 43f), new Vector2(CellWidth - 16f, 32f),
                 TextAlignmentOptions.Center);
-            Label(button, $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {DispositionLabel(slot.Disposition)}", 19f, DimTextColor,
-                new Vector2(8f, CellHeight - 34f), new Vector2(CellWidth - 16f, 28f), TextAlignmentOptions.Center);
+            Label(button, $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {DispositionLabel(slot.Disposition)}", SmallFontSize, DimTextColor,
+                new Vector2(4f, CellHeight - 38f), new Vector2(CellWidth - 8f, 32f), TextAlignmentOptions.Center);
         }
 
         private void BuildPolicies()
         {
             float gridWidth = FormationGrid.Columns * CellWidth + (FormationGrid.Columns - 1) * CellGap;
             Draw("PolicyTitle", string.Empty, parent =>
-                Label(parent, "팀 방침  <size=70%><color=#FFFFFF88>전투 중에도 바꿀 수 있어요</color></size>", 28f, TextColor,
+                Label(parent, "팀 방침  <size=80%><color=#FFFFFF88>전투 중에도 바꿀 수 있어요</color></size>", 30f, TextColor,
                     new Vector2(GridX, PolicyHeaderTop), new Vector2(gridWidth, 40f), TextAlignmentOptions.TopLeft));
 
             var order = TeamPolicyTexts.DisplayOrder;
@@ -419,8 +423,8 @@ namespace Battles.Setup
         private void BuildPolicy(Transform parent, TeamPolicy policy, Vector2 position, float width)
         {
             var button = MakeButton(parent, position, new Vector2(width, PolicyHeight), _selection.AllyPolicy == policy ? AllyColor : RowColor, () => OnPolicyClicked(policy), true);
-            Label(button, TeamPolicyTexts.NameOf(policy), 28f, TextColor, new Vector2(10f, 8f), new Vector2(width - 20f, 40f), TextAlignmentOptions.Center);
-            Label(button, TeamPolicyTexts.EffectOf(policy).Replace(TeamPolicyTexts.EffectSeparator, "\n"), 19f, DimTextColor, new Vector2(10f, 50f), new Vector2(width - 20f, 52f), TextAlignmentOptions.Center);
+            Label(button, TeamPolicyTexts.NameOf(policy), 30f, TextColor, new Vector2(10f, 4f), new Vector2(width - 20f, 40f), TextAlignmentOptions.Center);
+            FitToLine(Label(button, TeamPolicyTexts.EffectOf(policy).Replace(TeamPolicyTexts.EffectSeparator, "\n"), SmallFontSize, DimTextColor, new Vector2(8f, 44f), new Vector2(width - 16f, 62f), TextAlignmentOptions.Center), 20f);
         }
 
         private void BuildSide()
@@ -470,15 +474,15 @@ namespace Battles.Setup
             CardName(card, BattleSetupSpawner.NameOf(slot.DataId, _data, slot.DataId),
                 $"{BattleSetupSpawner.KindNameOf(slot.DataId, _data)} • {FormationGrid.ColumnName(FormationGrid.ColumnOf(slot.Cell))}", missionX - 26f);
 
-            Chip(card, missionX, "임무", BattleMissionTexts.NameOf(slot.Mission), () => OnAllyMissionClicked(index));
-            Chip(card, dispositionX, "성향", DispositionLabel(slot.Disposition), () => OnAllyDispositionClicked(index));
+            Chip(card, missionX, "임무", BattleMissionTexts.NameOf(slot.Mission), AllyCardHeight, () => OnAllyMissionClicked(index));
+            Chip(card, dispositionX, "성향", DispositionLabel(slot.Disposition), AllyCardHeight, () => OnAllyDispositionClicked(index));
 
-            Label(card, BattleMissionTexts.EffectOf(slot.Mission), 20f, TextColor, new Vector2(18f, 79f), new Vector2(360f, 28f), TextAlignmentOptions.Left);
+            FitToLine(Label(card, BattleMissionTexts.EffectOf(slot.Mission), SmallFontSize, TextColor, new Vector2(18f, 76f), new Vector2(390f, 32f), TextAlignmentOptions.Left), 20f);
             var fit = FormationMissions.FitOf(slot.Mission, slot.Disposition);
             if (fit != MissionFit.Neutral)
             {
-                Label(card, fit == MissionFit.Good ? "+ 성향과 맞음" : "− 성향과 어긋남", 20f, fit == MissionFit.Good ? GoodFitColor : BadFitColor,
-                    new Vector2(SideWidth - 170f, 79f), new Vector2(158f, 28f), TextAlignmentOptions.Right);
+                Label(card, fit == MissionFit.Good ? "+ 잘 맞음" : "− 안 맞음", SmallFontSize, fit == MissionFit.Good ? GoodFitColor : BadFitColor,
+                    new Vector2(SideWidth - 110f, 76f), new Vector2(100f, 32f), TextAlignmentOptions.Right);
             }
         }
 
@@ -487,22 +491,26 @@ namespace Battles.Setup
             var card = Box(parent, position, new Vector2(SideWidth, CardHeight), EnemyColor);
             float dispositionX = SideWidth - ChipWidth - ChipGap;
             CardName(card, name, detail, dispositionX - 26f);
-            Chip(card, dispositionX, "성향", DispositionLabel(disposition), onDisposition);
+            Chip(card, dispositionX, "성향", DispositionLabel(disposition), CardHeight, onDisposition);
         }
 
         private void CardName(Transform card, string name, string detail, float width)
         {
-            FitToLine(Label(card, name, 28f, TextColor, new Vector2(18f, 8f), new Vector2(width, 40f), TextAlignmentOptions.TopLeft), 16f);
-            Label(card, detail, 20f, DimTextColor, new Vector2(18f, 48f), new Vector2(width, 28f), TextAlignmentOptions.TopLeft);
+            FitToLine(Label(card, name, 30f, TextColor, new Vector2(18f, 4f), new Vector2(width, 40f), TextAlignmentOptions.TopLeft), 16f);
+            Label(card, detail, SmallFontSize, DimTextColor, new Vector2(18f, 42f), new Vector2(width, 32f), TextAlignmentOptions.TopLeft);
         }
 
         // 두 줄 단추: 위 = 무엇인지(흐리게) · 아래 = 지금 값.
-        private void Chip(Transform card, float x, string title, string value, UnityEngine.Events.UnityAction onClick)
+        private void Chip(Transform card, float x, string title, string value, float cardHeight, UnityEngine.Events.UnityAction onClick)
         {
             var chip = MakeButton(card, new Vector2(x, ChipTop), new Vector2(ChipWidth, ChipHeight), ChipColor, onClick, true);
-            Label(chip, title, 18f, DimTextColor, new Vector2(0f, 4f), new Vector2(ChipWidth, 24f), TextAlignmentOptions.Center);
-            Label(chip, value, 25f, TextColor, new Vector2(4f, 26f), new Vector2(ChipWidth - 8f, 34f), TextAlignmentOptions.Center);
+            ExtendTouch(chip, new Vector4(ChipGap * 0.5f, cardHeight - ChipTop - ChipHeight, ChipGap * 0.5f, ChipTop));
+            Label(chip, title, SmallFontSize, DimTextColor, new Vector2(0f, 1f), new Vector2(ChipWidth, 30f), TextAlignmentOptions.Center);
+            Label(chip, value, 28f, TextColor, new Vector2(4f, 29f), new Vector2(ChipWidth - 8f, 36f), TextAlignmentOptions.Center);
         }
+
+        // 보이는 크기는 그대로 두고 눌리는 곳만 넓힌다(왼쪽 · 아래 · 오른쪽 · 위).
+        private static void ExtendTouch(RectTransform button, Vector4 margin) => button.GetComponent<Image>().raycastPadding = -margin;
 
         // 긴 이름은 한 줄에 줄여 담는다(한글은 글자 사이에서 줄이 바뀌어 이름이 갈라진다).
         private static void FitToLine(TextMeshProUGUI label, float minSize)
@@ -544,7 +552,7 @@ namespace Battles.Setup
             backgroundRect.offsetMax = Vector2.zero;
             background.GetComponent<Image>().color = BackgroundColor;
 
-            _content = CreateBoard(canvasObject.transform, "Content");
+            _content = CreateBoard(ScreenSafeArea.Create(canvasObject.transform, ReferenceResolution), "Content");
         }
 
         // 1920×1080 판을 가운데에 두고 그 안에 그린다(화면 비가 달라도 판의 짜임은 같게).

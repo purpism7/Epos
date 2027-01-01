@@ -40,6 +40,16 @@ namespace Battles
             return allies >= MinTeamSize;
         }
 
+        /// <summary>단추의 글 옆에 같은 일을 하는 키를 작게 적는다. 자판이 없는 휴대폰 · 태블릿에서는 글만.</summary>
+        public static string LabelWithKey(string label, string key, bool isKeyFirst = true)
+        {
+            if (UnityEngine.Device.Application.isMobilePlatform)
+                return label;
+
+            string hint = $"<size=70%><alpha=#99>{key}<alpha=#FF></size>";
+            return isKeyFirst ? $"{hint}  {label}" : $"{label}  {hint}";
+        }
+
         public static GameObject CreateCanvas(string name)
         {
             var root = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));

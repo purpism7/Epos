@@ -94,7 +94,7 @@ namespace Battles
                 _unitHeight = tallest;
 
             float aspect = Mathf.Max(0.1f, _camera.aspect);
-            float usableWidthShare = Mathf.Max(0.2f, 1f - SideUiShare * 2f);
+            float usableWidthShare = Mathf.Max(0.2f, 1f - (SideUiShare + ScreenSafeArea.SideInsetShare) * 2f);
             float sizeForHeight = (max.y - min.y) * 0.5f;
             float sizeForWidth = (max.x - min.x) * 0.5f / (aspect * usableWidthShare);
             float minSize = Mathf.Min(_maxSize, _unitHeight / (2f * _maxUnitScreenShare));

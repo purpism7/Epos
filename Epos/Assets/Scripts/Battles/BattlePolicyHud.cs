@@ -50,6 +50,7 @@ namespace Battles
         private readonly List<PolicyButton> _buttons = new List<PolicyButton>(3);
         private IBattleManager _battleManager = null;
         private GameObject _root = null;
+        private RectTransform _safeArea = null;
         private TextMeshProUGUI _caption = null;
         private RectTransform _cooldownBar = null;
         private float _cooldownBarWidth = 0f;
@@ -187,6 +188,7 @@ namespace Battles
             scaler.referenceResolution = ReferenceResolution;
             scaler.matchWidthOrHeight = 0.5f;
 
+            _safeArea = ScreenSafeArea.Create(_root.transform);
             var order = TeamPolicyTexts.DisplayOrder;
             float totalWidth = TotalWidth;
             for (int i = 0; i < order.Count; i++)
@@ -196,12 +198,12 @@ namespace Battles
             }
 
             float captionBottom = BottomMargin + ButtonHeight + CooldownBarHeight + 6f;
-            _caption = CreateText("Caption", _root.transform, font, 24f, CaptionColor);
+            _caption = CreateText("Caption", _safeArea, font, 26f, CaptionColor);
             PlaceAtBottom(_caption.rectTransform, 0f, captionBottom, new Vector2(CaptionWidth, CaptionHeight));
 
             _cooldownBarWidth = totalWidth;
             var bar = new GameObject("Cooldown", typeof(RectTransform), typeof(Image));
-            bar.transform.SetParent(_root.transform, false);
+            bar.transform.SetParent(_safeArea, false);
             var barImage = bar.GetComponent<Image>();
             barImage.color = CooldownBarColor;
             barImage.raycastTarget = false;
@@ -212,7 +214,7 @@ namespace Battles
         private PolicyButton CreateButton(TeamPolicy policy, int keyNumber, float x, TMP_FontAsset font)
         {
             var buttonObject = new GameObject(policy.ToString(), typeof(RectTransform), typeof(Image), typeof(Button));
-            buttonObject.transform.SetParent(_root.transform, false);
+            buttonObject.transform.SetParent(_safeArea, false);
             PlaceAtBottom((RectTransform)buttonObject.transform, x, BottomMargin, new Vector2(ButtonWidth, ButtonHeight));
 
             var button = buttonObject.GetComponent<Button>();
@@ -221,7 +223,7 @@ namespace Battles
             button.onClick.AddListener(() => Choose(policy));
 
             var label = CreateText("Label", buttonObject.transform, font, 32f, TextColor);
-            label.text = $"<size=70%><alpha=#99>{keyNumber}<alpha=#FF></size>  {TeamPolicyTexts.NameOf(policy)}";
+            label.text = BattleHudParts.LabelWithKey(TeamPolicyTexts.NameOf(policy), keyNumber.ToString());
             var labelRect = label.rectTransform;
             labelRect.anchorMin = Vector2.zero;
             labelRect.anchorMax = Vector2.one;

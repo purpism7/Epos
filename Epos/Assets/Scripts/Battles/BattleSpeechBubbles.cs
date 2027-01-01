@@ -386,7 +386,8 @@ namespace Battles
                 return new Rect(-10000f, -10000f, 20000f, 20000f);
 
             float halfHeight = camera.orthographicSize;
-            float sideWidth = halfHeight * 2f * Mathf.Max(camera.aspect * BattleCameraFraming.SideUiShare, BattleSkillHud.SideStripPerHeight);
+            float sideWidth = halfHeight * 2f * Mathf.Max(camera.aspect * BattleCameraFraming.SideUiShare, BattleSkillHud.SideStripPerHeight)
+                + halfHeight * 2f * camera.aspect * ScreenSafeArea.SideInsetShare;
             float halfWidth = halfHeight * camera.aspect - sideWidth;
             Vector2 center = camera.transform.position;
             return new Rect(center.x - halfWidth, center.y - halfHeight, halfWidth * 2f, halfHeight * 2f);

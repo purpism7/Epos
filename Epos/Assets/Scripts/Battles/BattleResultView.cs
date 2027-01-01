@@ -145,7 +145,7 @@ namespace Battles
             var button = BattleHudParts.CreateButton(key, _band, _buttons.Count == 0 ? BattleHudParts.ActiveButtonColor : SecondButtonColor,
                 Middle, Vector2.zero, size, onClick);
             BattleHudParts.CreateText("Label", button.transform, _font, ButtonFontSize, Middle, Vector2.zero, size).text =
-                $"<size=70%><alpha=#99>{key}<alpha=#FF></size>  {label}";
+                BattleHudParts.LabelWithKey(label, key);
             _buttons.Add(button.rectTransform);
             PlaceButtons(ButtonOffsetY);
         }

@@ -18,9 +18,9 @@ namespace Battles.Setup
         private const float HintWidth = 150f;
         private const float HintHeight = 36f;
         private const float HintGap = 8f;
-        private const float NameFontSize = 24f;
+        private const float NameFontSize = 28f;
         private const float NameMinFontSize = 14f;
-        private const float HintFontSize = 22f;
+        private const float HintFontSize = 24f;
 
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
         private static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);

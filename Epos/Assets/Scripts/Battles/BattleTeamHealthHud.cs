@@ -31,6 +31,7 @@ namespace Battles
 
         private IBattleManager _battleManager = null;
         private GameObject _root = null;
+        private RectTransform _safeArea = null;
         private Bar _ally = null;
         private Bar _enemy = null;
 
@@ -41,7 +42,8 @@ namespace Battles
                 return;
 
             _root = BattleHudParts.CreateCanvas("BattleTeamHealthHud");
-            BattleHudParts.CreateImage("Frame", _root.transform, FrameColor, TopCenter, new Vector2(0f, Frame - TopMargin),
+            _safeArea = ScreenSafeArea.Create(_root.transform);
+            BattleHudParts.CreateImage("Frame", _safeArea, FrameColor, TopCenter, new Vector2(0f, Frame - TopMargin),
                 new Vector2(BarLength * 2f + CenterGap + Frame * 2f, BarHeight + Frame * 2f));
             _ally = CreateBar("Ally", BattleHudParts.AllyColor, -1f);
             _enemy = CreateBar("Enemy", BattleHudParts.EnemyColor, 1f);
@@ -90,7 +92,7 @@ namespace Battles
         // side = 왼쪽 -1 · 오른쪽 +1. 채움은 가운데 끝에 붙어 있어 바깥쪽부터 줄어든다.
         private Bar CreateBar(string name, Color color, float side)
         {
-            var fill = BattleHudParts.CreateImage(name, _root.transform, color, TopCenter, Vector2.zero, new Vector2(BarLength, BarHeight)).rectTransform;
+            var fill = BattleHudParts.CreateImage(name, _safeArea, color, TopCenter, Vector2.zero, new Vector2(BarLength, BarHeight)).rectTransform;
             fill.pivot = new Vector2(side < 0f ? 1f : 0f, 1f);
             fill.anchoredPosition = new Vector2(side * CenterGap * 0.5f, -TopMargin);
             return new Bar { Fill = fill };
