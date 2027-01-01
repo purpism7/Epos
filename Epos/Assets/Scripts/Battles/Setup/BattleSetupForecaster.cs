@@ -18,17 +18,20 @@ namespace Battles.Setup
         private const int BattleCount = 11;          // 3판이면 같은 편성에서도 유리 · 불리가 20% 뒤집힌다 — 11판에서는 뒤집히지 않았다
         private const float StartOffset = 0.25f;     // 시작 자리를 옮기는 가장 큰 폭(유니티 단위 · 가로세로 따로) — 넓힐수록 진짜 승패와 덜 맞는다
         private const float MaxBattleSec = 120f;
+        private const float MaxFirstAttackSec = 20f; // 이때까지 아무도 공격하지 않은 기사는 표적이 없는 것으로 본다(10,206 편성에서 가장 늦은 첫 공격 = 7.2초)
 
         private readonly struct Entry
         {
             public readonly BattleTeam Team;
+            public readonly string Name;
             public readonly string DataId;
             public readonly Vector2 Position;
             public readonly BattleUnitStats Stats;
 
-            public Entry(BattleTeam team, string dataId, Vector2 position, BattleUnitStats stats)
+            public Entry(BattleTeam team, string name, string dataId, Vector2 position, BattleUnitStats stats)
             {
                 Team = team;
+                Name = name;
                 DataId = dataId;
                 Position = position;
                 Stats = stats;
@@ -70,6 +73,45 @@ namespace Battles.Setup
                 Mathf.CeilToInt(MaxBattleSec * _rules.TicksPerSecond));
         }
 
+        /// <summary>
+        /// 우리 기사마다 «전투 시작» 뒤 처음 공격할 적(SetupEnemy.Key · 편성 차례대로 · 없으면 null). 진짜 판과 같은 배치를 모두가 한 번 공격할 때까지만 돌려 본다 —
+        /// 판을 시작할 때 고른 표적은 다가가는 사이에 열에 하나꼴로 바뀌어, 그것을 보여 주면 틀린다.
+        /// </summary>
+        public string[] FindFirstTargets(BattleSetupSelection selection)
+        {
+            var targets = new string[selection.Allies.Count];
+            var entries = ReadEntries(selection, out int allyCount);
+            if (allyCount != targets.Length || allyCount == entries.Count)
+                return targets;
+
+            var battle = CreateBattle(entries, selection.AllyPolicy, 0f, 0);
+            int maxTicks = Mathf.CeilToInt(MaxFirstAttackSec * _rules.TicksPerSecond);
+            for (int found = 0; found < allyCount && battle.CurrentTick < maxTicks;)
+            {
+                battle.Tick();
+                for (int i = 0; i < allyCount; i++)
+                {
+                    int targetId = targets[i] == null ? AttackedTargetOf(battle.Units[i]) : BattleUnit.NoId;
+                    if (targetId == BattleUnit.NoId)
+                        continue;
+
+                    targets[i] = entries[targetId].Name;
+                    found++;
+                }
+            }
+
+            return targets;
+        }
+
+        // 지금까지 한 번이라도 공격 · 스킬 · 궁극기를 시작했으면 그 표적.
+        private static int AttackedTargetOf(BattleUnit unit)
+        {
+            if (unit.IsUltTelegraphing)
+                return unit.UltTargetId;
+
+            return unit.AttackSerial > 0 || unit.SkillSerial > 0 ? unit.TargetId : BattleUnit.NoId;
+        }
+
         /// <summary>판 하나를 차린다. offset 0 이면 «전투 시작» 뒤의 진짜 판과 같은 배치다.</summary>
         internal BattleSimulation CreateBattle(BattleSetupSelection selection, float offset, int index)
         {
@@ -103,7 +145,7 @@ namespace Battles.Setup
             if (_data.TryResolveBattleStats(dataId, stats, out var resolvedStats))
                 stats = resolvedStats;
 
-            return new Entry(team, dataId, position, stats.WithDisposition(disposition).WithMission(mission));
+            return new Entry(team, body.name, dataId, position, stats.WithDisposition(disposition).WithMission(mission));
         }
 
         private BattleSimulation CreateBattle(List<Entry> entries, TeamPolicy policy, float offset, int index)

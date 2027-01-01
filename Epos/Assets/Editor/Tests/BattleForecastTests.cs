@@ -65,6 +65,8 @@ namespace Battles.Tests
                 var forecaster = new BattleSetupForecaster(scene, data, null);
                 var selection = BattleSetupSpawner.ReadDefault(scene, data);
                 Assert.AreEqual(BattleSetupSelection.MaxKnights, selection.Allies.Count);
+                foreach (var slot in selection.Allies)
+                    Assert.AreEqual(slot.IsRanged ? FormationGrid.BackColumn : FormationGrid.FrontColumn, FormationGrid.ColumnOf(slot.Cell), "장면의 원거리는 뒷줄에서 시작한다");
 
                 float three = Finish(forecaster.Begin(selection)).AllyShare;
                 Assert.AreEqual(three, Finish(forecaster.Begin(selection)).AllyShare, "같은 편성이면 늘 같은 답");
@@ -115,6 +117,52 @@ namespace Battles.Tests
             {
                 EditorSceneManager.ClosePreviewScene(scene);
             }
+        }
+
+        [Test]
+        public void Scene_FirstTargets_AreTheEnemiesReallyAttackedFirst()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
+            try
+            {
+                var data = BattleSetupSpawner.LoadData();
+                var forecaster = new BattleSetupForecaster(scene, data, null);
+                var selection = BattleSetupSpawner.ReadDefault(scene, data);
+                string[] targets = forecaster.FindFirstTargets(selection);
+                Assert.AreEqual(selection.Allies.Count, targets.Length);
+
+                var enemies = BattleSetupSpawner.CollectCharacters(scene, BattleTeam.Enemy);
+                enemies.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                for (int i = 0; i < targets.Length; i++)
+                    Assert.AreEqual(enemies[FirstAttackedId(forecaster.CreateBattle(selection, 0f, 0), i) - targets.Length].name, targets[i]);
+
+                while (selection.Allies.Count > 0)
+                    selection.Toggle(selection.Allies[0].DataId);
+                Assert.IsEmpty(forecaster.FindFirstTargets(selection));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        // 이벤트로 본 첫 공격의 표적(맞음 · 강공격 예고 · 스킬 · 궁극기 예고).
+        private static int FirstAttackedId(BattleSimulation battle, int unitId)
+        {
+            while (battle.CurrentTick < LongEnough)
+            {
+                battle.Tick();
+                for (int i = 0; i < battle.EventCount; i++)
+                {
+                    var battleEvent = battle.GetEvent(i);
+                    bool isAttack = battleEvent.Kind == BattleEventKind.Hit || battleEvent.Kind == BattleEventKind.HeavyStart
+                        || battleEvent.Kind == BattleEventKind.Skill || battleEvent.Kind == BattleEventKind.UltStart;
+                    if (isAttack && battleEvent.SourceId == unitId)
+                        return battleEvent.TargetId;
+                }
+            }
+
+            return BattleUnit.NoId;
         }
 
         private static BattleForecast Finish(System.Func<int, BattleSimulation> createBattle) => Finish(new BattleForecast(createBattle, 3, 3600));

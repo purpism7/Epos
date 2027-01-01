@@ -77,7 +77,7 @@ namespace Battles.Setup
             return stats.AttackRange >= KiteRules.Default.RangedMinRange;
         }
 
-        /// <summary>장면에 처음 서 있는 우리 편을 편성으로 옮겨 적는다(가장 가까운 열린 칸 · 위에서 아래 차례). 성향은 우리 편 · 적 모두 데이터 값에서 시작한다.</summary>
+        /// <summary>장면에 처음 서 있는 우리 편을 편성으로 옮겨 적는다(가장 가까운 열린 칸 · 원거리는 그 줄의 후열 · 위에서 아래 차례). 성향은 우리 편 · 적 모두 데이터 값에서 시작한다.</summary>
         public static BattleSetupSelection ReadDefault(UnityEngine.SceneManagement.Scene scene, CharacterDataTable data)
         {
             var selection = new BattleSetupSelection();
@@ -94,8 +94,13 @@ namespace Battles.Setup
                 if (KindOf(dataId, data) == null)
                     continue;
 
-                int cell = FormationGrid.NearestOpenCell(ally.transform.position, taken);
-                if (selection.Add(dataId, cell, DispositionOf(dataId, data), IsRanged(dataId, ally, data)))
+                bool isRanged = IsRanged(dataId, ally, data);
+                Vector2 position = ally.transform.position;
+                if (isRanged)
+                    position.x = FormationGrid.AllyPosition(FormationGrid.Cell(FormationGrid.BackColumn, 0)).x;
+
+                int cell = FormationGrid.NearestOpenCell(position, taken);
+                if (selection.Add(dataId, cell, DispositionOf(dataId, data), isRanged))
                     taken.Add(cell);
             }
 

@@ -53,6 +53,20 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void Toggle_PutsRangedKnightsInTheBackColumnFirst()
+        {
+            var selection = new BattleSetupSelection();
+            selection.Toggle("mage", BattleDisposition.None, true);
+            selection.Toggle("fighter");
+            selection.Toggle("mage2", BattleDisposition.None, true);
+
+            Assert.AreEqual(FormationGrid.Cell(FormationGrid.BackColumn, 2), selection.Allies[0].Cell);
+            Assert.AreEqual(BattleMission.Marksman, selection.Allies[0].Mission);
+            Assert.AreEqual(FrontMiddle, selection.Allies[1].Cell);
+            Assert.AreEqual(FormationGrid.Cell(FormationGrid.BackColumn, 0), selection.Allies[2].Cell);
+        }
+
+        [Test]
         public void MoveTo_SwapsWhenOccupied_AndRefusesLockedCells()
         {
             var selection = new BattleSetupSelection();
@@ -72,6 +86,40 @@ namespace Battles.Tests
             Assert.IsFalse(selection.MoveTo(0, FormationGrid.Cell(FormationGrid.FrontmostColumn, 2)), "닫힌 칸");
             Assert.IsFalse(selection.Add("c", cellB), "찬 칸에는 넣지 않는다");
             Assert.AreNotEqual(cellA, -1);
+        }
+
+        [Test]
+        public void DropAt_PlacesSwapsOrReplaces_AndRefusesTheRest()
+        {
+            var selection = new BattleSetupSelection();
+            int back = FormationGrid.Cell(FormationGrid.BackColumn, 2);
+            int empty = FormationGrid.Cell(FormationGrid.BackColumn, 4);
+
+            Assert.AreEqual(FormationDrop.Place, selection.DropOf("a", back));
+            Assert.IsTrue(selection.DropAt("a", back, BattleDisposition.Aoe, true), "목록에서 끌어온 기사");
+            Assert.AreEqual(BattleMission.Marksman, selection.Allies[0].Mission);
+            selection.Toggle("b");
+            selection.Toggle("c");
+            int cellB = selection.Allies[1].Cell;
+
+            Assert.AreEqual(FormationDrop.Swap, selection.DropOf("a", cellB));
+            Assert.IsTrue(selection.DropAt("a", cellB));
+            Assert.AreEqual(cellB, selection.Allies[0].Cell);
+            Assert.AreEqual(back, selection.Allies[1].Cell);
+            Assert.AreEqual(BattleDisposition.Aoe, selection.Allies[0].Disposition, "옮길 때는 고른 성향 그대로");
+
+            Assert.AreEqual(FormationDrop.Full, selection.DropOf("d", empty));
+            Assert.IsFalse(selection.DropAt("d", empty), "세 명이 찼으면 빈 칸에는 못 넣는다");
+            Assert.AreEqual(FormationDrop.Replace, selection.DropOf("d", back));
+            Assert.IsTrue(selection.DropAt("d", back, BattleDisposition.Protect));
+            Assert.AreEqual(3, selection.Allies.Count);
+            Assert.AreEqual(-1, selection.IndexOf("b"), "거기 있던 기사는 빠진다");
+            Assert.AreEqual(BattleMission.Cover, selection.Allies[selection.IndexOf("d")].Mission);
+
+            Assert.IsFalse(selection.DropAt("d", back), "제자리");
+            Assert.IsFalse(selection.DropAt("a", FormationGrid.Cell(FormationGrid.FrontmostColumn, 2)), "닫힌 칸");
+            Assert.IsFalse(selection.DropAt("a", FormationGrid.NoCell));
+            Assert.IsTrue(selection.DropAt("a", empty), "든 기사는 차 있어도 빈 칸으로 옮긴다");
         }
 
         [Test]

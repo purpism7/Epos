@@ -31,6 +31,21 @@ namespace Battles.Setup
         }
     }
 
+    /// <summary>기사를 그 칸에 놓으면 일어날 일.</summary>
+    public enum FormationDrop
+    {
+        /// <summary>놓을 수 없다(닫힌 칸 · 제자리).</summary>
+        None = 0,
+        /// <summary>빈 칸에 선다.</summary>
+        Place = 1,
+        /// <summary>거기 선 기사와 자리를 바꾼다.</summary>
+        Swap = 2,
+        /// <summary>거기 선 기사를 빼고 대신 든다(목록에서 끌어온 기사).</summary>
+        Replace = 3,
+        /// <summary>세 명이 차 있어 새 기사는 빈 칸에 들지 못한다(놓아도 그대로).</summary>
+        Full = 4,
+    }
+
     /// <summary>
     /// 편성 화면에서 고른 것(순수 — 장면 · 화면을 모른다): 우리 기사 3명까지의 칸 · 성향 · 임무 · 우리 팀 방침 · 적 기사의 성향(장면 오브젝트 이름으로).
     /// 장면을 다시 읽어도 남도록 BattleSetupFlow 가 들고 있는다.
@@ -96,7 +111,7 @@ namespace Battles.Setup
                 return false;
 
             CollectTakenCells();
-            int cell = FormationGrid.FirstFreeOpenCell(_takenCells);
+            int cell = FormationGrid.FirstFreeOpenCell(_takenCells, isRanged);
             return cell != FormationGrid.NoCell && Add(dataId, cell, disposition, isRanged);
         }
 
@@ -116,6 +131,40 @@ namespace Battles.Setup
 
             slot.MoveTo(cell);
             return true;
+        }
+
+        /// <summary>기사를 cell 에 놓으면 무슨 일이 일어나는가(아직 바꾸지 않는다).</summary>
+        public FormationDrop DropOf(string dataId, int cell)
+        {
+            if (string.IsNullOrEmpty(dataId) || !FormationGrid.IsOpen(cell))
+                return FormationDrop.None;
+
+            int index = IndexOf(dataId);
+            int occupant = IndexAtCell(cell);
+            if (occupant < 0)
+                return index >= 0 || !IsFull ? FormationDrop.Place : FormationDrop.Full;
+
+            if (occupant == index)
+                return FormationDrop.None;
+
+            return index >= 0 ? FormationDrop.Swap : FormationDrop.Replace;
+        }
+
+        /// <summary>기사를 cell 에 놓는다(편성에 없던 기사면 disposition 으로 새로 든다). 바뀌었으면 true.</summary>
+        public bool DropAt(string dataId, int cell, BattleDisposition disposition = BattleDisposition.None, bool isRanged = false)
+        {
+            switch (DropOf(dataId, cell))
+            {
+                case FormationDrop.None:
+                case FormationDrop.Full:
+                    return false;
+                case FormationDrop.Replace:
+                    _allies[IndexAtCell(cell)] = new BattleSetupSlot(dataId, cell, disposition, isRanged);
+                    return true;
+                default:
+                    int index = IndexOf(dataId);
+                    return index >= 0 ? MoveTo(index, cell) : Add(dataId, cell, disposition, isRanged);
+            }
         }
 
         public void CycleAllyDisposition(int index)
