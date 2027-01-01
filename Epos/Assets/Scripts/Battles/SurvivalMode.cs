@@ -134,7 +134,7 @@ namespace Battles
             for (int unitId = 0; _battleManager.TryGetUnit(unitId, out var unit); unitId++)
             {
                 _battleManager.TryGetUnitName(unitId, out string name);
-                _resultUnits.Add(new ResultUnit(unitId, unit.Team, name, BattleResultTally.DispositionTag(unit.Disposition)));
+                _resultUnits.Add(new ResultUnit(unitId, unit.Team, name, BattleResultTally.DispositionTag(unit.Disposition), unit.HasUltimate));
             }
 
             var summary = _tally.Summarize(outcome, _resultUnits, GetComboName);

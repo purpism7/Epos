@@ -29,6 +29,61 @@ namespace Battles.Tests
         }
 
         [Test]
+        public void Rows_CountEveryColumn_AlliesFirst()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.Hit, 60, 1, 2, 30));
+            tally.Record(Event(BattleEventKind.Parried, 90, 0, 3, 5));
+            tally.Record(Event(BattleEventKind.Guarded, 95, 0, 3, 5));
+            tally.Record(Event(BattleEventKind.Evaded, 100, 1, 3, 0));
+            tally.Record(Event(BattleEventKind.UltDodged, 110, 1, 3, 0));
+            tally.Record(Event(BattleEventKind.UltBroken, 120, 0, 2, 45));
+            tally.Record(Event(BattleEventKind.UltFire, 180, 0, BattleUnit.NoId, 2));
+            tally.Record(Event(BattleEventKind.UltHit, 180, 0, 2, 50));
+            tally.Record(Event(BattleEventKind.UltHit, 180, 0, 3, 40));
+            tally.Record(Event(BattleEventKind.Combo, 180, 1, 0, (int)ComboAction.Follow));
+            tally.Record(Event(BattleEventKind.UltHit, 180, 1, 3, 20));
+            tally.Record(Event(BattleEventKind.Down, 180, 0, 2, 0));
+            tally.Record(Event(BattleEventKind.Skill, 300, 3, 0, 25));
+
+            var units = new List<ResultUnit> { Units[2], Units[0], new ResultUnit(3, BattleTeam.Enemy, "창병", string.Empty, false), Units[1] };
+            var rows = tally.Summarize(BattleOutcome.Victory, units).Rows;
+
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, rows.ConvertAll(row => row.Id), "우리 편이 위");
+            CollectionAssert.AreEqual(new[] { "MVP", "", "", "" }, rows.ConvertAll(row => row.Badge));
+            CollectionAssert.AreEqual(new[] { "라디아", "포치", "적 기사", "적 창병" }, rows.ConvertAll(row => row.Name));
+            CollectionAssert.AreEqual(new[] { 1, 0, 0, 0 }, rows.ConvertAll(row => row.Kills));
+            CollectionAssert.AreEqual(new[] { 0, 0, 1, 0 }, rows.ConvertAll(row => row.Deaths));
+            CollectionAssert.AreEqual(new[] { 0, 1, 0, 0 }, rows.ConvertAll(row => row.Assists));
+            CollectionAssert.AreEqual(new[] { 90, 50, 0, 25 }, rows.ConvertAll(row => row.Dealt));
+            CollectionAssert.AreEqual(new[] { 25, 0, 80, 60 }, rows.ConvertAll(row => row.Taken));
+            CollectionAssert.AreEqual(new[] { 2, 0, 0, 0 }, rows.ConvertAll(row => row.Guards), "받아치기도 막은 것");
+            CollectionAssert.AreEqual(new[] { 0, 2, 0, 0 }, rows.ConvertAll(row => row.Evades), "강공격 1 + 궁극기 1");
+            CollectionAssert.AreEqual(new[] { 1, 0, 0, 0 }, rows.ConvertAll(row => row.UltCasts));
+            CollectionAssert.AreEqual(new[] { 2, 0, 0, 0 }, rows.ConvertAll(row => row.UltHits), "따라 찍기 타격은 궁극기 명중이 아니다");
+            CollectionAssert.AreEqual(new[] { 0, 0, 1, 0 }, rows.ConvertAll(row => row.UltBroken));
+            CollectionAssert.AreEqual(new[] { 1, 0, 0, 0 }, rows.ConvertAll(row => row.UltBreaks));
+            CollectionAssert.AreEqual(new[] { true, true, true, false }, rows.ConvertAll(row => row.HasUltimate));
+            CollectionAssert.AreEqual(new[] { 5f, 5f, 3f, 5f }, rows.ConvertAll(row => row.AliveSec));
+
+            Assert.AreEqual("으뜸", tally.Summarize(BattleOutcome.Defeat, units).Rows[0].Badge, "진 판은 우리 쪽 으뜸");
+            tally.Reset();
+            Assert.AreEqual(0, tally.Summarize(BattleOutcome.Victory, units).Rows[0].Dealt, "다시 하기는 앞 판의 숫자를 잊는다");
+        }
+
+        [Test]
+        public void Mvp_CountsUltBreaks()
+        {
+            var tally = new BattleResultTally(TicksPerSecond);
+            tally.Record(Event(BattleEventKind.Hit, 60, 0, 2, 130));
+            tally.Record(Event(BattleEventKind.Hit, 60, 1, 3, 100));
+            Assert.AreEqual(0, tally.Summarize(BattleOutcome.Victory, Units).MvpId);
+
+            tally.Record(Event(BattleEventKind.UltBroken, 90, 1, 2, 45));
+            Assert.AreEqual(1, tally.Summarize(BattleOutcome.Victory, Units).MvpId, "100 + 끊기 40 > 130");
+        }
+
+        [Test]
         public void UltBreak_IsDecisiveScene_BelowTwoHitUltimate()
         {
             var tally = new BattleResultTally(TicksPerSecond);

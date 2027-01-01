@@ -13,7 +13,8 @@ namespace Battles
     /// <summary>
     /// 판이 끝났을 때 화면 가운데에 띄우는 결과(승리 · 패배 · 무승부)와 다음 할 일 단추(다시 하기 · 편성 바꾸기). 표현 전용 — 판 흐름(SurvivalMode)이 켜고 끈다.
     /// 프리팹 없이 처음 한 번 화면 덮개(Canvas)와 글자를 만들어 두고 켜고 끄기만 한다. 크기 · 색은 ⚑ 임시값.
-    /// 까닭(BattleResultSummary)이 오면 띠를 키워 확정 원리 3절 순서로 띄운다: 승패 → MVP 크게 → 연계 n회 → 이긴 이유 3줄(셋째 = 결정적 장면).
+    /// 까닭(BattleResultSummary)이 오면 띠를 키워 확정 원리 3절 순서로 띄운다: 승패 → MVP 크게 → 연계 n회 → 이긴 이유 3줄(셋째 = 결정적 장면) → 표 펼치기.
+    /// 표(BattleResultTable)는 접힌 채로 시작하고, 펼치면 MVP · 까닭 자리에 대신 나온다(승패와 아래 단추는 그대로).
     /// 금색은 승리 글자 한 곳뿐(원리 3절) · 줄 앞의 점 색 = 누구 이야기인가(우리 파랑 · 상대 빨강).
     /// </summary>
     public sealed class BattleResultView
@@ -38,26 +39,33 @@ namespace Battles
         private static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);
 
         // 까닭이 있을 때의 자리(띠 가운데 기준 · 1920×1080 기준 화면)
-        private const float ReasonBandHeight = 720f;
-        private const float ReasonTitleOffsetY = 265f;
+        private const float ReasonBandHeight = 820f;
+        private const float ReasonTitleOffsetY = 308f;
         private const float MvpFontSize = 56f;
-        private const float MvpOffsetY = 155f;
+        private const float MvpOffsetY = 198f;
         private const float ComboFontSize = 40f;
-        private const float ComboOffsetY = 95f;
+        private const float ComboOffsetY = 140f;
         private const float ReasonHeadFontSize = 34f;
-        private const float ReasonHeadOffsetY = 35f;
+        private const float ReasonHeadOffsetY = 82f;
         private const float ReasonFontSize = 38f;
-        private const float ReasonOffsetY = -75f;
-        private const float ReasonWidth = 1400f;
+        private const float ReasonOffsetY = -28f;
+        private const float ReasonMaxWidth = 1600f;   // 4:3 화면의 기준 폭(1663) 안 — 이름이 길어 넘치면 글을 줄여 넣는다
         private const float ReasonLineSpacing = 30f;
-        private const float ReasonButtonOffsetY = -275f;
+        private const float ReasonButtonOffsetY = -305f;
+        private const float TableTop = 235f;
+        private const float TableButtonOffsetY = -180f;
+        private const float TableButtonWidth = 260f;
+        private const float TableButtonHeight = 84f;
+        private const float TableButtonFontSize = 32f;
 
-        private const string AllyHex = "#4D99FF";
-        private const string EnemyHex = "#F26666";
-        private const string MvpBadgeHex = "#BFE0FF";
+        internal const string AllyHex = "#4D99FF";
+        internal const string EnemyHex = "#F26666";
+        internal const string MvpBadgeHex = "#BFE0FF";
         private const string DimHex = "#FFFFFF99";
         // 까닭 글이 전장 위에서도 읽히게 띠를 더 어둡게(옛 띠는 그대로).
         private static readonly Color ReasonBandColor = new Color(0f, 0f, 0f, 0.82f);
+        // 표의 숫자는 작아서, 뒤의 기사 · 체력 막대가 비치지 않게 더 어둡게.
+        private static readonly Color TableBandColor = new Color(0f, 0f, 0f, 0.94f);
         private static readonly Color ComboColor = new Color(0.75f, 0.9f, 1f, 1f);
         private static readonly Color ComboZeroColor = new Color(1f, 1f, 1f, 0.45f);
         private static readonly Color ReasonHeadColor = new Color(1f, 1f, 1f, 0.7f);
@@ -72,7 +80,11 @@ namespace Battles
         private readonly TextMeshProUGUI _combo = null;
         private readonly TextMeshProUGUI _reasonHead = null;
         private readonly TextMeshProUGUI _reasons = null;
+        private readonly BattleResultTable _table = null;
+        private readonly TextMeshProUGUI _tableButton = null;
+        private readonly TextMeshProUGUI _columnsButton = null;
         private readonly StringBuilder _builder = new StringBuilder(256);
+        private bool _isTableOpen = false;
 
         /// <param name="font">한글 글리프가 있는 글꼴. null 이면 TMP 기본 글꼴(한글이 네모로 보일 수 있다).</param>
         public BattleResultView(TMP_FontAsset font)
@@ -110,7 +122,12 @@ namespace Battles
             var reasonsRect = _reasons.rectTransform;
             reasonsRect.anchorMin = new Vector2(0.5f, 0.5f);
             reasonsRect.anchorMax = new Vector2(0.5f, 0.5f);
-            reasonsRect.sizeDelta = new Vector2(ReasonWidth, ReasonFontSize * 6f);
+            reasonsRect.sizeDelta = new Vector2(ReasonMaxWidth, ReasonFontSize * 6f);
+
+            _table = new BattleResultTable(band, font, TableTop);
+            _tableButton = CreateTableButton("TableButton", () => SetTableOpen(!_isTableOpen));
+            _columnsButton = CreateTableButton("ColumnsButton", () => SetAllColumns(!_table.ShowsAllColumns));
+            SetAllColumns(false);
 
             _root.SetActive(false);
         }
@@ -146,13 +163,18 @@ namespace Battles
             bool hasReasons = summary != null && _band != null && _mvp != null && _combo != null && _reasonHead != null && _reasons != null;
             if (_band != null)
                 _band.sizeDelta = new Vector2(0f, hasReasons ? ReasonBandHeight : BandHeight);
+            SetTableOpen(false);
             if (_bandImage != null)
                 _bandImage.color = hasReasons ? ReasonBandColor : BandColor;
             SetOffsetY(_title, hasReasons ? ReasonTitleOffsetY : TitleOffsetY);
             PlaceButtons(hasReasons ? ReasonButtonOffsetY : ButtonOffsetY);
             SetReasonsActive(hasReasons);
+            SetButtonActive(_tableButton, hasReasons && summary.Rows.Count > 0);
             if (hasReasons)
+            {
                 FillReasons(summary);
+                _table.Fill(summary.Rows);
+            }
 
             _root.SetActive(true);
         }
@@ -189,8 +211,57 @@ namespace Battles
                 _builder.Append("<color=").Append(team == BattleTeam.Ally ? AllyHex : EnemyHex).Append(">●</color>  ").Append(summary.Lines[i]);
             }
 
-            _reasons.text = _builder.ToString();
+            FitReasons(_builder.ToString());
         }
+
+        // 줄 머리(점)는 맞추되 글 덩이는 화면 가운데에 오게: 상자를 가장 긴 줄에 맞춘다.
+        private void FitReasons(string text)
+        {
+            _reasons.fontSize = ReasonFontSize;
+            float width = _reasons.GetPreferredValues(text, float.PositiveInfinity, float.PositiveInfinity).x;
+            if (width > ReasonMaxWidth)
+            {
+                _reasons.fontSize = ReasonFontSize * ReasonMaxWidth / width;
+                width = ReasonMaxWidth;
+            }
+
+            _reasons.rectTransform.sizeDelta = new Vector2(width, _reasons.rectTransform.sizeDelta.y);
+            _reasons.text = text;
+        }
+
+        // 표는 까닭의 자리에 대신 나온다(한 화면에 다 넣으면 글이 작아진다) — 접으면 그대로 돌아온다.
+        private void SetTableOpen(bool isOpen)
+        {
+            _isTableOpen = isOpen;
+            if (_bandImage != null)
+                _bandImage.color = isOpen ? TableBandColor : ReasonBandColor;
+            SetReasonsActive(!isOpen);
+            _table.SetActive(isOpen);
+            SetButtonActive(_columnsButton, isOpen);
+            _tableButton.text = isOpen ? "표 접기 ▲" : "표 펼치기 ▼";
+
+            // 혼자면 가운데 · 둘이면 가운데를 끼고 나란히.
+            float side = isOpen ? (TableButtonWidth + ButtonGap) * 0.5f : 0f;
+            ButtonRect(_tableButton).anchoredPosition = new Vector2(-side, TableButtonOffsetY);
+            ButtonRect(_columnsButton).anchoredPosition = new Vector2(side, TableButtonOffsetY);
+        }
+
+        private void SetAllColumns(bool showsAll)
+        {
+            _table.SetAllColumns(showsAll);
+            _columnsButton.text = showsAll ? "기본 3칸" : "전부 보기";
+        }
+
+        private TextMeshProUGUI CreateTableButton(string name, UnityAction onClick)
+        {
+            var size = new Vector2(TableButtonWidth, TableButtonHeight);
+            var button = BattleHudParts.CreateButton(name, _band, SecondButtonColor, Middle, new Vector2(0f, TableButtonOffsetY), size, onClick);
+            return BattleHudParts.CreateText("Label", button.transform, _font, TableButtonFontSize, Middle, Vector2.zero, size);
+        }
+
+        private static void SetButtonActive(TextMeshProUGUI label, bool active) => ButtonRect(label).gameObject.SetActive(active);
+
+        private static RectTransform ButtonRect(TextMeshProUGUI label) => (RectTransform)label.transform.parent;
 
         // 가운데로 모아 한 줄로.
         private void PlaceButtons(float offsetY)

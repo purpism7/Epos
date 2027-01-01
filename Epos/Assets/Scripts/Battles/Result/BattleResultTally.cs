@@ -6,21 +6,53 @@ using Battles.Simulation;
 
 namespace Battles.Result
 {
-    /// <summary>결과 창이 읽는 유닛 한 명(번호 · 편 · 보이는 이름 · 성향 꼬리표).</summary>
+    /// <summary>결과 창이 읽는 유닛 한 명(번호 · 편 · 보이는 이름 · 성향 꼬리표 · 궁극기가 있나).</summary>
     public readonly struct ResultUnit
     {
         public readonly int Id;
         public readonly BattleTeam Team;
         public readonly string Name;
         public readonly string DispositionTag;
+        public readonly bool HasUltimate;
 
-        public ResultUnit(int id, BattleTeam team, string name, string dispositionTag)
+        public ResultUnit(int id, BattleTeam team, string name, string dispositionTag, bool hasUltimate = true)
         {
             Id = id;
             Team = team;
             Name = string.IsNullOrEmpty(name) ? "?" : name;
             DispositionTag = dispositionTag ?? string.Empty;
+            HasUltimate = hasUltimate;
         }
+    }
+
+    /// <summary>결과 표의 기사 한 줄(센 숫자만 — 칸 이름 · 차례 · 색은 화면이 정한다).</summary>
+    public sealed class BattleResultRow
+    {
+        public int Id;
+        public BattleTeam Team;
+        public string Name = string.Empty;
+        public string DispositionTag = string.Empty;
+        /// <summary>이름 곁의 표시(이긴 판 «MVP» · 진 판 우리 쪽 «으뜸» · 나머지는 빈 글).</summary>
+        public string Badge = string.Empty;
+        public int Kills;
+        public int Deaths;
+        public int Assists;
+        public int Dealt;
+        public int Taken;
+        /// <summary>강공격을 막은 횟수(받아치기 포함) — 체간이 없어 통의 «그로기 유발» 자리에 막음 · 피함을 둔다 ⚑.</summary>
+        public int Guards;
+        /// <summary>강공격 · 궁극기를 피한 횟수.</summary>
+        public int Evades;
+        public bool HasUltimate;
+        public int UltCasts;
+        /// <summary>궁극기로 맞힌 적 수의 합(따라 찍기 타격은 세지 않는다).</summary>
+        public int UltHits;
+        /// <summary>내 궁극기가 끊긴 횟수.</summary>
+        public int UltBroken;
+        /// <summary>상대 궁극기를 끊은 횟수.</summary>
+        public int UltBreaks;
+        /// <summary>서 있던 시간(초 — 끝까지 서 있었으면 판 길이).</summary>
+        public float AliveSec;
     }
 
     /// <summary>결과 창에 띄울 것(확정 원리 3절 순서: 승패 → MVP 크게 → 이긴 이유 3줄 → 결정적 장면). 글은 모두 여기서 만든다.</summary>
@@ -36,15 +68,17 @@ namespace Battles.Result
         public readonly List<string> Lines = new List<string>(3);
         /// <summary>줄마다 «누구 이야기인가»(편 색 막대).</summary>
         public readonly List<BattleTeam> LineTeams = new List<BattleTeam>(3);
+        /// <summary>표(우리 편 먼저 · 편 안에서는 받은 차례).</summary>
+        public readonly List<BattleResultRow> Rows = new List<BattleResultRow>(6);
     }
 
     /// <summary>
-    /// 한 판의 이벤트를 세어 결과 창의 «MVP · 이긴 이유 3줄 · 결정적 장면 · 연계 n회»를 만든다(순수 — 유니티 화면 없음 · 시험 가능 · 시뮬을 읽지 않는다).
+    /// 한 판의 이벤트를 세어 결과 창의 «MVP · 이긴 이유 3줄 · 결정적 장면 · 연계 n회 · 기사별 표»를 만든다(순수 — 유니티 화면 없음 · 시험 가능 · 시뮬을 읽지 않는다).
     /// 규칙은 시험판(통)의 결과 창을 옮긴 것(⚑ 값 · 문구 그대로):
     /// ① 이기거나 비기면 첫 격파 · 지면 우리 쪽 첫 쓰러짐 ② 이긴 쪽에서 가장 많이 준 기사(비기면 모두) · 지면 우리 쪽에서 가장 많이 맞은 기사
     /// ③ 결정적 장면 — 이긴 쪽(비기면 모두)의 연계 장면이 맨 위(스킬 · 연계 한 장 3절), 없으면 점수가 가장 큰 장면(궁극기 다중 명중 · 상대 궁극기 끊음 · 물러섰다가 살아남음).
     ///    ①과 같은 순간(같은 기사가 1초 안에 한 일)은 다시 쓰지 않는다. 장면이 없으면 판을 끝낸 마지막 쓰러짐 → 끝까지 버틴 기사 → 짧은 한 줄.
-    /// MVP = 준 피해 + 처치 × 60 + 도움 × 25 + 생존 몫 × 50 이 가장 큰 기사(이긴 쪽 · 비기면 모두 · 같으면 번호가 작은 쪽) — 지면 우리 쪽 으뜸.
+    /// MVP = 준 피해 + 처치 × 60 + 도움 × 25 + 궁극기 끊기 × 40 + 생존 몫 × 50 이 가장 큰 기사(이긴 쪽 · 비기면 모두 · 같으면 번호가 작은 쪽) — 지면 우리 쪽 으뜸.
     /// 아직 없는 장면(지켜 냄)은 시뮬에 그 사건이 생기면 더한다.
     /// </summary>
     public sealed class BattleResultTally
@@ -52,8 +86,10 @@ namespace Battles.Result
         // ── ⚑ 임시값(통의 값 그대로) ──
         private const float KillWeight = 60f;
         private const float AssistWeight = 25f;
+        private const float UltBreakWeight = 40f;
         private const float SurviveWeight = 50f;
-        private const float AssistSec = 5f;
+        /// <summary>도움으로 치는 시간(초): 내가 때린 적이 이 안에 다른 기사에게 쓰러짐.</summary>
+        public const float AssistSec = 5f;
         private const float SameMomentSec = 1f;
         private const int SweepMin = 2;
         private const float UltMultiPerHit = 12f;
@@ -68,6 +104,11 @@ namespace Battles.Result
             public int Assists;
             public int Dealt;
             public int Taken;
+            public int Guards;
+            public int Evades;
+            public int UltCasts;
+            public int UltBroken;
+            public int UltBreaks;
             public int DiedAt = NoTick;
             public int RetreatAt = NoTick;
         }
@@ -181,12 +222,27 @@ namespace Battles.Result
                 {
                     var session = new UltSession { Tick = battleEvent.Tick, CasterId = battleEvent.SourceId };
                     _ultSessions.Add(session);
+                    RowOf(battleEvent.SourceId).UltCasts++;
                     _openUlt[battleEvent.SourceId] = session;
                     return;
                 }
 
                 case BattleEventKind.UltBroken:
+                {
                     _ultBreaks.Add((battleEvent.Tick, battleEvent.SourceId, battleEvent.TargetId));
+                    RowOf(battleEvent.SourceId).UltBreaks++;
+                    RowOf(battleEvent.TargetId).UltBroken++;
+                    return;
+                }
+
+                case BattleEventKind.Guarded:
+                case BattleEventKind.Parried:
+                    RowOf(battleEvent.SourceId).Guards++;
+                    return;
+
+                case BattleEventKind.Evaded:
+                case BattleEventKind.UltDodged:
+                    RowOf(battleEvent.SourceId).Evades++;
                     return;
 
                 case BattleEventKind.Combo:
@@ -213,6 +269,8 @@ namespace Battles.Result
             int endTick = Math.Max(1, LastTick);
 
             PickMvp(summary, units, winner, isLoss, endTick);
+            AddRows(summary, units, BattleTeam.Ally, isLoss, endTick);
+            AddRows(summary, units, BattleTeam.Enemy, isLoss, endTick);
 
             summary.ReasonTitle = outcome == BattleOutcome.Victory ? "이긴 이유" : isLoss ? "진 이유" : "승부를 가른 장면";
 
@@ -346,7 +404,7 @@ namespace Battles.Result
                     continue;
 
                 var row = RowOf(unit.Id);
-                float score = row.Dealt + row.Kills * KillWeight + row.Assists * AssistWeight + AliveShare(row, endTick) * SurviveWeight;
+                float score = row.Dealt + row.Kills * KillWeight + row.Assists * AssistWeight + row.UltBreaks * UltBreakWeight + AliveShare(row, endTick) * SurviveWeight;
                 if (score > bestScore || (score == bestScore && unit.Id < bestId))
                 {
                     bestScore = score;
@@ -363,8 +421,51 @@ namespace Battles.Result
             summary.MvpTeam = best.Team;
             summary.MvpBadge = isLoss ? "우리 쪽 으뜸" : "MVP";
             summary.MvpName = DisplayName(best);
-            float aliveSec = (bestRow.DiedAt == NoTick ? endTick : bestRow.DiedAt) / (float)_ticksPerSecond;
-            summary.MvpLine = $"처치 {bestRow.Kills} • 준 피해 {bestRow.Dealt} • 생존 {aliveSec:0.0}초";
+            summary.MvpLine = $"처치 {bestRow.Kills} • 준 피해 {bestRow.Dealt} • 생존 {AliveSec(bestRow, endTick):0.0}초";
+        }
+
+        private void AddRows(BattleResultSummary summary, IReadOnlyList<ResultUnit> units, BattleTeam team, bool isLoss, int endTick)
+        {
+            foreach (var unit in units)
+            {
+                if (unit.Team != team)
+                    continue;
+
+                var row = RowOf(unit.Id);
+                summary.Rows.Add(new BattleResultRow
+                {
+                    Id = unit.Id,
+                    Team = unit.Team,
+                    Name = DisplayName(unit),
+                    DispositionTag = unit.DispositionTag,
+                    Badge = unit.Id != summary.MvpId ? string.Empty : isLoss ? "으뜸" : "MVP",
+                    Kills = row.Kills,
+                    Deaths = row.Deaths,
+                    Assists = row.Assists,
+                    Dealt = row.Dealt,
+                    Taken = row.Taken,
+                    Guards = row.Guards,
+                    Evades = row.Evades,
+                    HasUltimate = unit.HasUltimate,
+                    UltCasts = row.UltCasts,
+                    UltHits = CountUltHits(unit.Id),
+                    UltBroken = row.UltBroken,
+                    UltBreaks = row.UltBreaks,
+                    AliveSec = AliveSec(row, endTick),
+                });
+            }
+        }
+
+        private int CountUltHits(int casterId)
+        {
+            int hits = 0;
+            foreach (var session in _ultSessions)
+            {
+                if (session.CasterId == casterId)
+                    hits += session.Targets.Count;
+            }
+
+            return hits;
         }
 
         private Scene? PickScene(Dictionary<int, ResultUnit> byId, BattleTeam? side, Death? first, Func<int, int, string> comboName)
@@ -517,6 +618,8 @@ namespace Battles.Result
 
             return row;
         }
+
+        private float AliveSec(Row row, int endTick) => (row.DiedAt == NoTick ? endTick : row.DiedAt) / (float)_ticksPerSecond;
 
         private static float AliveShare(Row row, int endTick)
         {
