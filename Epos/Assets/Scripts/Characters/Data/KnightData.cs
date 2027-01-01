@@ -65,8 +65,8 @@ namespace Characters.Data
 
         // ── 정신(9칸 · 1~20) ──
 
-        [CharacterStat(CharacterStatGroup.Mind, "판단력", "좋은 선택 — 피함 · 버팀 · 무력화 가운데 고름", Min = 1, Max = 20, Default = 20, FormulaReady = true,
-            Note = "«없을 때» = 종류 값 → 없으면 20 · 식은 액티브 아낌만(비켜섬은 판정 대기)")]
+        [CharacterStat(CharacterStatGroup.Mind, "판단력", "좋은 선택 — 피함 · 버팀 · 무력화 가운데 고름", Min = 1, Max = 20, Default = 20, FormulaReady = true, UsedInBattle = true,
+            Note = "식은 궁극기 예고에서 비켜섬만(판정 대기) — 15 이상 늘 · 5~14 나를 노렸거나 곧 터질 때 · 4 이하 둘 다일 때 · «없을 때» 20")]
         [JsonProperty("judgment")] public int? Judgment;
 
         [CharacterStat(CharacterStatGroup.Mind, "예측력", "곧 올 위험 · 기회를 먼저 앎(낮으면 늦게 알아챔)", Min = 1, Max = 20, Default = 20)]

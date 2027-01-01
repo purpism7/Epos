@@ -23,6 +23,7 @@ namespace Battles.Simulation
     /// 강공격을 하는 유닛이 없으면 ①′는 아무것도 하지 않는다(강공격 없는 판의 기록은 강공격을 넣기 전과 같다).
     /// 성향이 있는 유닛은 ①에서 판단 6단계(DispositionJudge — 물러섬 · 성향 기울인 표적 점수 · 의도 이유)를 쓴다. 판단 규칙을 주지 않았거나
     /// 성향이 빈 유닛은 옛 규칙(targetSelector) 그대로다(성향 없는 판의 기록은 성향을 넣기 전과 같다).
+    /// 궁극기 예고에서 비켜서기(UltimateDodgeRules)는 ①의 판단 차례에 정하고 ②에서 걷는다. 규칙을 주지 않은 판은 비켜서기를 넣기 전과 같다.
     /// 팀 방침(🔵 3종)은 편마다 하나 — TryChangePolicy 도 입력이다(같은 틱에 같은 방침 → 같은 결과). 방침 없음(처음 값)인 편은 방침을 넣기 전과 같다.
     /// </summary>
     public sealed class BattleSimulation
@@ -93,6 +94,17 @@ namespace Battles.Simulation
         private readonly int _ultBreakStaggerTicks;
         private readonly int _ultClusterWaitTicks;
         private bool _hasUltimate = false;
+
+        // 궁극기 예고에서 비켜서기. 판단 규칙이 없으면 끈다.
+        private readonly UltimateDodgeRules _ultDodge = UltimateDodgeRules.Off;
+        private readonly int _ultDodgeReactTicks;
+        private readonly int _ultDodgeConcreteTicks;
+        // 범위 한가운데에서 이 몫(몸 반경에 대한) 안이면 어느 쪽으로 나갈지 가릴 수 없다고 본다 ⚑.
+        private const float DodgeCenterShare = 0.5f;
+        // 가장자리를 따라 흘린 걸음이 제 걸음의 이 몫보다 짧으면 선다(제자리에서 달리는 그림이 되지 않게) ⚑.
+        private const float DodgeMinSlideShare = 0.2f;
+        // 남은 거리가 이보다 짧으면 다 나온 것이다(소수점 오차로 한 틱 더 달리지 않게).
+        private const float DodgeArriveDistance = 0.001f;
 
         // 호응 짝(AddBond — 켜진 짝만) · 호응 판정에 돌려 쓰는 목록.
         private struct Bond
@@ -192,6 +204,10 @@ namespace Battles.Simulation
                 _ultSaveTicks = BattleUnit.SecondsToTicks(_ultimate.SaveSec, TicksPerSecond);
                 _ultBreakStaggerTicks = BattleUnit.SecondsToTicks(_ultimate.BreakStaggerSec, TicksPerSecond);
                 _ultClusterWaitTicks = BattleUnit.SecondsToTicks(_ultimate.ClusterWaitSec, TicksPerSecond);
+
+                _ultDodge = judgementRules.UltimateDodge;
+                _ultDodgeReactTicks = BattleUnit.SecondsToTicks(_ultDodge.ReactSec, TicksPerSecond);
+                _ultDodgeConcreteTicks = BattleUnit.SecondsToTicks(_ultDodge.ConcreteSec, TicksPerSecond);
 
                 PolicyCooldownTicks = BattleUnit.SecondsToTicks(judgementRules.Policy.CooldownSec, TicksPerSecond);
             }
@@ -382,7 +398,10 @@ namespace Battles.Simulation
             }
 
             for (int i = 0; i < count; i++)
+            {
                 PlanAction(_units[i], now);
+                KeepOutOfUltimate(_units[i], now);
+            }
 
             for (int i = 0; i < count; i++)
                 ApplyMovement(_units[i]);
@@ -411,6 +430,10 @@ namespace Battles.Simulation
             if (unit.IsDown)
                 return;
 
+            // 비켜서기로 한 궁극기가 끝났으면(발동 · 끊김 · 쓰러짐) 잊는다.
+            if (unit.IsDodgingUltimate && !TryGetDodgedCaster(unit, now, out _))
+                EndUltDodge(unit);
+
             // 동작 길이가 다 지난 휘두르기는 여기서 끝낸다 → 연달아 휘두를 때(간격 = 동작 길이)도 판단 차례를 놓치지 않는다.
             EndSwingIfFinished(unit, now);
 
@@ -426,6 +449,7 @@ namespace Battles.Simulation
                 EndDash(unit, now);
                 EndEvade(unit);
                 EndRetreat(unit, now);
+                EndUltDodge(unit);
                 unit.KiteEndTick = now;
                 ChangeTarget(unit, BattleUnit.NoId, now);
                 unit.DecideAtTick = now;
@@ -464,6 +488,8 @@ namespace Battles.Simulation
 
             // 표적을 잃은 휘두르기는 끊는다(피해 전이면 간격을 돌려받는다).
             CancelSwing(unit);
+
+            TryStartUltDodge(unit, now);
 
             if (UsesJudgement(unit))
             {
@@ -658,6 +684,8 @@ namespace Battles.Simulation
         private void PlanAction(BattleUnit unit, int now)
         {
             unit.PlannedStep = Vector2.zero;
+            bool wasEscaping = unit.IsEscapingUltimate;
+            unit.IsEscapingUltimate = false;
 
             if (unit.IsDown)
                 return;
@@ -719,6 +747,10 @@ namespace Battles.Simulation
                 unit.Activity = BattleUnitActivity.Blocking;
                 return;
             }
+
+            // 비켜서기로 한 궁극기의 범위 안이면 밖으로 달린다. 밖이면 아래의 하던 일을 한다.
+            if (TryPlanUltEscape(unit, now, wasEscaping))
+                return;
 
             // 물러서는 중이면 물러설 자리로 달린다(그 쪽을 본다). 닿으면 서서 기다린다.
             if (unit.IsRetreating)
@@ -828,6 +860,117 @@ namespace Battles.Simulation
             stepLength = Mathf.Min(stepLength, distance);
             unit.PlannedStep = toTarget * (stepLength / distance);
             unit.Activity = BattleUnitActivity.Chasing;
+        }
+
+        // ── 궁극기 예고에서 비켜서기 ──
+
+        // 판단 차례에: 상대의 예고가 판단력의 셈에 들고(MentalMath.CountsThreat) · 그 범위 안이고 · 터지기 전에 걸어 나갈 수 있으면 비켜서기로 한다.
+        // 이미 비켜서는 중이면 그 궁극기가 끝날 때까지 다시 묻지 않는다(한 편의 예고는 늘 하나뿐이다). 상대의 예고 상태는 ①에서 바뀌지 않는다.
+        private void TryStartUltDodge(BattleUnit unit, int now)
+        {
+            if (!_ultDodge.Enabled || unit.IsDodgingUltimate)
+                return;
+
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var caster = _units[i];
+                if (caster.Team == unit.Team || caster.IsDown || !caster.IsUltTelegraphing)
+                    continue;
+
+                int ticksLeft = caster.UltGoTick - now;
+                if (!MentalMath.CountsThreat(unit.Judgment, caster.UltTargetId == unit.Id, ticksLeft <= _ultDodgeConcreteTicks))
+                    continue;
+
+                var area = UltimateArea.Of(caster, unit);
+                if (!area.Contains(unit.Position, _ultDodge.Margin) ||
+                    area.ExitDistance(unit.Position, EscapeDirection(unit, area), _ultDodge.Margin) > unit.MoveSpeedPerTick * (ticksLeft - _ultDodgeReactTicks))
+                    continue;
+
+                unit.DodgeUltCasterId = caster.Id;
+                unit.DodgeUltStartTick = caster.UltStartTick;
+                unit.WasHitWhileDodging = false;
+                return;
+            }
+        }
+
+        // 비켜서기로 한 궁극기가 아직 끝나지 않았는가(예고 중 · 돌진은 다 달릴 때까지).
+        private bool TryGetDodgedCaster(BattleUnit unit, int now, out BattleUnit caster)
+        {
+            return TryGetUnit(unit.DodgeUltCasterId, out caster) && !caster.IsDown && caster.UltStartTick == unit.DodgeUltStartTick &&
+                   (caster.IsUltTelegraphing || caster.IsCharging(now));
+        }
+
+        // 비켜서서 맞지 않은 유닛을 알린다(둘레를 치는 궁극기 = 호응까지 친 뒤 · 돌진 = 끝 둘레까지 친 뒤).
+        private void AddDodgedEvents(BattleUnit caster, int now)
+        {
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var unit = _units[i];
+                if (unit.DodgeUltCasterId == caster.Id && unit.DodgeUltStartTick == caster.UltStartTick && !unit.WasHitWhileDodging &&
+                    !unit.IsDown && unit.Hp > 0)
+                    _events.Add(new BattleEvent(BattleEventKind.UltDodged, now, unit.Id, caster.Id, 0, unit.Position));
+            }
+        }
+
+        private static Vector2 EscapeDirection(BattleUnit unit, in UltimateArea area)
+        {
+            return area.EscapeDirection(unit.Position, unit.Team, unit.BodyRadius * DodgeCenterShare);
+        }
+
+        // 여유의 절반 안쪽이면 달리기 시작해 몸이 다 빠져나오는 데(ClearMargin)까지 나간다(경계에서 떨지 않게 둘을 다르게 둔다). 휘두르는 중이면 그대로 둔다.
+        private bool TryPlanUltEscape(BattleUnit unit, int now, bool wasEscaping)
+        {
+            if (!unit.IsDodgingUltimate || unit.IsSwinging || !TryGetDodgedCaster(unit, now, out var caster))
+                return false;
+
+            var area = UltimateArea.Of(caster, unit);
+            if (!area.Contains(unit.Position, wasEscaping ? _ultDodge.ClearMargin : _ultDodge.Margin * 0.5f))
+                return false;
+
+            Vector2 direction = EscapeDirection(unit, area);
+            float distance = area.ExitDistance(unit.Position, direction, _ultDodge.ClearMargin);
+            if (distance <= DodgeArriveDistance)
+                return false;
+
+            unit.PlannedStep = direction * Mathf.Min(unit.MoveSpeedPerTick, distance);
+            unit.LookToward(direction);
+            unit.Activity = BattleUnitActivity.Moving;
+            unit.IsEscapingUltimate = true;
+            return true;
+        }
+
+        // 비켜선 유닛의 걸음이 다시 범위 안으로 들어가면 가장자리를 따라 흘린다(서서 기다리지 않게). 밀림 · 대시 · 자기 궁극기의 걸음은 그대로 둔다.
+        private void KeepOutOfUltimate(BattleUnit unit, int now)
+        {
+            if (!unit.IsDodgingUltimate || unit.IsEscapingUltimate || unit.PlannedStep == Vector2.zero ||
+                unit.IsKnocked(now) || unit.IsDashing(now) || unit.IsUltBusy(now) || !TryGetDodgedCaster(unit, now, out var caster))
+                return;
+
+            var area = UltimateArea.Of(caster, unit);
+            float innerMargin = _ultDodge.Margin * 0.5f;
+            if (area.Contains(unit.Position, innerMargin) || !area.Contains(unit.Position + unit.PlannedStep, _ultDodge.ClearMargin))
+                return;
+
+            Vector2 outward = area.BoundaryNormal(unit.Position);
+            float inward = Vector2.Dot(unit.PlannedStep, outward);
+            if (inward >= 0f)
+                return;
+
+            Vector2 slide = unit.PlannedStep - outward * inward;
+            float minSlide = unit.MoveSpeedPerTick * DodgeMinSlideShare;
+            if (slide.sqrMagnitude >= minSlide * minSlide && !area.Contains(unit.Position + slide, innerMargin))
+            {
+                unit.PlannedStep = slide;
+                return;
+            }
+
+            unit.PlannedStep = Vector2.zero;
+            unit.Activity = BattleUnitActivity.Idle;
+        }
+
+        private static void EndUltDodge(BattleUnit unit)
+        {
+            unit.DodgeUltCasterId = BattleUnit.NoId;
         }
 
         // 거리 두기를 시작할 수 있으면 물러설 자리 · 끝 틱 · 다음 쿨을 적고 true. 위치는 틱 시작 때 값만 읽는다(등록 순서에 기대지 않는다).
@@ -991,7 +1134,8 @@ namespace Battles.Simulation
         {
             unit.IsSavingSkill = false;
             if (!unit.HasSkill || now < unit.NextSkillTick || unit.IsDown || unit.IsSwinging || unit.HasMoveInput || unit.IsStaggered(now) ||
-                unit.IsRetreating || unit.IsDashing(now) || unit.IsBlocking || unit.IsEvading || unit.IsUltBusy(now) || unit.IsKnocked(now))
+                unit.IsRetreating || unit.IsDashing(now) || unit.IsBlocking || unit.IsEvading || unit.IsUltBusy(now) || unit.IsKnocked(now) ||
+                unit.IsEscapingUltimate)
                 return;
             // «아낌»(판단 4단계 🔵 — 궁극기가 쓸 수 있거나 곧 풀리면 액티브에 기회비용을 매긴다): 궁극기가 곧 풀리거나(아낌 문턱 안),
             // 풀렸고 지금 쓸 상대가 거리 안에 있으면 액티브를 쓰지 않는다. 풀렸어도 쓸 상대가 없으면 기회비용이 없으니 쓴다 ⚑(끝없이 아끼지 않게).
@@ -1131,7 +1275,7 @@ namespace Battles.Simulation
                 var unit = _units[i];
                 if (unit.Team != team || !unit.HasUltimate || unit.IsDown || now < unit.NextUltTick || unit.IsUltBusy(now) ||
                     unit.IsSwinging || unit.HasMoveInput || unit.IsStaggered(now) || unit.IsKnocked(now) || unit.IsDashing(now) ||
-                    unit.IsBlocking || unit.IsEvading || unit.IsRetreating)
+                    unit.IsBlocking || unit.IsEvading || unit.IsRetreating || unit.IsEscapingUltimate)
                     continue;
 
                 if (!TryFindUltimateTarget(unit, now, out var target) || IsWaitingForCluster(unit, target.Position, now))
@@ -1284,6 +1428,7 @@ namespace Battles.Simulation
             EndUltimate(unit, now);
 
             FireCombo(unit, aim, spec.Radius, spec.Damage, spec.Knockback, now);
+            AddDodgedEvents(unit, now);
         }
 
         // 돌진 발동: 조준점까지 ChargeSpeed 로 달린다(다음 틱부터). 따라 찍기는 출발 틱에 조준점 둘레(끝 둘레 반지름)를 친다 · 넓히기는 돌진엔 효과 없음(이벤트만 — 통 그대로).
@@ -1332,6 +1477,7 @@ namespace Battles.Simulation
             if (spec.EndDamage > 0 && spec.EndRadius > 0f)
                 AreaStrike(unit, unit.Position, spec.EndRadius, spec.EndDamage, spec.EndKnockback, now);
 
+            AddDodgedEvents(unit, now);
             unit.RecoverEndTick = now + 1 + _ultRecoverTicks;
         }
 
@@ -1361,6 +1507,7 @@ namespace Battles.Simulation
             if (removedHp > 0)
                 target.LastAttackerId = striker.Id;
 
+            target.WasHitWhileDodging = true;
             _events.Add(new BattleEvent(BattleEventKind.UltHit, now, striker.Id, target.Id, removedHp, target.Position));
             TryBreakUltimate(striker, target, now);
             Knock(target, pushFrom, knockback, _ultKnockTicks, now);
@@ -1533,6 +1680,8 @@ namespace Battles.Simulation
             EndBlock(unit);
             EndDash(unit, now);
             EndEvade(unit);
+            EndUltDodge(unit);
+            unit.IsEscapingUltimate = false;
             unit.IsRetreating = false;
             unit.StayMode = StayMode.None;
 

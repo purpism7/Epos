@@ -74,9 +74,10 @@ namespace Battles.Simulation
         /// <summary>성향(선택만 기울인다 — 능력치를 바꾸지 않는다). None 이면 판단 6단계를 쓰지 않는다.</summary>
         public BattleDisposition Disposition { get; }
 
-        /// <summary>대담성 · 승부욕(1~20 으로 자른 값 — 선택만 바꾼다).</summary>
+        /// <summary>대담성 · 승부욕 · 판단력(1~20 으로 자른 값 — 선택만 바꾼다).</summary>
         public int Boldness { get; }
         public int Tenacity { get; }
+        public int Judgment { get; }
 
         /// <summary>맡은 임무(판 동안 안 바뀐다). None 이면 임무 없음.</summary>
         public BattleMission Mission { get; }
@@ -175,6 +176,12 @@ namespace Battles.Simulation
         public int EvadeThreatId { get; internal set; } = NoId;
         public bool IsEvading => EvadeThreatId != NoId;
 
+        /// <summary>비켜서기로 한 궁극기를 쓴 유닛 번호(그 궁극기가 끝날 때까지 — 범위 밖에 나온 뒤에는 하던 일을 하되 다시 들어가지 않는다). 아니면 NoId.</summary>
+        public int DodgeUltCasterId { get; internal set; } = NoId;
+        public bool IsDodgingUltimate => DodgeUltCasterId != NoId;
+        /// <summary>이번 틱에 궁극기 범위 안이라 밖으로 달리는 중인가(새 공격 · 스킬 · 궁극기를 시작하지 않는다).</summary>
+        public bool IsEscapingUltimate { get; internal set; }
+
         /// <summary>지금 의도의 이유(성향이 있는 유닛만 — 없으면 늘 Nearest). Intent 이벤트의 Value 와 같다.</summary>
         public IntentReason IntentReason { get; internal set; } = IntentReason.Nearest;
 
@@ -218,6 +225,10 @@ namespace Battles.Simulation
         internal int DashEndTick { get; set; }
         internal Vector2 DashStepPerTick { get; set; } = Vector2.zero;
         internal int NextDashTick { get; set; }
+        // 비켜서기로 한 궁극기의 예고가 시작된 틱(같은 유닛의 다음 궁극기와 가린다).
+        internal int DodgeUltStartTick { get; set; } = NoTick;
+        // 비켜서기로 한 뒤에 궁극기 · 호응을 맞았는가(맞았으면 비켜선 것으로 알리지 않는다).
+        internal bool WasHitWhileDodging { get; set; }
         // 이미 대응한 강공격(공격자 번호 · 휘두르기 번호) — 같은 위협에는 한 번만(이어 달리지 않음).
         internal int RespondedThreatId { get; set; } = NoId;
         internal int RespondedThreatSerial { get; set; }
@@ -307,6 +318,7 @@ namespace Battles.Simulation
             Disposition = (uint)stats.Disposition < JudgementRules.DispositionCount ? stats.Disposition : BattleDisposition.None;
             Boldness = DefenseMath.ClampSkill(stats.Boldness);
             Tenacity = DefenseMath.ClampSkill(stats.Tenacity);
+            Judgment = DefenseMath.ClampSkill(stats.Judgment);
             Mission = (uint)stats.Mission < JudgementRules.MissionCount ? stats.Mission : BattleMission.None;
 
             HeavyAttackCooldownTicks = SecondsToTicks(stats.HeavyAttackCooldownSec, ticksPerSecond);

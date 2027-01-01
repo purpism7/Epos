@@ -30,6 +30,8 @@ namespace Battles.Simulation
         public const int FullBoldness = 20;
         /// <summary>승부욕의 «없을 때» 값 — 물러섬 문턱이 그대로다(승부욕을 넣기 전과 같다).</summary>
         public const int MiddleTenacity = 10;
+        /// <summary>판단력의 «없을 때» 값(능력치 칸 한 장) — 모든 위협을 셈에 넣는다.</summary>
+        public const int FullJudgment = 20;
 
         /// <summary>적이 몰린 정도 0~1. around = 표적 둘레의 적 수(표적 자신 포함).</summary>
         public static float Risk(int around, in BoldnessRules rules)
@@ -41,6 +43,16 @@ namespace Battles.Simulation
         public static float BoldnessPenalty(float risk, int boldness, in BoldnessRules rules)
         {
             return rules.Penalty * risk * (FullBoldness - boldness) / FullBoldness;
+        }
+
+        /// <summary>
+        /// 판단력이 그 위협을 셈에 넣는가(위협 점수 한 장 3-1 ② ③): 눈에 띔(나를 노렸다 1 + 곧 터진다 1) + 0.5 ≥ 2 × (1 − 판단력 ÷ 20) 을 정수로 옮긴 것.
+        /// 15 이상 = 모두 · 5~14 = 하나만 갖춰도 · 4 이하 = 둘 다 갖춰야.
+        /// </summary>
+        public static bool CountsThreat(int judgment, bool isAimedAtMe, bool isConcrete)
+        {
+            int salience = (isAimedAtMe ? 1 : 0) + (isConcrete ? 1 : 0);
+            return judgment >= 15 - 10 * salience;
         }
 
         /// <summary>

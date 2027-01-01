@@ -150,6 +150,8 @@ namespace Battles.Simulation
         public BoldnessRules Boldness { get; }
         /// <summary>임무(임무 없음 = 더하는 것 없음).</summary>
         public MissionRules Missions { get; }
+        /// <summary>궁극기 예고에서 비켜서기(주지 않으면 꺼짐 — 성향이 없어도 쓴다).</summary>
+        public UltimateDodgeRules UltimateDodge { get; }
         /// <summary>기본 물러섬 문턱 천분율 — 승부욕이 거는 몫.</summary>
         public int BaseRetreatPermille { get; }
 
@@ -160,7 +162,7 @@ namespace Battles.Simulation
             RetreatRules retreat, IReadOnlyList<DispositionTilt> tilts, IReadOnlyList<KeyValuePair<BattleDisposition, float>> retreatHpByDisposition,
             ZoneRules zones, KiteRules? kite = null, ActiveSkillRules? activeSkill = null,
             UltimateRules? ultimate = null, ComboRules? combo = null, TeamPolicyRules? policy = null,
-            BoldnessRules? boldness = null, MissionRules? missions = null)
+            BoldnessRules? boldness = null, MissionRules? missions = null, UltimateDodgeRules? ultimateDodge = null)
         {
             NormalizeRadius = Mathf.Max(MinRadius, FiniteNonNegative(scoreRules.NormalizeRadius));
             SwitchMargin = FiniteNonNegative(scoreRules.SwitchMargin);
@@ -180,6 +182,7 @@ namespace Battles.Simulation
             Policy = policy ?? TeamPolicyRules.Default;
             Boldness = boldness ?? BoldnessRules.Default;
             Missions = missions ?? MissionRules.Default;
+            UltimateDodge = ultimateDodge ?? UltimateDodgeRules.Off;
 
             var baseWeights = new float[AxisCount];
             baseWeights[(int)JudgementAxis.Dist] = FiniteNonNegative(scoreRules.DistanceWeight);

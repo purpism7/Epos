@@ -67,6 +67,9 @@ namespace Battles.Simulation
         /// <summary>승부욕(1~20). 높을수록 HP 가 낮아도 버티고 낮을수록 일찍 물러선다. 10 = 문턱 그대로.</summary>
         public int Tenacity { get; }
 
+        /// <summary>판단력(1~20). 궁극기 예고에서 비켜설지를 가른다 — 낮으면 옆 동료를 노린 원을 셈에 넣지 않는다. 20 = 모두 셈에 넣음.</summary>
+        public int Judgment { get; }
+
         /// <summary>맡은 임무. None 이면 임무 없음.</summary>
         public BattleMission Mission { get; }
 
@@ -93,13 +96,16 @@ namespace Battles.Simulation
         /// <param name="boldness">대담성. 비우면 20.</param>
         /// <param name="tenacity">승부욕. 비우면 10.</param>
         /// <param name="mission">임무. 비우면 없음.</param>
+        /// <param name="judgment">판단력. 비우면 20.</param>
         public BattleUnitStats(int maxHp, int attackDamage, float attackRange, float moveSpeed,
             float attackHitSec, float attackDurationSec, float attackIntervalSec, float bodyRadius, float mass,
             int guardArt = DefaultSkill, int nimble = DefaultSkill, BattlePassive passive = BattlePassive.None,
             float heavyAttackCooldownSec = 0f, BattleDisposition disposition = BattleDisposition.None,
             float skillCooldownSec = 0f, int skillDamage = 0, float skillKnockback = 0f, UltimateSpec ultimate = default,
-            int boldness = MentalMath.FullBoldness, int tenacity = MentalMath.MiddleTenacity, BattleMission mission = BattleMission.None)
+            int boldness = MentalMath.FullBoldness, int tenacity = MentalMath.MiddleTenacity, BattleMission mission = BattleMission.None,
+            int judgment = MentalMath.FullJudgment)
         {
+            Judgment = judgment;
             Boldness = boldness;
             Tenacity = tenacity;
             Mission = mission;
@@ -139,7 +145,7 @@ namespace Battles.Simulation
         {
             return new BattleUnitStats(MaxHp, AttackDamage, AttackRange, MoveSpeed, AttackHitSec, AttackDurationSec, AttackIntervalSec,
                 BodyRadius, Mass, GuardArt, Nimble, Passive, HeavyAttackCooldownSec, disposition,
-                SkillCooldownSec, SkillDamage, SkillKnockback, Ultimate, Boldness, Tenacity, mission);
+                SkillCooldownSec, SkillDamage, SkillKnockback, Ultimate, Boldness, Tenacity, mission, Judgment);
         }
     }
 }

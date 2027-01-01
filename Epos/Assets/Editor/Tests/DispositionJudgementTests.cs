@@ -909,6 +909,162 @@ namespace Battles.Tests
             Assert.Less(Unit(both, 0).Hp, 1000 - 24, "기본 공격 · 액티브도 맞았다");
         }
 
+        // ── 궁극기 예고에서 비켜서기(위협 점수 한 장 3-1 · 4절) ──
+
+        [TestCase(18, false, false, true)]    // 15 이상 = 옆 동료를 노린 것도
+        [TestCase(15, false, false, true)]
+        [TestCase(14, false, false, false)]   // 5~14 = 나를 노렸거나 곧 터질 때
+        [TestCase(14, true, false, true)]
+        [TestCase(5, false, true, true)]
+        [TestCase(4, true, false, false)]     // 4 이하 = 둘 다일 때만
+        [TestCase(4, false, true, false)]
+        [TestCase(1, true, true, true)]
+        public void Judgment_DecidesWhichThreatCounts(int judgment, bool isAimedAtMe, bool isConcrete, bool expected)
+        {
+            Assert.AreEqual(expected, MentalMath.CountsThreat(judgment, isAimedAtMe, isConcrete));
+        }
+
+        [TestCase(18, true, false)]
+        [TestCase(4, true, true)]
+        [TestCase(18, false, true)]   // 규칙을 주지 않으면 넣기 전과 같다
+        public void UltimateDodge_Bystander_StepsOutOnlyWithHighJudgment(int judgment, bool isEnabled, bool isHit)
+        {
+            // 예고 2초 · 반지름 4.5. 가장자리에서 1 안쪽에서 싸우던 기사: 몸이 다 빠져나오게 1.2 밖(5.7)까지 나간다.
+            var simulation = NewSimulation(UltJudgement(dodge: isEnabled ? UltimateDodgeRules.Default : UltimateDodgeRules.Off, telegraphSec: 2f));
+            int caster = simulation.AddUnit(BattleTeam.Enemy, Vector2.zero, Blaster());
+            int aimed = simulation.AddUnit(BattleTeam.Ally, new Vector2(8f, 0f), Dummy(1000));
+            int bystander = simulation.AddUnit(BattleTeam.Ally, new Vector2(8f, 3.5f), Fighter(judgment));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 5f), Dummy(100000));
+
+            simulation.Tick();
+            Assert.AreEqual(aimed, FindEvent(simulation, BattleEventKind.UltStart, caster).TargetId);
+
+            var unit = Unit(simulation, bystander);
+            int serialWhenOut = -1;
+            while (!HasEvent(simulation, BattleEventKind.UltFire, caster))
+            {
+                int serial = unit.AttackSerial;
+                simulation.Tick();
+                Assert.Less(simulation.CurrentTick, 200);
+                if (unit.IsEscapingUltimate)
+                    Assert.AreEqual(serial, unit.AttackSerial, "나가는 동안은 새로 휘두르지 않는다");
+                else if (unit.IsDodgingUltimate && serialWhenOut < 0)
+                    serialWhenOut = serial;
+            }
+
+            Assert.Less(Unit(simulation, aimed).Hp, 1000, "노린 허수아비는 맞는다");
+            Assert.AreEqual(isHit, unit.Hp < unit.MaxHp);
+            AssertPoint(new Vector2(8f, isHit ? 3.5f : 5.7f), unit.Position);
+            Assert.AreEqual(!isHit, HasEvent(simulation, BattleEventKind.UltDodged, bystander), "맞지 않은 기사만 비켜섰다고 알린다");
+            if (!isHit)
+                Assert.Greater(unit.AttackSerial, serialWhenOut, "밖에 나온 뒤에는 터지기 전이라도 하던 싸움을 잇는다");
+
+            simulation.Tick();
+            Assert.IsFalse(unit.IsDodgingUltimate, "끝난 궁극기는 잊는다");
+        }
+
+        [Test]
+        public void UltimateDodge_HitByWidenedCombo_IsNotReportedAsDodged()
+        {
+            // 원(4.5) 밖 5.7 까지 나갔어도 넓히기 호응(×1.5 = 6.75)에 맞으면 비켜선 것이 아니다.
+            var simulation = NewSimulation(UltJudgement(ComboRules.Default, UltimateDodgeRules.Default, telegraphSec: 2f));
+            int caster = simulation.AddUnit(BattleTeam.Enemy, Vector2.zero, Blaster());
+            int partner = simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 1f), Dummy(1000));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(8f, 0f), Dummy(1000));
+            var unit = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, new Vector2(8f, 3.5f), Fighter(20)));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 5f), Dummy(100000));
+            simulation.AddBond(caster, partner, specialFromId: caster, specialWidens: true);
+
+            while (!HasEvent(simulation, BattleEventKind.UltFire, caster))
+            {
+                simulation.Tick();
+                Assert.Less(simulation.CurrentTick, 200);
+            }
+
+            Assert.IsTrue(unit.IsDodgingUltimate);
+            Assert.Less(unit.Hp, unit.MaxHp);
+            Assert.IsFalse(HasEvent(simulation, BattleEventKind.UltDodged, unit.Id));
+        }
+
+        [Test]
+        public void UltimateDodge_CannotWalkOutInTime_KeepsFighting()
+        {
+            // 한가운데라 4.875 를 나가야 하는데 예고는 1초뿐이다 → 헛걸음하지 않고 그대로 싸운다.
+            var simulation = NewSimulation(UltJudgement(dodge: UltimateDodgeRules.Default));
+            int caster = simulation.AddUnit(BattleTeam.Enemy, new Vector2(8f, 0f), Blaster());
+            var unit = Unit(simulation, simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Fighter(20)));
+            simulation.AddUnit(BattleTeam.Enemy, new Vector2(0f, 1f), Dummy(100000));
+
+            for (int tick = 0; tick < 61; tick++)
+            {
+                simulation.Tick();
+                Assert.IsFalse(unit.IsDodgingUltimate);
+            }
+
+            Assert.IsTrue(HasEvent(simulation, BattleEventKind.UltFire, caster));
+            AssertPoint(Vector2.zero, unit.Position);
+            Assert.Less(unit.Hp, unit.MaxHp);
+        }
+
+        [TestCase(BattleTeam.Ally, -5.7f)]
+        [TestCase(BattleTeam.Enemy, 5.7f)]
+        public void UltimateDodge_AimedAtCenter_StepsBackToOwnSide(BattleTeam team, float expectedX)
+        {
+            // 예고 2초면 한가운데에서도 나간다. 쪽을 가릴 수 없으니 자기 진영 쪽(두 편이 거울).
+            var enemyTeam = team == BattleTeam.Ally ? BattleTeam.Enemy : BattleTeam.Ally;
+            var simulation = NewSimulation(BreakJudgement(0f, dodge: UltimateDodgeRules.Default));
+            var unit = Unit(simulation, simulation.AddUnit(team, Vector2.zero, Fighter(20)));
+            int caster = simulation.AddUnit(enemyTeam, new Vector2(-2f * expectedX, 0f), Blaster());
+            simulation.AddUnit(enemyTeam, new Vector2(0f, 1f), Dummy(100000));
+
+            float farthest = 0f;
+            for (int tick = 0; tick < 121; tick++)
+            {
+                simulation.Tick();
+                farthest = Mathf.Max(farthest, Mathf.Abs(unit.Position.x));
+                Assert.GreaterOrEqual(unit.Position.x * expectedX, 0f, "자기 진영 쪽으로만");
+            }
+
+            Assert.IsTrue(HasEvent(simulation, BattleEventKind.UltFire, caster));
+            Assert.AreEqual(5.7f, farthest, 0.01f);
+            Assert.AreEqual(unit.MaxHp, unit.Hp);
+        }
+
+        [Test]
+        public void UltimateDodge_Charge_StepsAside_AndStaysOutUntilChargeEnds()
+        {
+            // 돌진의 끝 둘레 3.5 를 벗어나 위로 비켜선 뒤, 싸우던 상대가 범위 안에 있어도 돌진이 끝나기 전에는 돌아가지 않는다.
+            var simulation = NewSimulation(BreakJudgement(0f, dodge: UltimateDodgeRules.Default));
+            int caster = simulation.AddUnit(BattleTeam.Ally, Vector2.zero, Charger());
+            var unit = Unit(simulation, simulation.AddUnit(BattleTeam.Enemy, new Vector2(6f, 0f), Fighter(20)));
+            simulation.AddUnit(BattleTeam.Ally, new Vector2(6f, 1f), Dummy(100000));
+
+            bool wasOut = false;
+            bool wasCharging = false;
+            int dodgedCount = 0;
+            int endTick = -1;
+            for (int tick = 0; tick < 200 && endTick < 0; tick++)
+            {
+                simulation.Tick();
+                dodgedCount += HasEvent(simulation, BattleEventKind.UltDodged, unit.Id) ? 1 : 0;
+                Assert.IsFalse(HasEvent(simulation, BattleEventKind.UltHit, caster), "길에서도 끝에서도 맞지 않는다");
+                wasCharging |= HasEvent(simulation, BattleEventKind.UltFire, caster);
+                if (wasOut && !unit.IsDodgingUltimate)
+                    endTick = simulation.CurrentTick;
+
+                wasOut |= unit.IsDodgingUltimate && !unit.IsEscapingUltimate && unit.Position.y > 3.5f;
+                if (wasOut && endTick < 0)
+                    Assert.Greater(unit.Position.y, 3.5f, "끝날 때까지 다시 들어가지 않는다");
+            }
+
+            Assert.IsTrue(wasCharging);
+            Assert.AreEqual(1, dodgedCount, "비켜섬은 돌진이 끝날 때 한 번만 알린다");
+            Assert.Greater(endTick, 121, "예고가 끝나도 돌진이 끝날 때까지");
+            for (int tick = 0; tick < 30; tick++)
+                simulation.Tick();
+            Assert.Less(unit.Position.y, 3.5f, "끝나면 싸우던 상대에게 돌아간다");
+        }
+
         [Test]
         public void Ultimate_AoeDisposition_WaitsForClusterThenGivesUpWaiting()
         {
@@ -1522,9 +1678,10 @@ namespace Battles.Tests
         [Test]
         public void MindStats_AndMission_SurviveStatCopies()
         {
-            var stats = Mind(BattleDisposition.Duel, 3, 17).WithMission(BattleMission.Cover).WithDisposition(BattleDisposition.Protect);
+            var stats = Mind(BattleDisposition.Duel, 3, 17, 7).WithMission(BattleMission.Cover).WithDisposition(BattleDisposition.Protect);
             Assert.AreEqual(3, stats.Boldness);
             Assert.AreEqual(17, stats.Tenacity);
+            Assert.AreEqual(7, stats.Judgment);
             Assert.AreEqual(BattleMission.Cover, stats.Mission);
             Assert.AreEqual(BattleDisposition.Protect, stats.Disposition);
         }
@@ -1653,9 +1810,11 @@ namespace Battles.Tests
             Assert.Less(Mathf.Abs(holder.Position.y), 1f, "줄을 벗어나 흘러가지 않는다");
         }
 
-        private static BattleUnitStats Mind(BattleDisposition disposition, int boldness = MentalMath.FullBoldness, int tenacity = MentalMath.MiddleTenacity)
+        private static BattleUnitStats Mind(BattleDisposition disposition, int boldness = MentalMath.FullBoldness, int tenacity = MentalMath.MiddleTenacity,
+            int judgment = MentalMath.FullJudgment)
         {
-            return new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, disposition: disposition, boldness: boldness, tenacity: tenacity);
+            return new BattleUnitStats(100, 10, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, disposition: disposition, boldness: boldness, tenacity: tenacity,
+                judgment: judgment);
         }
 
         private static JudgementDecision DecideHoldLine(TeamPolicy policy, float enemyX)
@@ -1680,11 +1839,12 @@ namespace Battles.Tests
         // ── 도움 ──
 
         // 궁극기 시험 규칙: 첫 사용 0 · 예고 1초(뒤 0.5 뛰어듦) · 쿨 5초 · 거리 2.5~15 · 돌진 30/초 · 숨 고르기 0.25초 · 밀림 0.2초 · 아낌 1.5초.
-        private static JudgementRules UltJudgement(ComboRules? combo = null)
+        private static JudgementRules UltJudgement(ComboRules? combo = null, UltimateDodgeRules? dodge = null, float telegraphSec = 1f)
         {
             return new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
                 JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default,
-                ultimate: new UltimateRules(true, 0f, 1f, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f), combo: combo ?? ComboRules.Off);
+                ultimate: new UltimateRules(true, 0f, telegraphSec, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f), combo: combo ?? ComboRules.Off,
+                ultimateDodge: dodge);
         }
 
         private static BattleUnitStats Smasher()
@@ -1693,18 +1853,25 @@ namespace Battles.Tests
         }
 
         // 끊기 · 뭉침 대기 시험 규칙: 첫 사용 0 · 예고 2초 · 쿨 5초 · 거리 2.5~15.
-        private static JudgementRules BreakJudgement(float breakStaggerSec, int clusterMinTargets = 0, float clusterWaitSec = 0f)
+        private static JudgementRules BreakJudgement(float breakStaggerSec, int clusterMinTargets = 0, float clusterWaitSec = 0f,
+            UltimateDodgeRules? dodge = null)
         {
             return new JudgementRules(TargetScoreRules.Default, 3.5f, 3, 3.5f, 0.1f, RetreatRules.Default,
                 JudgementRules.DefaultTilts, JudgementRules.DefaultRetreatHp, ZoneRules.Default,
                 ultimate: new UltimateRules(true, 0f, 2f, 0.5f, 5f, 2.5f, 15f, 30f, 0.25f, 0.2f, 1.5f, breakStaggerSec, clusterMinTargets, clusterWaitSec),
-                combo: ComboRules.Off);
+                combo: ComboRules.Off, ultimateDodge: dodge);
         }
 
         private static BattleUnitStats Blaster()
         {
             // 사거리 1 · 이동 0 — 궁극기 말고는 아무것도 하지 않는다.
             return new BattleUnitStats(1000, 10, 1f, 0f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, ultimate: new UltimateSpec(UltimateKind.Blast, 24, 4.5f, 0f));
+        }
+
+        // 비켜서기 시험의 기사: 사거리 2.5 · 속도 5 · 몸 0.8.
+        private static BattleUnitStats Fighter(int judgment)
+        {
+            return new BattleUnitStats(1000, 1, 2.5f, 5f, 0.1f, 0.2f, 0.5f, 0.8f, 4f, judgment: judgment);
         }
 
         private static BattleUnitStats Charger()

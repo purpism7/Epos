@@ -16,6 +16,7 @@ namespace Battles
     /// - 아군이 맞으면 붉은 숫자, 적이 맞으면 흰 숫자(⚑). 같은 틱에 먼저 0 이 되어 깎인 것이 없으면(값 0) 띄우지 않는다.
     /// - 글자 오브젝트는 처음에 미리 만들어 돌려 쓴다(전투 중 새로 만들지 않음 — 결정론 규약 3-2). 모자라면 하나씩 늘린다.
     /// - 강공격의 결과는 숫자 위에 짧은 글자로 띄운다: 막음(Guarded) · 받아침(Parried) · 피함(Evaded)(⚑ — 엉킨 자리의 겹침을 늘리지 않게 셋만).
+    ///   궁극기 예고에서 비켜서서 맞지 않은 유닛(UltDodged)에게도 «피함»을 띄운다(아무도 못 맞힌 궁극기가 왜 빗나갔는지 읽히게).
     ///   글자는 떠오르지 않고 숫자가 떠오르는 띠 위에 머문다(앞서 뜬 숫자가 올라와 글자를 덮지 않게).
     /// - 숫자 · 글자 모두 굵은 획 · 얇은 테두리를 쓴다(테두리가 두꺼우면 작은 화면에서 채움 색이 묻혀 우리 편 · 적의 숫자가 갈리지 않는다).
     /// - 떠 있는 숫자 · 스킬 이름 · 결과 글자는 서로 비켜서 뜬다: 숫자는 옆으로 먼저, 그래도 겹치면 위로 · 이름과 글자는 누구 것인지 보이게 위로만.
@@ -170,6 +171,11 @@ namespace Battles
 
                 case BattleEventKind.Evaded:
                     ShowWord(battleEvent.SourceId, battleEvent.Position, "피함", EvadedColor);
+                    return;
+
+                // 궁극기에서 비켜섬 — 비켜선 유닛 = Source. 맞은 숫자가 없으니 스킬 이름처럼 머리 바로 위에(높이 띄우면 위에 선 다른 기사에게 얹힌다).
+                case BattleEventKind.UltDodged:
+                    ShowFixedText(battleEvent.Position.x, HeadY(battleEvent.SourceId, battleEvent.Position, out _) + SkillNameAboveHead, "피함", EvadedColor);
                     return;
 
                 // 궁극기 끊김 — 끊긴 유닛 = Target.

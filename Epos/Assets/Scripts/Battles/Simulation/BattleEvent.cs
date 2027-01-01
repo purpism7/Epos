@@ -51,6 +51,8 @@ namespace Battles.Simulation
         PolicyChanged = 16,
         /// <summary>궁극기 끊김(예고 중에 강공격 · 궁극기 · 따라 찍기를 맞음). Source = 끊은 유닛, Target = 끊긴 유닛, Value = 굳는 틱 수, Position = 끊긴 유닛 자리. 그 타격(Hit · UltHit) 바로 뒤에 온다.</summary>
         UltBroken = 17,
+        /// <summary>궁극기에서 비켜서서 맞지 않음(발동 · 돌진이 끝난 틱). Source = 비켜선 유닛, Target = 궁극기를 쓴 유닛, Value = 0, Position = 비켜선 유닛 자리.</summary>
+        UltDodged = 18,
     }
 
     /// <summary>시뮬이 한 틱 동안 모았다가 틱이 끝난 뒤 내주는 가벼운 이벤트 {키, 틱, 주체, 대상, 값, 좌표}. 값 형식이라 만들어도 힙을 쓰지 않는다.</summary>

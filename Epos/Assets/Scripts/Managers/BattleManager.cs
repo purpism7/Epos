@@ -466,6 +466,7 @@ namespace Managers
                 case BattleEventKind.Guarded:
                 case BattleEventKind.Parried:
                 case BattleEventKind.Evaded:
+                case BattleEventKind.UltDodged:
                     Debug.Log($"[Battle] {battleEvent.Tick}틱 {GetCharacterName(battleEvent.SourceId)} {battleEvent.Kind} ← {GetCharacterName(battleEvent.TargetId)} (값 {battleEvent.Value})");
                     break;
 

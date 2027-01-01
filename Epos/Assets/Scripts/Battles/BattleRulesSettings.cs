@@ -196,6 +196,18 @@ namespace Battles
         [Tooltip("광역 스킬 선호: 준비된 지 이 초가 지나면 모이지 않았어도 쓴다. ⚑ 4(통 8)")]
         [Min(0f)] [SerializeField] private float ultimateClusterWaitSec = 4f;
 
+        [Header("궁극기 비켜서기 ⚑ — 예고 원 안의 기사가 밖으로 걸어 나간다. 누가 비켜서는지는 기사의 판단력(데이터)")]
+        [Tooltip("끄면 아무도 비켜서지 않는다(넣기 전과 같다). 기획 판정 대기 — 켠 판과 끈 판을 견줄 때 쓴다.")]
+        [SerializeField] private bool ultimateDodgeEnabled = true;
+        [Tooltip("남은 예고에서 이 초를 뺀 시간 안에 걸어 나갈 수 없으면 비켜서지 않고 하던 일을 한다. 줄이면 더 잘 피하지만 헛치는 궁극기가 는다. ⚑ 0.4(통 그대로)")]
+        [Min(0f)] [SerializeField] private float ultimateDodgeReactSec = 0.4f;
+        [Tooltip("범위 가장자리에서 이만큼은 나가야 비켜선 것이다 — 걸어 나갈 수 있는지를 이 거리로 본다. ⚑ 0.375(통 0.15 × 2.5)")]
+        [Min(0f)] [SerializeField] private float ultimateDodgeMargin = 0.375f;
+        [Tooltip("나가기 시작하면 이만큼 밖까지 나간다 — 발만 걸치지 않고 몸이 다 빠져나오게. ⚑ 1.2")]
+        [Min(0f)] [SerializeField] private float ultimateDodgeClearMargin = 1.2f;
+        [Tooltip("남은 예고가 이 초 이하면 «곧 터진다»로 친다 — 판단력이 낮은 기사는 그때에야 알아챈다. ⚑ 0.6(통 1.2)")]
+        [Min(0f)] [SerializeField] private float ultimateDodgeConcreteSec = 0.6f;
+
         [Header("호응 ⚑ — 스킬 · 연계 한 장 3절. 짝은 Resources/Datas/Characters/bonds.json(우리 편만)")]
         [Tooltip("끄면 아무도 호응하지 않는다.")]
         [SerializeField] private bool comboEnabled = true;
@@ -300,7 +312,9 @@ namespace Battles
                 ultimateBreakStaggerSec, ultimateClusterMinTargets, ultimateClusterWaitSec);
             var combo = new ComboRules(comboEnabled, comboNear, comboFollowShare, comboWidenShare, comboMaxResponders);
             return new JudgementRules(ToTargetScoreRules(), clusterRadius, clusterMax, depthMinSpan, engagedSlack, retreat, tilts, retreatHp, zones,
-                kite, activeSkill, ultimate, combo, ToPolicyRules(), new BoldnessRules(boldnessPenalty, boldnessCrowdMax), ToMissionRules());
+                kite, activeSkill, ultimate, combo, ToPolicyRules(), new BoldnessRules(boldnessPenalty, boldnessCrowdMax), ToMissionRules(),
+                new UltimateDodgeRules(ultimateDodgeEnabled, ultimateDodgeReactSec, ultimateDodgeMargin, ultimateDodgeClearMargin,
+                    ultimateDodgeConcreteSec));
         }
 
         private MissionRules ToMissionRules()
