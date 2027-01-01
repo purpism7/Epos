@@ -16,6 +16,7 @@ namespace Battles.Setup
     /// 전투 전 편성 · 배치 화면(프리팹 없이 코드로 만든다 · 표현 전용 — 고른 것은 BattleSetupSelection 에만 적는다).
     /// 왼쪽 = 기사 고르기(3명까지) · 가운데 = 포메이션 4열 × 5칸(열린 열 = 후열 · 전열 🔵 — 칸을 누르고 옮길 칸을 누르면 옮김 · 차 있으면 자리 바꿈) ·
     /// 그 아래 = 시작할 때의 팀 방침(🔵 3종) · 오른쪽 = 우리 기사의 임무(🔵 선 열이 정함) · 성향, 적의 성향(⚑ 시험용 — 누를 때마다 바뀜) · «전투 시작»(금색은 이 단추 한 곳 · 원리 3절).
+    /// 위쪽 = 지금 편성의 «유리 · 비등 · 불리» 예상 줄(BattleForecastBar).
     /// 화면을 덮는 판이라 뒤의 전장 · 초상 덧층은 가린다. 크기 · 색 · 자리는 ⚑ 임시값(1920×1080 기준).
     /// </summary>
     public sealed class BattleSetupScreen : MonoBehaviour
@@ -80,10 +81,11 @@ namespace Battles.Setup
         private Action _onStart = null;
 
         private RectTransform _content = null;
+        private BattleForecastBar _forecastBar = null;
         private int _pickedIndex = -1;
 
         public void Open(BattleSetupSelection selection, List<SetupRosterEntry> roster, List<SetupEnemy> enemies,
-            CharacterDataTable data, TMP_FontAsset font, Action onStart)
+            CharacterDataTable data, TMP_FontAsset font, Action onStart, BattleSetupForecaster forecaster = null)
         {
             _selection = selection ?? new BattleSetupSelection();
             _roster = roster ?? new List<SetupRosterEntry>();
@@ -100,7 +102,13 @@ namespace Battles.Setup
 
             EnsureEventSystem();
             CreateCanvas();
-            Rebuild();
+            if (forecaster != null)
+            {
+                _forecastBar = gameObject.AddComponent<BattleForecastBar>();
+                _forecastBar.Initialize(CreateBoard(_content.parent, "Forecast"), forecaster, _font);
+            }
+
+            OnSelectionChanged();
         }
 
         // ── 고르기 ──
@@ -109,7 +117,7 @@ namespace Battles.Setup
         {
             _pickedIndex = -1;
             _selection.Toggle(entry.DataId, BattleSetupSpawner.DispositionOf(entry.DataId, _data), entry.IsRanged);
-            Rebuild();
+            OnSelectionChanged();
         }
 
         private void OnCellClicked(int cell)
@@ -127,6 +135,8 @@ namespace Battles.Setup
             {
                 _selection.MoveTo(_pickedIndex, cell);
                 _pickedIndex = -1;
+                OnSelectionChanged();
+                return;
             }
 
             Rebuild();
@@ -135,25 +145,32 @@ namespace Battles.Setup
         private void OnAllyDispositionClicked(int index)
         {
             _selection.CycleAllyDisposition(index);
-            Rebuild();
+            OnSelectionChanged();
         }
 
         private void OnAllyMissionClicked(int index)
         {
             _selection.CycleAllyMission(index);
-            Rebuild();
+            OnSelectionChanged();
         }
 
         private void OnEnemyDispositionClicked(string key)
         {
             _selection.CycleEnemyDisposition(key);
-            Rebuild();
+            OnSelectionChanged();
         }
 
         private void OnPolicyClicked(TeamPolicy policy)
         {
             _selection.AllyPolicy = policy;
+            OnSelectionChanged();
+        }
+
+        private void OnSelectionChanged()
+        {
             Rebuild();
+            if (_forecastBar != null)
+                _forecastBar.Refresh(_selection);
         }
 
         private void OnStartClicked()
@@ -369,15 +386,20 @@ namespace Battles.Setup
             backgroundRect.offsetMax = Vector2.zero;
             background.GetComponent<Image>().color = BackgroundColor;
 
-            // 1920×1080 판을 가운데에 두고 그 안에 그린다(화면 비가 달라도 판의 짜임은 같게).
-            var contentObject = new GameObject("Content", typeof(RectTransform));
-            _content = (RectTransform)contentObject.transform;
-            _content.SetParent(canvasObject.transform, false);
-            _content.anchorMin = new Vector2(0.5f, 0.5f);
-            _content.anchorMax = new Vector2(0.5f, 0.5f);
-            _content.pivot = new Vector2(0.5f, 0.5f);
-            _content.sizeDelta = ReferenceResolution;
-            _content.anchoredPosition = Vector2.zero;
+            _content = CreateBoard(canvasObject.transform, "Content");
+        }
+
+        // 1920×1080 판을 가운데에 두고 그 안에 그린다(화면 비가 달라도 판의 짜임은 같게).
+        private static RectTransform CreateBoard(Transform parent, string name)
+        {
+            var board = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            board.SetParent(parent, false);
+            board.anchorMin = new Vector2(0.5f, 0.5f);
+            board.anchorMax = new Vector2(0.5f, 0.5f);
+            board.pivot = new Vector2(0.5f, 0.5f);
+            board.sizeDelta = ReferenceResolution;
+            board.anchoredPosition = Vector2.zero;
+            return board;
         }
 
         private static void EnsureEventSystem()

@@ -75,6 +75,9 @@ namespace Managers
         /// <summary>결과 · 피해 숫자에 쓰는 한글 글꼴(편성 화면도 빌려 쓴다). 비었으면 null.</summary>
         public TMP_FontAsset BattleResultFont => battleResultFont;
 
+        /// <summary>전투 규칙의 인스펙터 값(편성 화면의 예상이 진짜 판과 같은 규칙으로 셈한다).</summary>
+        public BattleRulesSettings BattleRules => battleRules;
+
         private void Awake()
         {
             Debug.Log("GameManager Awake");

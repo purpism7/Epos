@@ -76,7 +76,8 @@ namespace Battles.Setup
             var screen = new GameObject("BattleSetupScreen").AddComponent<BattleSetupScreen>();
             SceneManager.MoveGameObjectToScene(screen.gameObject, scene);
             screen.Open(_selection, BattleSetupSpawner.BuildRoster(scene, data), BattleSetupSpawner.ReadEnemies(scene, data),
-                data, gameManager != null ? gameManager.BattleResultFont : null, StartBattle);
+                data, gameManager != null ? gameManager.BattleResultFont : null, StartBattle,
+                new BattleSetupForecaster(scene, data, gameManager != null ? gameManager.BattleRules : null));
         }
 
         /// <summary>고른 편성으로 싸운다(장면을 다시 읽는다).</summary>

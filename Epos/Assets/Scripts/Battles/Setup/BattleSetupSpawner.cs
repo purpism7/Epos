@@ -201,7 +201,7 @@ namespace Battles.Setup
         }
 
         // 종류마다 본 하나(이름 차례로 첫 것 — 실행마다 같게).
-        private static Dictionary<string, Character> FindTemplates(UnityEngine.SceneManagement.Scene scene, CharacterDataTable data)
+        internal static Dictionary<string, Character> FindTemplates(UnityEngine.SceneManagement.Scene scene, CharacterDataTable data)
         {
             var allies = CollectCharacters(scene, BattleTeam.Ally);
             allies.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
@@ -218,7 +218,7 @@ namespace Battles.Setup
         }
 
         // 그 장면의 켜진 캐릭터 가운데 한 편(꺼진 것은 전투에도 들지 않는다).
-        private static List<Character> CollectCharacters(UnityEngine.SceneManagement.Scene scene, BattleTeam team)
+        internal static List<Character> CollectCharacters(UnityEngine.SceneManagement.Scene scene, BattleTeam team)
         {
             var list = new List<Character>();
             if (!scene.IsValid() || !scene.isLoaded)
